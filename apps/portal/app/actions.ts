@@ -20,17 +20,12 @@ export async function saveCredentials(formData: FormData) {
 export async function loadDemoScan() {
   const result = await submitScan({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
   if (!result.ok) throw new Error(result.errors.join("\n"))
-  revalidatePath("/", "layout")
+  // No revalidate: the first-run screen picks the scan up itself and transitions to onboarding.
 }
 
 export async function deleteScan(formData: FormData) {
   const repoId = String(formData.get("repoId"))
   await Promise.all([store.deleteScan(repoId), store.deleteProgress(repoId)])
-  revalidatePath("/", "layout")
-}
-
-export async function dismissProgress(formData: FormData) {
-  await store.deleteProgress(String(formData.get("repoId")))
   revalidatePath("/", "layout")
 }
 

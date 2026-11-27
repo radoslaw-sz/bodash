@@ -4,10 +4,10 @@ import { Input } from "@devportal/ui/components/input"
 import { Label } from "@devportal/ui/components/label"
 import { saveCredentials } from "@/app/actions"
 
-/** Generated from the connector manifest's `credentials` fields. Secrets never go through the AI. */
+/** Generated from the connector manifest's `credentials` fields. Secrets never go through the AI. Grows to fill a flex column parent. */
 export function CredentialsForm({ connector }: { connector: CatalogConnector }) {
   return (
-    <form action={saveCredentials} className="space-y-3">
+    <form action={saveCredentials} className="flex flex-1 flex-col gap-3">
       <input type="hidden" name="connectorId" value={connector.id} />
       {connector.credentials.map((f) => (
         <div key={f.key} className="space-y-1.5">
@@ -26,7 +26,8 @@ export function CredentialsForm({ connector }: { connector: CatalogConnector }) 
           {f.help && <p className="text-xs text-muted-foreground">{f.help}</p>}
         </div>
       ))}
-      <div className="flex items-center gap-3">
+      {/* mt-auto: in a stretched card the actions sit at the bottom, aligned across a row. */}
+      <div className="mt-auto flex items-center gap-3 pt-1">
         <Button type="submit" size="sm">
           {connector.status === "connected" ? "Update" : "Connect"}
         </Button>
