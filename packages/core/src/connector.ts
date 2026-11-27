@@ -57,7 +57,7 @@ export type Credentials = Record<string, string>
 
 export interface FetchContext {
   credentials?: Credentials
-  /** "mock" when credentials are missing or live mode is not implemented. */
+  /** "live" once credentials are saved; connectors serve mock data otherwise. */
   mode: "mock" | "live"
 }
 

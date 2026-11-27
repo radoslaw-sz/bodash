@@ -180,14 +180,14 @@ ${json(entry.proposal)}
 ${json(entry.usages.map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers: u.identifiers, evidence: u.evidence })))}
 
 ## Steps
-1. Read \`packages/connectors/vercel\` as the reference implementation (package.json, tsconfig.json, src/index.ts, src/mock.ts) and \`packages/core/src/connector.ts\` / \`entities.ts\` for the contracts.
+1. Read \`packages/connectors/vercel\` as the reference implementation (package.json, tsconfig.json, src/index.ts, src/live.ts, src/mock.ts) and \`packages/core/src/connector.ts\` / \`entities.ts\` for the contracts.
 2. Create \`${pkg}\` (package name \`@devportal/connector-${id}\`) with \`defineConnector({ manifest, fetch })\`:
    - \`manifest.id = "${id}"\`, credentials from the proposal, \`credentialsUrl\`.
    - \`detect\`: files / dependencies / patterns based on the evidence above, so future scans recognise it.
    - \`resources\` mapped onto existing entity kinds (${ENTITY_KINDS.join(", ")}). If a resource needs a new kind, stop and propose the entity schema to the user first.
    - Realistic mock data in \`src/mock.ts\` (use the identifiers above for names); fill \`refs\` with cross-system ids (commit SHAs, issue keys).
    - One view template using existing blocks.
-   - \`fetch\` serves mocks; leave \`// TODO(live)\` for the real API (${entry.proposal.docsUrl ?? "see docs"}).
+   - \`fetch\` calls the real API from \`src/live.ts\` when \`ctx.mode === "live"\` (credentials saved) and serves mocks otherwise; API docs: (${entry.proposal.docsUrl ?? "see docs"}).
 3. Register it: \`apps/portal/lib/plugins.ts\`, \`transpilePackages\` in \`apps/portal/next.config.ts\`, dependency in \`apps/portal/package.json\`, then \`pnpm install\`.
 4. Run \`pnpm typecheck\` and fix errors.
 5. Tell the user the connector now shows as "available" in the Portal onboarding and they can enter credentials there.`

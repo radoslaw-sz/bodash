@@ -1,4 +1,5 @@
 import { defineConnector, type Entity } from "@devportal/core"
+import { fetchDeployments, fetchProjects } from "./live"
 import { deployments, projects } from "./mock"
 
 export const vercelConnector = defineConnector({
@@ -45,11 +46,45 @@ export const vercelConnector = defineConnector({
           { id: "deployments", title: "Deployments", block: "deployment-list", source: { connector: "vercel", resource: "deployments" }, layout: { w: 12 } },
         ],
       },
+      {
+        id: "vercel-production",
+        title: "Production releases",
+        description: "Production deployments only — what is live and what failed to ship.",
+        createdBy: "template",
+        widgets: [
+          { id: "ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Shipped", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 4 } },
+          { id: "failed", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Failed", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 4 } },
+          { id: "building", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "In progress", where: { field: "status", in: ["queued", "building"] }, tone: "warning" }, layout: { w: 4 } },
+          { id: "releases", title: "Production deployments", block: "deployment-list", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, layout: { w: 12 } },
+        ],
+      },
+      {
+        id: "vercel-previews",
+        title: "Preview deployments",
+        description: "Branch previews — handy during code review.",
+        createdBy: "template",
+        widgets: [
+          { id: "count", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Previews" }, layout: { w: 6 } },
+          { id: "broken", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Broken previews", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
+          { id: "previews", title: "Previews", block: "deployment-list", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, layout: { w: 12 } },
+        ],
+      },
     ],
   },
 
-  // TODO(live): call the Vercel REST API when ctx.mode === "live".
-  async fetch(resource, params) {
+  async fetch(resource, params, { credentials, mode }) {
+    if (mode === "live" && credentials?.token) {
+      const ctx = { token: credentials.token, teamId: credentials.teamId?.trim() || undefined }
+      switch (resource) {
+        case "projects":
+          return fetchProjects(ctx)
+        case "deployments":
+          return fetchDeployments(ctx, params.project, params.environment)
+        default:
+          throw new Error(`vercel: unknown resource "${resource}"`)
+      }
+    }
+
     let data: Entity[]
     switch (resource) {
       case "projects":

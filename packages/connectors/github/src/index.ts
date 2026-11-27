@@ -1,4 +1,5 @@
 import { defineConnector, type Entity } from "@devportal/core"
+import { fetchCommits, fetchPullRequests, fetchWorkflowRuns, type GithubCtx } from "./live"
 import { commits, pullRequests, workflowRuns } from "./mock"
 
 const repoParam = { key: "repo", label: "Repository (owner/name)", example: "acme/storefront" }
@@ -18,6 +19,12 @@ export const githubConnector = defineConnector({
         required: true,
         help: "Fine-grained token with read access to Contents, Pull requests and Actions.",
         placeholder: "github_pat_…",
+      },
+      {
+        key: "repo",
+        label: "Default repository",
+        help: "owner/name used when a widget does not set the `repo` param.",
+        placeholder: "acme/storefront",
       },
     ],
     detect: {
@@ -45,11 +52,62 @@ export const githubConnector = defineConnector({
           { id: "commits", title: "Recent commits", block: "commit-list", source: { connector: "github", resource: "commits" }, layout: { w: 6 } },
         ],
       },
+      {
+        id: "github-review-queue",
+        title: "Review queue",
+        description: "Open and draft pull requests with their check status — what is waiting for review.",
+        createdBy: "template",
+        widgets: [
+          { id: "open", block: "stat-card", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, props: { label: "Ready for review" }, layout: { w: 4 } },
+          { id: "drafts", block: "stat-card", source: { connector: "github", resource: "pull-requests", params: { state: "draft" } }, props: { label: "Drafts" }, layout: { w: 4 } },
+          { id: "failing", block: "stat-card", source: { connector: "github", resource: "pull-requests" }, props: { label: "Failing checks", where: { field: "checks", in: ["failing"] }, tone: "danger" }, layout: { w: 4 } },
+          { id: "queue", title: "Open pull requests", block: "pull-request-table", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, layout: { w: 12 } },
+          { id: "draft-list", title: "Drafts", block: "pull-request-table", source: { connector: "github", resource: "pull-requests", params: { state: "draft" } }, layout: { w: 12 } },
+        ],
+      },
+      {
+        id: "github-ci-health",
+        title: "CI health",
+        description: "GitHub Actions runs: failures, runs in progress and the full run history.",
+        createdBy: "template",
+        widgets: [
+          { id: "passed", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Passed", where: { field: "status", in: ["success"] }, tone: "success" }, layout: { w: 4 } },
+          { id: "failed", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 4 } },
+          { id: "running", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Queued / running", where: { field: "status", in: ["queued", "in_progress"] }, tone: "warning" }, layout: { w: 4 } },
+          { id: "runs", title: "Workflow runs", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs" }, props: { limit: 30 }, layout: { w: 12 } },
+        ],
+      },
+      {
+        id: "github-main-branch",
+        title: "Main branch",
+        description: "What landed on main and how its CI runs went.",
+        createdBy: "template",
+        widgets: [
+          { id: "commits", title: "Commits on main", block: "commit-list", source: { connector: "github", resource: "commits", params: { branch: "main" } }, props: { limit: 20 }, layout: { w: 7 } },
+          { id: "runs", title: "Runs on main", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs", params: { branch: "main" } }, layout: { w: 5 } },
+        ],
+      },
     ],
   },
 
-  // TODO(live): call the GitHub REST API when ctx.mode === "live".
-  async fetch(resource, params) {
+  async fetch(resource, params, { credentials, mode }) {
+    if (mode === "live" && credentials?.token) {
+      const repo = (params.repo || credentials.repo || "").trim().replace(/^(https?:\/\/)?github\.com\//, "").replace(/\.git$/, "")
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
+        throw new Error('github: set the widget\'s "repo" param or a default repository on the Connectors page (owner/name)')
+      const ctx: GithubCtx = { token: credentials.token, repo }
+      switch (resource) {
+        case "commits":
+          return fetchCommits(ctx, params.branch)
+        case "pull-requests":
+          return fetchPullRequests(ctx, params.state)
+        case "workflow-runs":
+          return fetchWorkflowRuns(ctx, params.branch)
+        default:
+          throw new Error(`github: unknown resource "${resource}"`)
+      }
+    }
+
     let data: Entity[]
     switch (resource) {
       case "commits":
