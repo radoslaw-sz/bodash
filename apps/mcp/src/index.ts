@@ -126,7 +126,7 @@ server.registerTool(
   {
     title: "Get discovery summary",
     description:
-      "All scans merged per connector with status: connected (credentials set), available (connector exists, mock data), proposed (no connector yet, spec proposed — build with prompt build-connector), unsupported.",
+      "All scans merged per connector with status: connected (credentials set), available (connector exists, no credentials yet — mock data), proposed (no connector yet, spec proposed — build with prompt build-connector), unsupported.",
     inputSchema: {},
   },
   async () => call(() => portal.get("/api/discovery")),

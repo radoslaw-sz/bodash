@@ -8,10 +8,10 @@ export default async function ConnectorsPage() {
   const { connectors } = await getCatalog()
   return (
     <>
-      <PageHeader title="Connectors" description="Plugins that bring data into the Portal. Live API calls are not implemented yet — all connectors serve mock data." />
+      <PageHeader title="Connectors" description="Plugins that bring data into the Portal. Connected connectors call the live API; until you add credentials they serve mock data." />
       <div className="grid gap-4 p-6 lg:grid-cols-2">
         {connectors.map((c) => (
-          <Card key={c.id}>
+          <Card key={c.id} id={c.id} className="scroll-mt-6">
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 {c.name} <ConnectorStatusBadge status={c.status} />

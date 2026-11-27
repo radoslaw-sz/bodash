@@ -1,0 +1,126 @@
+import type { Deployment, Project } from "@devportal/core"
+
+/** Live Vercel REST API client. Maps responses onto core entities. */
+
+const API = "https://api.vercel.com"
+const jiraKeys = (text: string) => [...new Set(text.match(/\b[A-Z][A-Z0-9]+-\d+\b/g) ?? [])]
+
+export interface VercelCtx {
+  token: string
+  teamId?: string
+}
+
+async function api<T>(ctx: VercelCtx, path: string, query: Record<string, string | undefined> = {}): Promise<T> {
+  const url = new URL(path, API)
+  for (const [k, v] of Object.entries({ ...query, teamId: ctx.teamId })) if (v) url.searchParams.set(k, v)
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${ctx.token}` }, cache: "no-store" })
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null
+    throw new Error(`Vercel ${res.status} on ${url.pathname}: ${body?.error?.message ?? res.statusText}`)
+  }
+  return res.json() as Promise<T>
+}
+
+/** Dashboard URLs need the team/user slug; resolve it once per token+team. */
+const slugCache = new Map<string, Promise<string | undefined>>()
+function scopeSlug(ctx: VercelCtx): Promise<string | undefined> {
+  const key = `${ctx.token}:${ctx.teamId ?? ""}`
+  let slug = slugCache.get(key)
+  if (!slug) {
+    slug = (
+      ctx.teamId
+        ? api<{ slug: string }>(ctx, `/v2/teams/${ctx.teamId}`).then((t) => t.slug)
+        : api<{ user: { username: string } }>({ token: ctx.token }, "/v2/user").then((u) => u.user.username)
+    ).catch(() => {
+      slugCache.delete(key)
+      return undefined
+    })
+    slugCache.set(key, slug)
+  }
+  return slug
+}
+
+interface ApiProject {
+  id: string
+  name: string
+  framework?: string | null
+  updatedAt?: number
+  createdAt: number
+  link?: { type?: string; org?: string; repo?: string; projectNamespace?: string; projectName?: string }
+  targets?: { production?: { alias?: string[] } }
+  alias?: { domain: string }[]
+}
+
+export async function fetchProjects(ctx: VercelCtx): Promise<Project[]> {
+  const [{ projects }, slug] = await Promise.all([api<{ projects: ApiProject[] }>(ctx, "/v9/projects", { limit: "100" }), scopeSlug(ctx)])
+  return projects.map((p) => {
+    const org = p.link?.org ?? p.link?.projectNamespace
+    const name = p.link?.repo ?? p.link?.projectName
+    const repo = org && name ? `${org}/${name}` : undefined
+    const domain = p.targets?.production?.alias?.[0] ?? p.alias?.[0]?.domain
+    return {
+      kind: "project",
+      id: p.id,
+      provider: "vercel",
+      name: p.name,
+      framework: p.framework ?? undefined,
+      repo,
+      productionUrl: domain ? `https://${domain}` : undefined,
+      updatedAt: new Date(p.updatedAt ?? p.createdAt).toISOString(),
+      url: slug ? `https://vercel.com/${slug}/${p.name}` : undefined,
+      refs: repo ? [repo] : [],
+    }
+  })
+}
+
+interface ApiDeployment {
+  uid: string
+  name: string
+  url?: string
+  inspectorUrl?: string | null
+  created: number
+  buildingAt?: number
+  ready?: number
+  state?: string
+  readyState?: string
+  target?: string | null
+  creator?: { username?: string }
+  meta?: Record<string, string | undefined>
+}
+
+const STATE: Record<string, Deployment["status"]> = {
+  QUEUED: "queued",
+  INITIALIZING: "building",
+  BUILDING: "building",
+  READY: "ready",
+  ERROR: "error",
+  CANCELED: "canceled",
+}
+
+export async function fetchDeployments(ctx: VercelCtx, project?: string, environment?: string): Promise<Deployment[]> {
+  const target = environment === "production" || environment === "preview" ? environment : undefined
+  const { deployments } = await api<{ deployments: ApiDeployment[] }>(ctx, "/v6/deployments", { limit: "50", projectId: project, target })
+  return deployments.map((d) => {
+    const meta = d.meta ?? {}
+    const sha = meta.githubCommitSha ?? meta.gitlabCommitSha ?? meta.bitbucketCommitSha
+    const message = meta.githubCommitMessage ?? meta.gitlabCommitMessage ?? meta.bitbucketCommitMessage
+    const branch = meta.githubCommitRef ?? meta.gitlabCommitRef ?? meta.bitbucketCommitRef
+    const shortSha = sha?.slice(0, 7)
+    return {
+      kind: "deployment",
+      id: d.uid,
+      provider: "vercel",
+      project: d.name,
+      environment: d.target === "production" ? "production" : "preview",
+      status: STATE[d.readyState ?? d.state ?? ""] ?? "queued",
+      branch,
+      commitSha: shortSha,
+      commitMessage: message?.split("\n")[0],
+      creator: meta.githubCommitAuthorLogin ?? d.creator?.username,
+      createdAt: new Date(d.created).toISOString(),
+      durationSec: d.ready && d.buildingAt ? Math.max(0, Math.round((d.ready - d.buildingAt) / 1000)) : undefined,
+      url: d.inspectorUrl ?? (d.url ? `https://${d.url}` : undefined),
+      refs: [...(shortSha ? [shortSha] : []), ...jiraKeys(`${message ?? ""} ${branch ?? ""}`)],
+    }
+  })
+}

@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Box, ChevronDown, CircleX, PauseCircle, Plug, Plus } from "lucide-react"
+import { ArrowRight, Box, ChevronDown, CircleX, PauseCircle, Plug, Plus } from "lucide-react"
 import { progressState, type DiscoveredConnector, type ScanProgress, type ScanResult } from "@devportal/core"
 import { Badge } from "@devportal/ui/components/badge"
 import { Button } from "@devportal/ui/components/button"
@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/page-header"
 import { RefreshWhileWaiting } from "@/components/refresh-while-waiting"
 import { RepoMark, RepoSources, repoStyle } from "@/components/repo-identity"
 import { ScanProgressCard, ScanTimeline } from "@/components/scan-progress"
-import { ConnectorStatusBadge } from "@/components/status-badge"
+import { ConfidenceBadge, ConnectorStatusBadge } from "@/components/status-badge"
 import { findTemplate, getDiscovery, listViews, store } from "@/lib/gateway"
 
 /** A finished run stays expanded (full progress card) this long after it lands. */
@@ -146,13 +146,22 @@ function Sources({ repos }: { repos: Repo[] }) {
 
 // ---- pool ----------------------------------------------------------------------
 
-function PoolSection({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+function PoolSection({ title, count, browse, children }: { title: string; count: number; browse?: { href: string; label: string }; children: React.ReactNode }) {
   return (
     <section className="space-y-3">
-      <h3 className="flex items-baseline gap-2 text-sm font-medium">
-        {title}
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">{count}</span>
-      </h3>
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="flex items-baseline gap-2 text-sm font-medium">
+          {title}
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">{count}</span>
+        </h3>
+        {browse && (
+          <Button asChild size="sm" variant="ghost" className="text-muted-foreground">
+            <Link href={browse.href}>
+              {browse.label} <ArrowRight data-icon="inline-end" />
+            </Link>
+          </Button>
+        )}
+      </div>
       {children}
     </section>
   )
@@ -167,7 +176,10 @@ function Evidence({ c }: { c: DiscoveredConnector }) {
       <ul className="space-y-1 pt-1.5">
         {c.usages.map((u) => (
           <li key={u.repoId}>
-            <span className="font-medium text-foreground">{u.repoName}</span> · {u.confidence}
+            <span className="flex items-center gap-2">
+              <span className="font-medium text-foreground">{u.repoName}</span>
+              <ConfidenceBadge confidence={u.confidence} />
+            </span>
             <ul className="list-disc pl-4">
               {u.evidence.map((e, i) => (
                 <li key={i}>
@@ -196,10 +208,13 @@ function IntegrationCard({ c }: { c: DiscoveredConnector }) {
       <CardHeader>
         <CardTitle className="flex items-center justify-between gap-2">
           {c.name}
-          <ConnectorStatusBadge status={c.status} />
+          <span className="flex flex-wrap items-center justify-end gap-1.5">
+            <ConfidenceBadge confidence={c.confidence} />
+            <ConnectorStatusBadge status={c.status} />
+          </span>
         </CardTitle>
         <CardDescription className="space-y-2">
-          <span className="block">{c.category} · confidence: {c.confidence}</span>
+          <span className="block">{c.category}</span>
           <RepoSources repos={sourcesOf(c)} />
         </CardDescription>
       </CardHeader>
@@ -307,7 +322,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
             <Sources repos={repos} />
           </header>
 
-          <PoolSection title="Integrations" count={supported.length + unsupported.length}>
+          <PoolSection title="Integrations" count={supported.length + unsupported.length} browse={{ href: "/integrations", label: "Browse integrations" }}>
             <div className="grid gap-3 sm:grid-cols-2">
               {[...supported, ...unsupported].map((c) => <IntegrationCard key={c.id} c={c} />)}
               {scanning.map((r) => <IncomingCard key={r.id} repo={r} />)}
@@ -381,7 +396,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
             </PoolSection>
           )}
 
-          <PoolSection title="Views" count={templates.length}>
+          <PoolSection title="Views" count={templates.length} browse={{ href: "/views", label: "Browse views" }}>
             <div className="space-y-2">
               {templates.map(({ t, from }) => (
                 <div key={t.id} className="flex items-center justify-between gap-3 rounded-md border bg-card px-3 py-2">

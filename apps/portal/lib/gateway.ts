@@ -39,7 +39,9 @@ export async function getCatalog() {
 async function ensureSeeded() {
   if (await store.hasViewsFile()) return
   for (const c of connectors.list()) {
-    for (const t of c.manifest.templates ?? []) await store.saveView({ ...t, createdBy: "seed" })
+    // Only the connector's headline view; the rest stay in Browse views.
+    const t = c.manifest.templates?.[0]
+    if (t) await store.saveView({ ...t, createdBy: "seed" })
   }
 }
 
@@ -87,8 +89,8 @@ export function validateView(input: unknown): { view: ViewSpec } | { errors: str
 export async function fetchResource(connectorId: string, resource: string, params: Record<string, string> = {}) {
   const connector = connectors.require(connectorId)
   const credentials = await store.getCredentials(connectorId)
-  // Live API calls are not implemented yet: every connector serves mock data.
-  const mode = "mock" as const
+  // Live once the user has saved credentials; until then connectors serve mock data.
+  const mode: "mock" | "live" = credentials ? "live" : "mock"
   const data = await connector.fetch(resource, params, { credentials, mode })
   return { data, mode, connected: !!credentials }
 }

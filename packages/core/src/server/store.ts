@@ -17,7 +17,7 @@ import { ViewSpecSchema, type ViewSpec, type ViewSpecInput } from "../view"
  *   config.json  — connector credentials (gitignored!)
  */
 
-function findWorkspaceRoot(start: string): string {
+export function findWorkspaceRoot(start: string = process.cwd()): string {
   let dir = start
   while (true) {
     if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) return dir

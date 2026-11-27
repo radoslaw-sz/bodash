@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Blocks, LayoutDashboard, Plug, ScanSearch } from "lucide-react"
+import { Blocks, LayoutDashboard, LayoutGrid, Plug, Puzzle, ScanSearch } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -30,6 +30,8 @@ export async function AppSidebar() {
             <SidebarMenu>
               <NavItem href="/" icon={<LayoutDashboard />} label="Overview" />
               <NavItem href="/onboarding" icon={<ScanSearch />} label="Onboarding" />
+              <NavItem href="/integrations" icon={<Puzzle />} label="Browse integrations" />
+              <NavItem href="/views" icon={<LayoutGrid />} label="Browse views" exact />
               <NavItem href="/connectors" icon={<Plug />} label="Connectors" />
               <NavItem href="/catalog" icon={<Blocks />} label="Catalog" />
             </SidebarMenu>
