@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google"
 
 import "@devportal/ui/globals.css"
 import { SidebarInset, SidebarProvider } from "@devportal/ui/components/sidebar"
@@ -9,8 +9,8 @@ import { FirstRun } from "@/components/first-run"
 import { ThemeProvider } from "@/components/theme-provider"
 import { store } from "@/lib/gateway"
 
-const fontSans = Geist({ subsets: ["latin"], variable: "--font-sans" })
-const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" })
+const fontSans = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-sans" })
+const fontMono = IBM_Plex_Mono({ subsets: ["latin", "latin-ext"], weight: ["400", "500"], variable: "--font-mono" })
 
 export const dynamic = "force-dynamic"
 

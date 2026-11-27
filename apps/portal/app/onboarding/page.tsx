@@ -191,7 +191,7 @@ export default async function Onboarding() {
                           {p.credentials.map((f) => (
                             <li key={f.key}>
                               {f.label}
-                              {f.required && <span className="text-red-500">*</span>} {f.secret && <Badge variant="outline" className="text-[10px]">secret</Badge>}
+                              {f.required && <span className="text-destructive">*</span>} {f.secret && <Badge variant="outline" className="text-[10px]">secret</Badge>}
                             </li>
                           ))}
                         </ul>
@@ -233,7 +233,7 @@ export default async function Onboarding() {
               </div>
             ))}
             <p className="pt-1 text-sm text-muted-foreground">
-              For tailored views ask Claude Code: <em>„Zaproponuj widoki dla tego projektu”</em> (prompt{" "}
+              For tailored views ask Claude Code: <em>"Suggest views for this project"</em> (prompt{" "}
               <Link className="underline" href="/api/prompts/suggest-views">suggest-views</Link>).
             </p>
           </div>

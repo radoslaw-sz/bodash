@@ -13,7 +13,7 @@ export function CredentialsForm({ connector }: { connector: CatalogConnector }) 
         <div key={f.key} className="space-y-1.5">
           <Label htmlFor={`${connector.id}-${f.key}`}>
             {f.label}
-            {f.required && <span className="text-red-500">*</span>}
+            {f.required && <span className="text-destructive">*</span>}
           </Label>
           <Input
             id={`${connector.id}-${f.key}`}

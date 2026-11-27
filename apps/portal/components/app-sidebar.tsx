@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Blocks, LayoutDashboard, PanelsTopLeft, Plug, ScanSearch } from "lucide-react"
+import { Blocks, LayoutDashboard, Plug, ScanSearch } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -12,6 +12,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@devportal/ui/components/sidebar"
+import { Logo } from "@devportal/ui/components/logo"
 import { listViews } from "@/lib/gateway"
 
 export async function AppSidebar() {
@@ -19,14 +20,8 @@ export async function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader>
-        <Link href="/" className="flex items-center gap-2 px-2 py-1.5">
-          <div className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <PanelsTopLeft className="size-4" />
-          </div>
-          <div className="leading-tight">
-            <div className="text-sm font-semibold">DevPortal</div>
-            <div className="text-xs text-muted-foreground">AI-configured dashboard</div>
-          </div>
+        <Link href="/" className="px-2 py-1.5">
+          <Logo tagline="AI-configured dashboard" />
         </Link>
       </SidebarHeader>
       <SidebarContent>

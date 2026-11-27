@@ -7,9 +7,9 @@ import { ConnectorStatusBadge } from "@/components/status-badge"
 import { getCatalog, listViews } from "@/lib/gateway"
 
 const examples = [
-  "Zeskanuj repo i skonfiguruj DevPortal",
-  "Pokaż mi deploymenty produkcyjne z Vercela obok runów CI z GitHuba",
-  "Narysuj połączenie tasków z JIRA z commitami",
+  "Scan this repo and set up DevPortal",
+  "Show production deployments from Vercel next to CI runs from GitHub",
+  "Draw the links between JIRA tasks and commits",
 ]
 
 export default async function Home() {

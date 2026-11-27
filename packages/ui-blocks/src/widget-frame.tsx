@@ -19,7 +19,7 @@ const span: Record<number, string> = {
 }
 
 function Problem({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-md bg-red-500/10 p-3 font-mono text-xs text-red-700 dark:text-red-400">{children}</p>
+  return <p className="rounded-md bg-destructive/10 p-3 font-mono text-xs text-destructive">{children}</p>
 }
 
 /** Renders one ViewSpec widget: card chrome + block, with validation of props and data. */
