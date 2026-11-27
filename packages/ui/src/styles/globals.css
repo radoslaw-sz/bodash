@@ -137,6 +137,11 @@
   --sidebar-ring: oklch(0.8 0.15 75);
 }
 
+@keyframes dp-countdown {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

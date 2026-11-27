@@ -9,10 +9,9 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
 } from "@devportal/ui/components/sidebar"
 import { Logo } from "@devportal/ui/components/logo"
+import { NavItem } from "@/components/nav-item"
 import { listViews } from "@/lib/gateway"
 
 export async function AppSidebar() {
@@ -54,18 +53,5 @@ export async function AppSidebar() {
         </p>
       </SidebarFooter>
     </Sidebar>
-  )
-}
-
-function NavItem({ href, icon, label }: { href: string; icon?: React.ReactNode; label: string }) {
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton asChild>
-        <Link href={href}>
-          {icon}
-          <span>{label}</span>
-        </Link>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
   )
 }

@@ -29,7 +29,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             {scans.length === 0 ? (
               <FirstRun />
             ) : (
-              <SidebarProvider>
+              <SidebarProvider className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700">
                 <AppSidebar />
                 <SidebarInset>{children}</SidebarInset>
               </SidebarProvider>
