@@ -1,0 +1,17 @@
+import type { NextRequest } from "next/server"
+import { store } from "@/lib/gateway"
+
+export const dynamic = "force-dynamic"
+
+export async function GET(_req: NextRequest, ctx: RouteContext<"/api/scans/[repoId]">) {
+  const { repoId } = await ctx.params
+  const scan = await store.getScan(decodeURIComponent(repoId))
+  return scan ? Response.json({ scan }) : Response.json({ error: `no scan for "${repoId}"` }, { status: 404 })
+}
+
+export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/scans/[repoId]">) {
+  const { repoId } = await ctx.params
+  return (await store.deleteScan(decodeURIComponent(repoId)))
+    ? new Response(null, { status: 204 })
+    : Response.json({ error: `no scan for "${repoId}"` }, { status: 404 })
+}

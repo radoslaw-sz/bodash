@@ -1,0 +1,12 @@
+{
+  "name": "devportal",
+  "owner": { "name": "DevPortal" },
+  "description": "DevPortal — AI-configurable developer dashboard.",
+  "plugins": [
+    {
+      "name": "devportal",
+      "source": "./plugins/devportal",
+      "description": "DevPortal MCP gateway + discovery scan skill."
+    }
+  ]
+}

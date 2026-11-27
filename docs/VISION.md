@@ -24,8 +24,8 @@ Sam Portal ma **nie korzystać z AI**, ale być **bramą dla AI** (w stylu MCP),
 
 ## Flow onboardingu
 
-1. Claude Code: `get_prompt("scan-repo")` → skanuje repo → `submit_scan_result(...)`.
-2. Portal pokazuje wykryte integracje (np. Vercel z `vercel.json`, GitHub Actions z `.github/workflows`).
+1. Discovery: agent pobiera `scan-repo` (prompt + JSON Schema `ScanResult`), skanuje repo lokalnie (read-only) i odsyła JSON. Kanały: plugin Claude Code (skill `devportal-scan` + MCP, działa w każdym repo), samo MCP (Claude Code / Cursor), headless CLI `devportal scan <dir>` (`claude -p --json-schema`). Skany są per repo (`repo.id`), Portal łączy je w „discovery”.
+2. Portal waliduje wynik deterministycznie (schemat, wykrywanie sekretów) i pokazuje integracje: `connected` / `available` (connector istnieje) / `proposed` (connectora nie ma — agent dołączył spec: credentials, resources → encje, docs). Proposal zamienia się w kod promptem `build-connector` uruchomionym w repo devportal.
 3. Użytkownik podaje klucze w formularzu Portalu.
 4. Claude Code: `get_prompt("suggest-views")` + `list_catalog()` → `create_view(...)`.
 

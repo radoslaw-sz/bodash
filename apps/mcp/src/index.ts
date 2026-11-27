@@ -7,10 +7,11 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
-import { PROMPTS, ScanResultSchema, ViewSpecSchema } from "@devportal/core"
+import { createPortalClient, PortalError, PROMPTS, ScanResultSchema, ViewSpecSchema, type PortalResponse } from "@devportal/core"
 import { z } from "zod"
 
-const PORTAL = (process.env.DEVPORTAL_URL ?? "http://localhost:3000").replace(/\/$/, "")
+const portal = createPortalClient(process.env.DEVPORTAL_URL)
+const PORTAL = portal.baseUrl
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean }
 
@@ -19,29 +20,22 @@ const text = (value: unknown, isError = false): ToolResult => ({
   ...(isError && { isError }),
 })
 
-async function api(path: string, init?: RequestInit): Promise<ToolResult> {
-  let res: Response
+async function call(fn: () => Promise<PortalResponse>): Promise<ToolResult> {
   try {
-    res = await fetch(`${PORTAL}${path}`, {
-      ...init,
-      headers: { "content-type": "application/json", ...init?.headers },
-    })
-  } catch {
-    return text(`DevPortal is not reachable at ${PORTAL}. Start it with \`pnpm dev\` in the devportal repo.`, true)
+    const res = await fn()
+    return text(res.body, !res.ok)
+  } catch (err) {
+    return text((err as Error).message, true)
   }
-  if (res.status === 204) return text("ok")
-  const body = await res.json().catch(() => ({}))
-  return text(body, !res.ok)
 }
-
-const json = (body: unknown) => ({ body: JSON.stringify(body) })
 
 const server = new McpServer(
   { name: "devportal", version: "0.0.1" },
   {
     instructions:
       "DevPortal is a developer dashboard configured by you. It never runs AI itself. " +
-      "Onboarding: get_prompt('scan-repo') → follow it → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
+      "Discovery/onboarding: get_prompt('scan-repo') → follow it → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
+      "Connectors the Portal does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the devportal repo. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
       `Views are visible at ${PORTAL}/views/<id>.`,
   },
@@ -53,13 +47,20 @@ server.registerTool(
   "get_prompt",
   {
     title: "Get a DevPortal task prompt",
-    description: `Returns instructions for a DevPortal task. Available: ${PROMPTS.map((p) => `${p.name} (${p.description})`).join("; ")}`,
-    inputSchema: { name: z.enum(PROMPTS.map((p) => p.name) as [string, ...string[]]) },
+    description: `Returns instructions for a DevPortal task. Available: ${PROMPTS.map(
+      (p) => `${p.name} (${p.description}${p.args?.length ? ` Args: ${p.args.map((a) => `${a.name} — ${a.description}`).join("; ")}` : ""})`,
+    ).join("; ")}`,
+    inputSchema: {
+      name: z.enum(PROMPTS.map((p) => p.name) as [string, ...string[]]),
+      args: z.record(z.string(), z.string()).optional().describe("Prompt arguments, e.g. { id: 'aws' } for build-connector"),
+    },
   },
-  async ({ name }) => {
-    const res = await api(`/api/prompts/${name}`)
-    if (res.isError) return res
-    return text(JSON.parse(res.content[0]!.text).text)
+  async ({ name, args }) => {
+    try {
+      return text(await portal.prompt(name, args))
+    } catch (err) {
+      return text((err as Error).message, true)
+    }
   },
 )
 
@@ -70,7 +71,7 @@ server.registerTool(
     description: "Connectors (status, resources, credential fields), UI blocks (accepted entities, props JSON schema) and the ViewSpec / ScanResult JSON schemas.",
     inputSchema: {},
   },
-  async () => api("/api/catalog"),
+  async () => call(() => portal.get("/api/catalog")),
 )
 
 server.registerTool(
@@ -85,7 +86,7 @@ server.registerTool(
     },
   },
   async ({ connector, resource, params }) =>
-    api(`/api/data/${encodeURIComponent(connector)}/${encodeURIComponent(resource)}?${new URLSearchParams(params ?? {})}`),
+    call(() => portal.get(`/api/data/${encodeURIComponent(connector)}/${encodeURIComponent(resource)}${portal.query(params)}`)),
 )
 
 // ---- onboarding ------------------------------------------------------------
@@ -93,11 +94,29 @@ server.registerTool(
 server.registerTool(
   "submit_scan_result",
   {
-    title: "Submit repository scan result",
-    description: "Store the result of the scan-repo task in the Portal. Never include secrets.",
+    title: "Submit repository scan result (discovery)",
+    description:
+      "Store the result of the scan-repo task in the Portal (upsert per repo.id). The Portal validates it and rejects anything that looks like a secret; on errors fix them and resubmit. Returns which connectors are available / proposed and next steps.",
     inputSchema: { result: ScanResultSchema },
   },
-  async ({ result }) => api("/api/scan", { method: "POST", ...json(result) }),
+  async ({ result }) => call(() => portal.post("/api/scan", result)),
+)
+
+server.registerTool(
+  "list_scans",
+  { title: "List scanned repositories", description: "All stored scan results (one per repo).", inputSchema: {} },
+  async () => call(() => portal.get("/api/scans")),
+)
+
+server.registerTool(
+  "get_discovery",
+  {
+    title: "Get discovery summary",
+    description:
+      "All scans merged per connector with status: connected (credentials set), available (connector exists, mock data), proposed (no connector yet, spec proposed — build with prompt build-connector), unsupported.",
+    inputSchema: {},
+  },
+  async () => call(() => portal.get("/api/discovery")),
 )
 
 server.registerTool(
@@ -119,13 +138,13 @@ server.registerTool(
 server.registerTool(
   "list_views",
   { title: "List views", description: "All dashboard views (ViewSpec).", inputSchema: {} },
-  async () => api("/api/views"),
+  async () => call(() => portal.get("/api/views")),
 )
 
 server.registerTool(
   "get_view",
   { title: "Get a view", description: "A single ViewSpec by id.", inputSchema: { id: z.string() } },
-  async ({ id }) => api(`/api/views/${encodeURIComponent(id)}`),
+  async ({ id }) => call(() => portal.get(`/api/views/${encodeURIComponent(id)}`)),
 )
 
 server.registerTool(
@@ -135,7 +154,7 @@ server.registerTool(
     description: "Create a dashboard view. The Portal validates blocks, connectors, resources and props and returns errors to fix.",
     inputSchema: { spec: ViewSpecSchema },
   },
-  async ({ spec }) => api("/api/views", { method: "POST", ...json(spec) }),
+  async ({ spec }) => call(() => portal.post("/api/views", spec)),
 )
 
 server.registerTool(
@@ -145,23 +164,29 @@ server.registerTool(
     description: "Replace an existing view with a new ViewSpec (send the full spec; fetch it first with get_view).",
     inputSchema: { id: z.string(), spec: ViewSpecSchema.omit({ id: true }) },
   },
-  async ({ id, spec }) => api(`/api/views/${encodeURIComponent(id)}`, { method: "PUT", ...json(spec) }),
+  async ({ id, spec }) => call(() => portal.put(`/api/views/${encodeURIComponent(id)}`, spec)),
 )
 
 server.registerTool(
   "delete_view",
   { title: "Delete a view", description: "Delete a view by id.", inputSchema: { id: z.string() } },
-  async ({ id }) => api(`/api/views/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  async ({ id }) => call(() => portal.del(`/api/views/${encodeURIComponent(id)}`)),
 )
 
 // ---- MCP prompts (show up as slash commands in Claude Code) -----------------
 
 for (const p of PROMPTS) {
-  server.registerPrompt(p.name, { title: p.name, description: p.description }, async () => {
-    const res = await api(`/api/prompts/${p.name}`)
-    const raw = res.content[0]!.text
-    const promptText = res.isError ? `DevPortal error: ${raw}` : (JSON.parse(raw) as { text: string }).text
-    return { messages: [{ role: "user", content: { type: "text", text: promptText } }] }
+  const argsSchema = Object.fromEntries(
+    (p.args ?? []).map((a) => [a.name, a.required ? z.string().describe(a.description) : z.string().optional().describe(a.description)]),
+  )
+  server.registerPrompt(p.name, { title: p.name, description: p.description, ...(p.args?.length && { argsSchema }) }, async (args: Record<string, string | undefined>) => {
+    let promptText: string
+    try {
+      promptText = await portal.prompt(p.name, args)
+    } catch (err) {
+      promptText = `DevPortal error: ${err instanceof PortalError ? err.message : String(err)}`
+    }
+    return { messages: [{ role: "user" as const, content: { type: "text" as const, text: promptText } }] }
   })
 }
 

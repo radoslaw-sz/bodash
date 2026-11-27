@@ -13,7 +13,7 @@ const examples = [
 ]
 
 export default async function Home() {
-  const [views, catalog, scan] = await Promise.all([listViews(), getCatalog(), store.getScan()])
+  const [views, catalog, scans] = await Promise.all([listViews(), getCatalog(), store.listScans()])
   return (
     <>
       <PageHeader title="Overview" description="Dashboard configured by your AI agent through the DevPortal MCP gateway." />
@@ -34,7 +34,7 @@ export default async function Home() {
                 {e}
               </div>
             ))}
-            {!scan && (
+            {scans.length === 0 && (
               <Link href="/onboarding" className="inline-flex items-center gap-1 pt-2 text-sm font-medium hover:underline">
                 Start onboarding <ArrowRight className="size-3.5" />
               </Link>

@@ -9,9 +9,31 @@ pnpm install
 pnpm dev            # http://localhost:3000
 ```
 
-Then open Claude Code in this repo (the `devportal` MCP server is registered in `.mcp.json`) and try:
+## Discovery: scan any repo
 
-- „Zeskanuj repo dla DevPortalu” → `scan-repo` prompt → `submit_scan_result`
+The Portal serves the `scan-repo` prompt + `ScanResult` JSON schema; the agent scans locally and submits JSON. Connectors the Portal does not have yet come back as **proposals** (spec: credentials, resources → entities, docs) that can be scaffolded with the `build-connector` prompt. Three ways to run it:
+
+1. **Claude Code plugin** (works in every repo — MCP server + `devportal-scan` skill):
+   ```
+   pnpm build:plugin                              # bundles the MCP server into plugins/devportal/dist
+   /plugin marketplace add /path/to/devportal     # inside Claude Code
+   /plugin install devportal@devportal
+   ```
+   Then in any repo: „Zeskanuj repo dla DevPortalu” or `/mcp__devportal__scan-repo`.
+2. **MCP only** (Claude Code in this repo via `.mcp.json`, or Cursor with the same server config): `get_prompt('scan-repo')` → `submit_scan_result`.
+3. **Headless CLI** (CI, scripts) — runs `claude -p --json-schema` with read-only tools and submits the result:
+   ```bash
+   pnpm devportal scan /path/to/repo [--dry-run] [--model sonnet]
+   pnpm devportal discovery          # connected / available / proposed per repo
+   pnpm devportal prompt scan-repo   # raw prompt, for agents without MCP
+   ```
+
+Results: http://localhost:3000/onboarding. Proposed connector → in this repo run `/mcp__devportal__build-connector <id>`.
+
+## Views
+
+In Claude Code try:
+
 - „Pokaż deploymenty produkcyjne z Vercela obok runów CI z GitHuba” → `create_view`
 
 On first start the Portal seeds two views from connector templates: **GitHub overview** and **Vercel deployments** (mock data).
