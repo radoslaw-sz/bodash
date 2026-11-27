@@ -1,0 +1,22 @@
+{
+  "name": "@devportal/core",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "DevPortal core: entity/view/scan schemas, connector & block contracts, registries, prompts, store. No React, no AI.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@devportal/typescript-config": "workspace:*",
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

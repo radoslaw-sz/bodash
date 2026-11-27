@@ -1,0 +1,118 @@
+import "server-only"
+
+import {
+  buildCatalog,
+  getPrompt,
+  PROMPTS,
+  ViewSpecSchema,
+  type Entity,
+  type ViewSpec,
+  type Widget,
+} from "@devportal/core"
+import * as store from "@devportal/core/server"
+import { blocks, connectors } from "./plugins"
+
+/**
+ * Gateway = the Portal's server-side API. Used by pages (directly) and by
+ * HTTP routes (which the MCP server calls). No AI here.
+ */
+
+export const portalUrl = () => process.env.DEVPORTAL_URL ?? "http://localhost:3000"
+
+export async function getCatalog() {
+  const configured = await store.configuredConnectorIds()
+  return buildCatalog(
+    connectors.list(),
+    blocks.list().map((b) => b.manifest),
+    (id) => (configured.has(id) ? "connected" : "mock"),
+  )
+}
+
+/** First run: seed views from connector templates so the Portal is not empty. */
+async function ensureSeeded() {
+  if (await store.hasViewsFile()) return
+  for (const c of connectors.list()) {
+    for (const t of c.manifest.templates ?? []) await store.saveView({ ...t, createdBy: "seed" })
+  }
+}
+
+export async function listViews(): Promise<ViewSpec[]> {
+  await ensureSeeded()
+  return store.listViews()
+}
+
+export async function getView(id: string) {
+  await ensureSeeded()
+  return store.getView(id)
+}
+
+export function findTemplate(id: string) {
+  for (const c of connectors.list()) {
+    const t = c.manifest.templates?.find((t) => t.id === id)
+    if (t) return t
+  }
+}
+
+/** Validates a view against the catalog (unknown blocks/connectors/resources). */
+export function validateView(input: unknown): { view: ViewSpec } | { errors: string[] } {
+  const parsed = ViewSpecSchema.safeParse(input)
+  if (!parsed.success) return { errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }
+  const errors: string[] = []
+  for (const w of parsed.data.widgets) {
+    const block = blocks.get(w.block)
+    if (!block) errors.push(`widget ${w.id}: unknown block "${w.block}"`)
+    else {
+      const props = block.manifest.props.safeParse(w.props ?? {})
+      if (!props.success) errors.push(`widget ${w.id}: invalid props — ${props.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`)
+    }
+    if (w.source) {
+      const c = connectors.get(w.source.connector)
+      const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
+      if (!c) errors.push(`widget ${w.id}: unknown connector "${w.source.connector}"`)
+      else if (!r) errors.push(`widget ${w.id}: connector "${c.manifest.id}" has no resource "${w.source.resource}"`)
+      else if (block && block.manifest.accepts !== "any" && !block.manifest.accepts.includes(r.entity))
+        errors.push(`widget ${w.id}: block "${w.block}" does not accept "${r.entity}"`)
+    }
+  }
+  return errors.length ? { errors } : { view: parsed.data }
+}
+
+export async function fetchResource(connectorId: string, resource: string, params: Record<string, string> = {}) {
+  const connector = connectors.require(connectorId)
+  const credentials = await store.getCredentials(connectorId)
+  // Live API calls are not implemented yet: every connector serves mock data.
+  const mode = "mock" as const
+  const data = await connector.fetch(resource, params, { credentials, mode })
+  return { data, mode, connected: !!credentials }
+}
+
+export interface ResolvedWidget {
+  widget: Widget
+  data: Entity[]
+  error?: string
+  mode?: "mock" | "live"
+}
+
+export async function resolveWidgets(view: ViewSpec): Promise<ResolvedWidget[]> {
+  return Promise.all(
+    view.widgets.map(async (widget): Promise<ResolvedWidget> => {
+      if (!widget.source) return { widget, data: [] }
+      try {
+        const { data, mode } = await fetchResource(widget.source.connector, widget.source.resource, widget.source.params)
+        return { widget, data, mode }
+      } catch (err) {
+        return { widget, data: [], error: (err as Error).message }
+      }
+    }),
+  )
+}
+
+export async function renderPrompt(name: string) {
+  const prompt = getPrompt(name)
+  if (!prompt) return undefined
+  return prompt.render({ catalog: await getCatalog(), scan: await store.getScan(), portalUrl: portalUrl() })
+}
+
+export const listPrompts = () => PROMPTS.map(({ name, description }) => ({ name, description }))
+
+export { store }

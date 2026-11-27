@@ -1,0 +1,25 @@
+@AGENTS.md
+
+# DevPortal
+
+AI-configurable developer dashboard. **The Portal never calls AI** — it is a gateway (MCP) that Claude Code talks to. Full vision: [docs/VISION.md](docs/VISION.md).
+
+## Layout (pnpm + turbo monorepo)
+
+| Path | Layer | Notes |
+|---|---|---|
+| `packages/core` | core | Zod schemas (entities, `ViewSpec`, `ScanResult`), connector/block contracts, `Registry`, catalog, prompts. `@devportal/core/server` = JSON file store in `.devportal/`. No React. |
+| `packages/connectors/*` | connectors (plugins) | `defineConnector({ manifest, fetch })`. Manifest: credentials fields, `detect` hints for the scan prompt, resources (→ entity kind), view templates. Mock data only for now. |
+| `packages/ui-blocks` | UI blocks | `defineBlock({ manifest, Component })`; server components, props validated by zod. `WidgetFrame` renders a widget. |
+| `packages/ui` | shadcn primitives | Add components with `pnpm dlx shadcn@latest add <name>` from `apps/portal`. |
+| `apps/portal` | Next.js 16 | Pages + HTTP API (`/api/catalog`, `/api/views`, `/api/data/:connector/:resource`, `/api/prompts/:name`, `/api/scan`). Plugins are wired in `lib/plugins.ts`; server logic in `lib/gateway.ts`. |
+| `apps/mcp` | MCP server | stdio, thin client over the Portal API. Registered in `.mcp.json`. |
+
+## Conventions
+- New connector: package in `packages/connectors/<id>`, map provider data onto core entities (fill `refs` with cross-system ids), register in `apps/portal/lib/plugins.ts`, add to `transpilePackages` in `next.config.ts`.
+- New block: file in `packages/ui-blocks/src/blocks`, add to `builtinBlocks`. Description is written for the AI.
+- "Smart" behaviour = a prompt in `packages/core/src/prompts`, never a model call in the Portal.
+- Secrets only via Portal forms (`.devportal/config.json`, gitignored) — never through MCP.
+
+## Commands
+`pnpm dev` (portal on :3000) · `pnpm typecheck` · `pnpm build`

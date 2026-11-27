@@ -1,0 +1,55 @@
+import type { Entity, Widget } from "@devportal/core"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@devportal/ui/components/card"
+import { cn } from "@devportal/ui/lib/utils"
+import type { BlockDefinition } from "./define"
+
+export interface WidgetFrameProps {
+  widget: Widget
+  block?: BlockDefinition
+  data: Entity[]
+  error?: string
+  /** e.g. "mock" badge, connector name */
+  meta?: React.ReactNode
+}
+
+const span: Record<number, string> = {
+  1: "md:col-span-1", 2: "md:col-span-2", 3: "md:col-span-3", 4: "md:col-span-4",
+  5: "md:col-span-5", 6: "md:col-span-6", 7: "md:col-span-7", 8: "md:col-span-8",
+  9: "md:col-span-9", 10: "md:col-span-10", 11: "md:col-span-11", 12: "md:col-span-12",
+}
+
+function Problem({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-md bg-red-500/10 p-3 font-mono text-xs text-red-700 dark:text-red-400">{children}</p>
+}
+
+/** Renders one ViewSpec widget: card chrome + block, with validation of props and data. */
+export function WidgetFrame({ widget, block, data, error, meta }: WidgetFrameProps) {
+  const w = widget.layout?.w ?? block?.manifest.defaultWidth ?? 6
+  let body: React.ReactNode
+
+  if (!block) {
+    body = <Problem>Unknown block “{widget.block}”</Problem>
+  } else if (error) {
+    body = <Problem>{error}</Problem>
+  } else {
+    const parsed = block.manifest.props.safeParse(widget.props ?? {})
+    const accepts = block.manifest.accepts
+    const wrongKind = accepts !== "any" && data.find((e) => !accepts.includes(e.kind))
+    if (!parsed.success) body = <Problem>Invalid props: {parsed.error.message}</Problem>
+    else if (wrongKind) body = <Problem>Block “{block.manifest.id}” does not accept “{wrongKind.kind}” entities</Problem>
+    else body = <block.Component widget={widget} data={data} props={parsed.data} />
+  }
+
+  const isStat = block?.manifest.id === "stat-card"
+  return (
+    <Card className={cn("col-span-12 min-w-0", span[w])} size={isStat ? "sm" : "default"}>
+      {!isStat && (
+        <CardHeader>
+          <CardTitle>{widget.title ?? block?.manifest.title ?? widget.block}</CardTitle>
+          {meta && <CardAction>{meta}</CardAction>}
+        </CardHeader>
+      )}
+      <CardContent>{body}</CardContent>
+    </Card>
+  )
+}

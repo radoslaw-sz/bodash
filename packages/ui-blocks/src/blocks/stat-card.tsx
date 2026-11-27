@@ -1,0 +1,44 @@
+import { z } from "zod"
+import { cn } from "@devportal/ui/lib/utils"
+import { defineBlock } from "../define"
+
+const props = z.object({
+  label: z.string().describe("Caption under the number"),
+  where: z
+    .object({ field: z.string(), in: z.array(z.string()) })
+    .optional()
+    .describe("Count only entities whose `field` value is one of `in`"),
+  tone: z.enum(["default", "success", "danger", "warning"]).default("default"),
+})
+
+const toneClass = {
+  default: "text-foreground",
+  success: "text-emerald-600 dark:text-emerald-400",
+  danger: "text-red-600 dark:text-red-400",
+  warning: "text-amber-600 dark:text-amber-400",
+}
+
+export const statCard = defineBlock({
+  manifest: {
+    id: "stat-card",
+    title: "Stat card",
+    description: "A single number: count of entities from the source, optionally filtered. Use for KPIs (open PRs, failed deploys…).",
+    accepts: "any",
+    props,
+    defaultWidth: 3,
+  },
+  Component: ({ data, props: { label, where, tone } }) => {
+    const items = where
+      ? data.filter((e) => where.in.includes(String((e as Record<string, unknown>)[where.field])))
+      : data
+    const muted = items.length === 0 && tone !== "default"
+    return (
+      <div className="flex flex-col gap-1">
+        <span className={cn("text-3xl font-semibold tabular-nums", muted ? "text-muted-foreground" : toneClass[tone])}>
+          {items.length}
+        </span>
+        <span className="text-sm text-muted-foreground">{label}</span>
+      </div>
+    )
+  },
+})

@@ -1,0 +1,22 @@
+{
+  "name": "@devportal/mcp",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "MCP server (stdio) — thin client over the Portal HTTP API, used by Claude Code.",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@devportal/core": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@devportal/typescript-config": "workspace:*",
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}

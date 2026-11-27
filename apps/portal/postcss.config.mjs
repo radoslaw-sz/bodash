@@ -1,0 +1,1 @@
+export { default } from "@devportal/ui/postcss.config";

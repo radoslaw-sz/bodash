@@ -1,0 +1,4 @@
+{
+  "extends": "@devportal/typescript-config/library.json",
+  "include": ["src"]
+}
