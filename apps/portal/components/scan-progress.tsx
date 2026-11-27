@@ -6,10 +6,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devp
 import { dismissProgress } from "@/app/actions"
 
 const STATE = {
-  running: { label: "Scanning…", icon: <Loader2 className="size-4 animate-spin text-blue-500" /> },
-  stalled: { label: "No updates for a while", icon: <PauseCircle className="size-4 text-amber-500" /> },
-  done: { label: "Done", icon: <CheckCircle2 className="size-4 text-emerald-500" /> },
-  failed: { label: "Failed", icon: <CircleX className="size-4 text-red-500" /> },
+  running: { label: "Scanning…", icon: <Loader2 className="size-4 animate-spin text-signal" /> },
+  stalled: { label: "No updates for a while", icon: <PauseCircle className="size-4 text-warning" /> },
+  done: { label: "Done", icon: <CheckCircle2 className="size-4 text-success" /> },
+  failed: { label: "Failed", icon: <CircleX className="size-4 text-destructive" /> },
 } as const
 
 const FINDING_LABEL = { app: "app", deployTarget: "deploy", integration: "integration", proposal: "proposal", note: "note" } as const
@@ -47,7 +47,7 @@ export function ScanProgressCard({ progress }: { progress: ScanProgress }) {
             const active = state === "running" && s === current
             return (
               <li key={s}>
-                <Badge variant={reached.has(s) || state === "done" ? "secondary" : "outline"} className={active ? "border-blue-500" : undefined}>
+                <Badge variant={reached.has(s) || state === "done" ? "secondary" : "outline"} className={active ? "border-signal" : undefined}>
                   {reached.has(s) || state === "done" ? <CheckCircle2 className="size-3" /> : <CircleDashed className="size-3" />}
                   {SCAN_STEP_LABELS[s]}
                 </Badge>
@@ -71,7 +71,7 @@ export function ScanTimeline({ progress }: { progress: ScanProgress }) {
             <span className="font-medium">{SCAN_STEP_LABELS[e.step]}</span>
             <span className="text-muted-foreground">{e.message}</span>
           </div>
-          {e.error && <p className="text-red-500">{e.error}</p>}
+          {e.error && <p className="text-destructive">{e.error}</p>}
           {e.findings.length > 0 && (
             <div className="flex flex-wrap gap-1">
               {e.findings.map((f, j) => (

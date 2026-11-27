@@ -16,7 +16,7 @@ export function HowToScan() {
         <CardContent className="space-y-2">
           <Code>/mcp__devportal__scan-repo</Code>
           <p className="text-xs text-muted-foreground">
-            or just ask „Zeskanuj to repo dla DevPortalu”. Prompt:{" "}
+            or just ask "Scan this repo for DevPortal". Prompt:{" "}
             <Link className="underline" href="/api/prompts/scan-repo">scan-repo</Link>
           </p>
         </CardContent>

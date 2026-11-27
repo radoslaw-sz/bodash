@@ -1,35 +1,35 @@
-# DevPortal — wizja projektu
+# DevPortal — project vision
 
-## Opis (oryginalny brief)
+## Overview (original brief)
 
-Projekt ma na celu stworzenie dashboardu, który będzie w pełni konfigurowalny za pomocą AI. Chodzi o to, żeby dostarczyć klocki i architekturę, która pozwoli komunikować się np. Claude Code z Portalem. W Claude Code możesz wpisać „narysuj mi połączenie tasków z JIRA z commitami”, a Portal powinien pozwolić na wizualizację tego.
+The goal is a dashboard that is fully configurable through AI. The project provides building blocks and an architecture that let a tool like Claude Code talk to the Portal. In Claude Code you can type "draw the links between JIRA tasks and commits", and the Portal should be able to visualize that.
 
-Na początku Portal ma zeskanować istniejące repozytorium, sprawdzić jakie ma połączenia, gdzie jest aplikacja lub aplikacje deployowane i sam ma zasugerować integracje (np. AWS, Vercel itd.). Następnie Portal ma poprosić o klucze oraz od razu zaproponować widoki.
+First, the Portal scans an existing repository: what it connects to, where the app or apps are deployed. It then suggests integrations on its own (e.g. AWS, Vercel). Next, it asks for keys and immediately proposes views.
 
-Sam Portal ma **nie korzystać z AI**, ale być **bramą dla AI** (w stylu MCP), z którą np. Claude Code rozmawia. To oznacza, że wszystkie operacje „inteligentne” (np. skanowanie repo) mają być promptami dla Claude Code.
+The Portal itself **does not use AI**. It is a **gateway for AI** (MCP-style) that Claude Code, for example, talks to. All "smart" operations (such as scanning a repo) are prompts executed by Claude Code.
 
-## Zasady architektury
+## Architecture principles
 
-1. **Portal bez AI.** Portal przechowuje konfigurację, pobiera dane przez connectory i renderuje widoki. Nigdy nie wywołuje modelu.
-2. **Prompty zamiast logiki AI.** Portal serwuje prompty (np. `scan-repo`, `suggest-views`) przez MCP. Claude Code je wykonuje lokalnie i odsyła wynik w ustalonym formacie (JSON walidowany schematem zod).
-3. **Deklaratywne widoki.** Widok = `ViewSpec` (JSON): lista widgetów, każdy wskazuje klocek (`block`), źródło danych (`connector` + `resource` + `params`) i propsy. AI tworzy/edytuje widoki wyłącznie przez ten format.
-4. **Sekrety nie przechodzą przez AI.** MCP zwraca link do formularza w Portalu; klucze wpisuje człowiek.
-5. **Warstwy:**
-   - `packages/core` — typy, schematy (ViewSpec, ScanResult, encje), rejestry connectorów i klocków, store, prompty. Bez React/Next.
-   - `packages/connectors/*` — pluginy (GitHub, Vercel, później JIRA, AWS…). Każdy: manifest (credentials, detect, resources) + `fetch` + mocki.
-   - `packages/ui-blocks` — klocki UI (lista deploymentów, pipeline'y, commity, PR-y, statystyki…), każdy z manifestem opisującym jakie encje przyjmuje.
-   - `packages/ui` — prymitywy shadcn/ui.
+1. **No AI in the Portal.** The Portal stores configuration, fetches data through connectors and renders views. It never calls a model.
+2. **Prompts instead of AI logic.** The Portal serves prompts (e.g. `scan-repo`, `suggest-views`) over MCP. Claude Code runs them locally and sends back the result in a fixed format (JSON validated with a zod schema).
+3. **Declarative views.** A view is a `ViewSpec` (JSON): a list of widgets, each pointing to a block (`block`), a data source (`connector` + `resource` + `params`) and props. AI creates and edits views only through this format.
+4. **Secrets never pass through AI.** MCP returns a link to a form in the Portal; a human enters the keys.
+5. **Layers:**
+   - `packages/core` — types, schemas (ViewSpec, ScanResult, entities), connector and block registries, store, prompts. No React/Next.
+   - `packages/connectors/*` — plugins (GitHub, Vercel, later JIRA, AWS…). Each has a manifest (credentials, detect, resources) + `fetch` + mocks.
+   - `packages/ui-blocks` — UI blocks (deployment list, pipelines, commits, PRs, stats…), each with a manifest describing which entities it accepts.
+   - `packages/ui` — shadcn/ui primitives.
    - `apps/portal` — Next.js: UI + HTTP API (gateway).
-   - `apps/mcp` — serwer MCP (stdio), cienki klient do API Portalu.
+   - `apps/mcp` — MCP server (stdio), a thin client over the Portal API.
 
-## Flow onboardingu
+## Onboarding flow
 
-1. Discovery: agent pobiera `scan-repo` (prompt + JSON Schema `ScanResult`), skanuje repo lokalnie (read-only) i odsyła JSON. Kanały: plugin Claude Code (skill `devportal-scan` + MCP, działa w każdym repo), samo MCP (Claude Code / Cursor), headless CLI `devportal scan <dir>` (`claude -p --json-schema`). Skany są per repo (`repo.id`), Portal łączy je w „discovery”.
-2. Portal waliduje wynik deterministycznie (schemat, wykrywanie sekretów) i pokazuje integracje: `connected` / `available` (connector istnieje) / `proposed` (connectora nie ma — agent dołączył spec: credentials, resources → encje, docs). Proposal zamienia się w kod promptem `build-connector` uruchomionym w repo devportal.
-3. Użytkownik podaje klucze w formularzu Portalu.
+1. Discovery: the agent fetches `scan-repo` (prompt + `ScanResult` JSON Schema), scans the repo locally (read-only) and sends back JSON. Channels: the Claude Code plugin (`devportal-scan` skill + MCP, works in any repo), plain MCP (Claude Code / Cursor), and the headless CLI `devportal scan <dir>` (`claude -p --json-schema`). Scans are per repo (`repo.id`); the Portal merges them into "discovery".
+2. The Portal validates the result deterministically (schema, secret detection) and shows integrations as `connected` / `available` (a connector exists) / `proposed` (no connector yet; the agent attached a spec: credentials, resources → entities, docs). A proposal becomes code via the `build-connector` prompt, run inside the devportal repo.
+3. The user enters keys in a Portal form.
 4. Claude Code: `get_prompt("suggest-views")` + `list_catalog()` → `create_view(...)`.
 
-## Przyszłość
+## Future
 
-- Encje mają `refs` (np. klucze JIRA w commit message) — podstawa pod widoki „połączeń” (JIRA ↔ commity ↔ deploymenty).
-- Realne API connectorów (teraz mocki).
+- Entities carry `refs` (e.g. JIRA keys in commit messages), the basis for "connection" views (JIRA ↔ commits ↔ deployments).
+- Real connector APIs (mocks for now).

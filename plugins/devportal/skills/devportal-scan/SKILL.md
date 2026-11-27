@@ -1,6 +1,6 @@
 ---
 name: devportal-scan
-description: Scan (discover) the current repository for DevPortal — apps, deploy targets, CI, cloud, issue trackers, monitoring — and submit the result so the Portal can suggest connectors, including ones it does not have yet. Use when the user asks to scan / connect / onboard this repo to DevPortal ("zeskanuj repo dla DevPortalu", "podłącz repo do DevPortalu").
+description: Scan (discover) the current repository for DevPortal — apps, deploy targets, CI, cloud, issue trackers, monitoring — and submit the result so the Portal can suggest connectors, including ones it does not have yet. Use when the user asks to scan / connect / onboard this repo to DevPortal ("scan this repo for DevPortal", "connect this repo to DevPortal").
 ---
 
 # DevPortal discovery scan

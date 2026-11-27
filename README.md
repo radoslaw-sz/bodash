@@ -19,7 +19,7 @@ The Portal serves the `scan-repo` prompt + `ScanResult` JSON schema; the agent s
    /plugin marketplace add /path/to/devportal     # inside Claude Code
    /plugin install devportal@devportal
    ```
-   Then in any repo: „Zeskanuj repo dla DevPortalu” or `/mcp__devportal__scan-repo`.
+   Then in any repo: "Scan this repo for DevPortal" or `/mcp__devportal__scan-repo`.
 2. **MCP only** (Claude Code in this repo via `.mcp.json`, or Cursor with the same server config): `get_prompt('scan-repo')` → `submit_scan_result`.
 3. **Headless CLI** (CI, scripts) — runs `claude -p --json-schema` with read-only tools and submits the result:
    ```bash
@@ -34,6 +34,6 @@ Results: http://localhost:3000/onboarding. Proposed connector → in this repo r
 
 In Claude Code try:
 
-- „Pokaż deploymenty produkcyjne z Vercela obok runów CI z GitHuba” → `create_view`
+- "Show production deployments from Vercel next to CI runs from GitHub" → `create_view`
 
 On first start the Portal seeds two views from connector templates: **GitHub overview** and **Vercel deployments** (mock data).
