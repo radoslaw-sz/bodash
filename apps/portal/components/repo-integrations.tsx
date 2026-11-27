@@ -82,7 +82,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
     <div className="space-y-8">
       {!visible.length && (
         <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-          No integrations were found in {repo.name}. You can still connect any integration from <Link className="underline" href="/integrations">Integrations</Link>.
+          No integrations were found in {repo.name}. You can still connect any integration from <Link className="underline" href="/templates/integrations">Browse integrations</Link>.
         </p>
       )}
 
@@ -124,7 +124,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
         </div>
       </Section>
 
-      <Section title="New connectors proposed" hint="The Portal has no connector for these yet — the scan proposed one. Build it from the devportal repo with Claude Code." count={proposed.length}>
+      <Section title="New connectors proposed" hint="The Portal has no connector for these yet — the scan proposed one. Build it from the devportal repo with your AI agent." count={proposed.length}>
         <div className="space-y-3">
           {proposed.map((c) => {
             const p = c.proposal!
@@ -163,7 +163,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
         </div>
       </Section>
 
-      <Section title="Also found" hint="No connector and no proposal yet — ask Claude Code to propose one." count={unsupported.length}>
+      <Section title="Also found" hint="No connector and no proposal yet — ask your AI agent to propose one." count={unsupported.length}>
         <div className="flex flex-wrap gap-2">
           {unsupported.map((c) => (
             <span key={c.id} className="inline-flex items-center gap-1 rounded-md border bg-card py-0.5 pr-0.5 pl-2 text-sm">
