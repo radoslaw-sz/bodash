@@ -1,6 +1,7 @@
 export * from "./entities"
 export * from "./view"
 export * from "./scan"
+export * from "./progress"
 export * from "./connector"
 export * from "./block"
 export * from "./registry"

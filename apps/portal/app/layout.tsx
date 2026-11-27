@@ -5,7 +5,9 @@ import "@devportal/ui/globals.css"
 import { SidebarInset, SidebarProvider } from "@devportal/ui/components/sidebar"
 import { TooltipProvider } from "@devportal/ui/components/tooltip"
 import { AppSidebar } from "@/components/app-sidebar"
+import { FirstRun } from "@/components/first-run"
 import { ThemeProvider } from "@/components/theme-provider"
+import { store } from "@/lib/gateway"
 
 const fontSans = Geist({ subsets: ["latin"], variable: "--font-sans" })
 const fontMono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" })
@@ -17,16 +19,21 @@ export const metadata: Metadata = {
   description: "AI-configurable developer dashboard",
 }
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const scans = await store.listScans()
   return (
     <html lang="en" suppressHydrationWarning className={`${fontSans.variable} ${fontMono.variable} font-sans antialiased`}>
       <body>
         <ThemeProvider>
           <TooltipProvider>
-            <SidebarProvider>
-              <AppSidebar />
-              <SidebarInset>{children}</SidebarInset>
-            </SidebarProvider>
+            {scans.length === 0 ? (
+              <FirstRun />
+            ) : (
+              <SidebarProvider>
+                <AppSidebar />
+                <SidebarInset>{children}</SidebarInset>
+              </SidebarProvider>
+            )}
           </TooltipProvider>
         </ThemeProvider>
       </body>

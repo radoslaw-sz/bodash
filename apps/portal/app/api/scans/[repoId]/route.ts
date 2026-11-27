@@ -11,6 +11,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/scans/[repo
 
 export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/scans/[repoId]">) {
   const { repoId } = await ctx.params
+  await store.deleteProgress(decodeURIComponent(repoId))
   return (await store.deleteScan(decodeURIComponent(repoId)))
     ? new Response(null, { status: 204 })
     : Response.json({ error: `no scan for "${repoId}"` }, { status: 404 })

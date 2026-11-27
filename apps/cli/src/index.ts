@@ -11,11 +11,12 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
 import { createPortalClient, PortalError, type Discovery, type SubmitScanResponse } from "@devportal/core"
 
 const USAGE = `Usage:
-  devportal scan [dir] [--portal URL] [--dry-run] [--model M] [--claude-bin PATH]
+  devportal scan [dir] [--portal URL] [--dry-run] [--no-progress] [--model M] [--claude-bin PATH]
   devportal prompt <name> [--arg key=value ...] [--portal URL]
   devportal discovery [--portal URL]
 
@@ -43,6 +44,7 @@ const { values, positionals } = parseArgs({
   options: {
     portal: { type: "string" },
     "dry-run": { type: "boolean", default: false },
+    "no-progress": { type: "boolean", default: false },
     model: { type: "string" },
     "claude-bin": { type: "string", default: "claude" },
     arg: { type: "string", multiple: true, default: [] },
@@ -54,6 +56,23 @@ const portal = createPortalClient(values.portal ?? process.env.DEVPORTAL_URL)
 const log = (msg: string) => process.stderr.write(msg + "\n")
 /** pnpm runs root scripts from the workspace root; INIT_CWD is where the user typed the command. */
 const userCwd = process.env.INIT_CWD ?? process.cwd()
+
+const PROGRESS_TOOL = "mcp__devportal__report_scan_progress"
+
+/**
+ * MCP config exposing the devportal server to the headless agent so it can
+ * report live progress. Prefers the TypeScript source (always current), falls
+ * back to the bundled plugin server.
+ */
+function progressMcpConfig(): string | undefined {
+  const root = fileURLToPath(new URL("../../../", import.meta.url))
+  const tsx = path.join(root, "apps/mcp/node_modules/tsx/dist/cli.mjs")
+  const src = path.join(root, "apps/mcp/src/index.ts")
+  const bundle = path.join(root, "plugins/devportal/dist/mcp.mjs")
+  const args = existsSync(tsx) && existsSync(src) ? [tsx, src] : existsSync(bundle) ? [bundle] : undefined
+  if (!args) return undefined
+  return JSON.stringify({ mcpServers: { devportal: { command: process.execPath, args, env: { DEVPORTAL_URL: portal.baseUrl } } } })
+}
 
 function runClaude(bin: string, args: string[], stdin: string, cwd: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -76,17 +95,20 @@ async function scan() {
   // claude's validator does not ship the draft 2020-12 meta-schema; the schema itself is plain enough without it.
   const { $schema: _meta, ...schema } = schemaRes.body as Record<string, unknown>
 
+  const mcpConfig = values["no-progress"] || values["dry-run"] ? undefined : progressMcpConfig()
   const args = [
     "-p",
     "--output-format", "json",
     "--json-schema", JSON.stringify(schema),
-    "--allowedTools", SCAN_ALLOWED_TOOLS.join(" "),
+    "--allowedTools", [...SCAN_ALLOWED_TOOLS, ...(mcpConfig ? [PROGRESS_TOOL] : [])].join(" "),
+    ...(mcpConfig ? ["--mcp-config", mcpConfig] : []),
     "--disallowedTools", SCAN_DISALLOWED_TOOLS.join(" "),
     "--permission-mode", "dontAsk",
     "--strict-mcp-config",
     ...(values.model ? ["--model", values.model] : []),
   ]
   log(`→ scanning ${dir} with ${values["claude-bin"]} -p (read-only tools) — this can take a few minutes`)
+  if (mcpConfig) log(`  live progress: ${portal.baseUrl}/onboarding`)
   const raw = await runClaude(values["claude-bin"]!, args, prompt, dir)
 
   let envelope: { is_error?: boolean; result?: string; structured_output?: unknown; total_cost_usd?: number }
