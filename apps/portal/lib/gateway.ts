@@ -3,7 +3,9 @@ import "server-only"
 import {
   buildCatalog,
   buildDiscovery,
+  checkProgressEvent,
   checkScan,
+  ScanProgressEventSchema,
   ScanResultSchema,
   summarizeScan,
   type SubmitScanResponse,
@@ -125,6 +127,7 @@ export async function submitScan(input: unknown): Promise<SubmitScanResponse> {
   if (errors.length) return { ok: false, errors }
   // scannedAt is always the Portal's clock — agents tend to guess it.
   const scan = await store.saveScan({ ...parsed.data, scannedAt: new Date().toISOString() })
+  await store.finishProgress(scan.repo.id, scan.repo.name, `${scan.apps.length} apps · ${scan.integrations.length} integrations · ${scan.proposals.length} proposals`)
   const { discovery } = await getDiscovery()
   const summary = summarizeScan(scan, discovery)
   const url = `${portalUrl()}/onboarding`
@@ -134,6 +137,16 @@ export async function submitScan(input: unknown): Promise<SubmitScanResponse> {
     "Propose views with the prompt suggest-views.",
   ].filter((x): x is string => Boolean(x))
   return { ok: true, summary, warnings, onboardingUrl: url, next }
+}
+
+/** Validate and store a progress event reported by a scanning agent. */
+export async function reportScanProgress(input: unknown) {
+  const parsed = ScanProgressEventSchema.safeParse(input)
+  if (!parsed.success) return { ok: false as const, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }
+  const errors = checkProgressEvent(parsed.data)
+  if (errors.length) return { ok: false as const, errors }
+  const progress = await store.appendProgress(parsed.data)
+  return { ok: true as const, status: progress.status, events: progress.events.length, url: `${portalUrl()}/onboarding` }
 }
 
 export async function renderPrompt(name: string, args: Record<string, string> = {}) {

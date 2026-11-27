@@ -71,6 +71,14 @@ ${INTEGRATION_CATEGORIES.map((c) => `   - \`${c}\`: ${CATEGORY_GUIDE[c]}`).join(
 5. For each integration collect concrete \`evidence\` (path + what you found) and public \`identifiers\` that help configure it later (project ids from .vercel/project.json, org/owner, AWS region / stack names, Jira project keys, Sentry org/project slugs). Confidence: high = explicit config; medium = indirect (dependency, CI step); low = heuristic (commit message patterns).
 6. **Proposals**: for every integration whose id is NOT in the list of supported connectors below, add a \`proposals\` entry describing the connector DevPortal should get: credentials the user would need (field descriptions only), resources with the entity kind they map to (existing kinds: ${ENTITY_KINDS.join(", ")}), official docs URL. Do not add proposals for supported connectors.
 
+## Progress reporting (live)
+The user watches the scan live in the Portal. If the tool \`report_scan_progress\` is available:
+- Call it **immediately when a step finishes, before you start reading files for the next step** — one call per step, never batched or saved for the end, never in parallel with other calls. Reporting all steps at the end defeats the purpose.
+- \`step\`: \`repo\` (step 1) → \`apps\` (2) → \`deploy\` (3) → \`integrations\` (4–5) → \`proposals\` (6); \`repoId\` = the \`repo.id\` from step 1 (same in every call and in the final result).
+- \`message\`: one sentence; \`findings\`: what this step found, e.g. \`{ "kind": "app", "label": "apps/web", "detail": "Next.js" }\`, \`{ "kind": "integration", "label": "vercel", "detail": ".vercel/project.json" }\`.
+- Names and paths only, never secret values. If you have to abort, call it once more with \`error\` set.
+If the tool is not available, skip this section.
+
 ## Connectors the Portal supports (use exactly these ids)
 ${json(hints)}
 

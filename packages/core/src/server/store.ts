@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
 import type { Credentials } from "../connector"
+import { ScanProgressSchema, type ScanProgress, type ScanProgressEvent } from "../progress"
 import { repoSlug, SCAN_SCHEMA_VERSION, ScanResultSchema, type ScanResult } from "../scan"
 import { ViewSpecSchema, type ViewSpec, type ViewSpecInput } from "../view"
 
@@ -12,6 +13,7 @@ import { ViewSpecSchema, type ViewSpec, type ViewSpecInput } from "../view"
  *
  *   views.json   — ViewSpec[]
  *   scans/<repo>.json — last ScanResult per repo (discovery)
+ *   progress/<repo>.json — live progress of the last scan run per repo
  *   config.json  — connector credentials (gitignored!)
  */
 
@@ -139,6 +141,52 @@ export async function deleteScan(repoId: string): Promise<boolean> {
   if (!existsSync(file)) return false
   await rm(file)
   return true
+}
+
+// ---- scan progress (one file per repo, last run only) -----------------------
+
+const PROGRESS_DIR = "progress"
+/** A new event after this much silence starts a new run instead of appending. */
+const RUN_RESET_MS = 15 * 60_000
+
+const progressFile = (repoId: string) => path.join(PROGRESS_DIR, `${repoSlug(repoId)}.json`)
+
+export async function getProgress(repoId: string): Promise<ScanProgress | null> {
+  return readJson(progressFile(repoId), ScanProgressSchema.nullable(), null)
+}
+
+export async function listProgress(): Promise<ScanProgress[]> {
+  const dir = path.join(dataDir(), PROGRESS_DIR)
+  if (!existsSync(dir)) return []
+  const files = (await readdir(dir)).filter((f) => f.endsWith(".json"))
+  const all = await Promise.all(files.map((f) => readJson(path.join(PROGRESS_DIR, f), ScanProgressSchema.nullable(), null)))
+  return all.filter((p): p is ScanProgress => p !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+}
+
+/** Append an event; starts a fresh run when the previous one finished or went quiet. */
+export async function appendProgress(event: ScanProgressEvent): Promise<ScanProgress> {
+  const now = new Date().toISOString()
+  const prev = await getProgress(event.repoId)
+  const continues = prev && prev.status === "running" && Date.now() - Date.parse(prev.updatedAt) < RUN_RESET_MS
+  const { repoId, repoName, ...rest } = event
+  const progress: ScanProgress = continues
+    ? { ...prev, repoName: repoName ?? prev.repoName, updatedAt: now, events: [...prev.events, { ...rest, at: now }] }
+    : { repoId, repoName, status: "running", startedAt: now, updatedAt: now, events: [{ ...rest, at: now }] }
+  if (event.error) progress.status = "failed"
+  await writeJson(progressFile(repoId), progress)
+  return progress
+}
+
+/** Called when the ScanResult is accepted. No-op when the agent never reported progress. */
+export async function finishProgress(repoId: string, repoName: string, message: string): Promise<void> {
+  const prev = await getProgress(repoId)
+  if (!prev || prev.status !== "running") return
+  const now = new Date().toISOString()
+  await writeJson(progressFile(repoId), { ...prev, repoName: prev.repoName ?? repoName, status: "done", updatedAt: now, summary: message } satisfies ScanProgress)
+}
+
+export async function deleteProgress(repoId: string): Promise<void> {
+  await rm(path.join(dataDir(), progressFile(repoId)), { force: true })
 }
 
 // ---- connector config ------------------------------------------------------

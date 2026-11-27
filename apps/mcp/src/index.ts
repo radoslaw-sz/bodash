@@ -7,7 +7,7 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
-import { createPortalClient, PortalError, PROMPTS, ScanResultSchema, ViewSpecSchema, type PortalResponse } from "@devportal/core"
+import { createPortalClient, PortalError, PROMPTS, ScanProgressEventSchema, ScanResultSchema, ViewSpecSchema, type PortalResponse } from "@devportal/core"
 import { z } from "zod"
 
 const portal = createPortalClient(process.env.DEVPORTAL_URL)
@@ -34,7 +34,7 @@ const server = new McpServer(
   {
     instructions:
       "DevPortal is a developer dashboard configured by you. It never runs AI itself. " +
-      "Discovery/onboarding: get_prompt('scan-repo') → follow it → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
+      "Discovery/onboarding: get_prompt('scan-repo') → follow it, calling report_scan_progress after each step → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
       "Connectors the Portal does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the devportal repo. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
       `Views are visible at ${PORTAL}/views/<id>.`,
@@ -90,6 +90,19 @@ server.registerTool(
 )
 
 // ---- onboarding ------------------------------------------------------------
+
+server.registerTool(
+  "report_scan_progress",
+  {
+    title: "Report scan progress (discovery)",
+    description:
+      "While running the scan-repo task, report each finished step and what it found so the user sees live progress in the Portal. " +
+      "Call it right after each step finishes and BEFORE starting the next one (repo → apps → deploy → integrations → proposals) — never batch the calls at the end. submit_scan_result marks the scan as done. " +
+      "Names and paths only — never secret values. Set `error` only if you abort the scan.",
+    inputSchema: ScanProgressEventSchema.shape,
+  },
+  async (event) => call(() => portal.post("/api/scan/progress", event)),
+)
 
 server.registerTool(
   "submit_scan_result",

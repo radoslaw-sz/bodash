@@ -24,7 +24,13 @@ export async function loadDemoScan() {
 }
 
 export async function deleteScan(formData: FormData) {
-  await store.deleteScan(String(formData.get("repoId")))
+  const repoId = String(formData.get("repoId"))
+  await Promise.all([store.deleteScan(repoId), store.deleteProgress(repoId)])
+  revalidatePath("/", "layout")
+}
+
+export async function dismissProgress(formData: FormData) {
+  await store.deleteProgress(String(formData.get("repoId")))
   revalidatePath("/", "layout")
 }
 

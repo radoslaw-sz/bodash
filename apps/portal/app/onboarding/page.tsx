@@ -1,13 +1,16 @@
 import Link from "next/link"
-import type { DiscoveredConnector } from "@devportal/core"
+import { progressState, type DiscoveredConnector } from "@devportal/core"
 import { Badge } from "@devportal/ui/components/badge"
 import { Button } from "@devportal/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
-import { addTemplateView, deleteScan, loadDemoScan } from "@/app/actions"
+import { addTemplateView, deleteScan } from "@/app/actions"
 import { CredentialsForm } from "@/components/credentials-form"
+import { HowToScan, Code } from "@/components/how-to-scan"
 import { PageHeader } from "@/components/page-header"
+import { RefreshWhileWaiting } from "@/components/refresh-while-waiting"
+import { ScanProgressCard, ScanTimeline } from "@/components/scan-progress"
 import { ConnectorStatusBadge } from "@/components/status-badge"
-import { findTemplate, getDiscovery, listViews } from "@/lib/gateway"
+import { findTemplate, getDiscovery, listViews, store } from "@/lib/gateway"
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -18,48 +21,6 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
       </h2>
       <div className="pl-8">{children}</div>
     </section>
-  )
-}
-
-function Code({ children }: { children: React.ReactNode }) {
-  return <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs">{children}</pre>
-}
-
-function HowToScan() {
-  return (
-    <div className="grid gap-3 text-sm lg:grid-cols-3">
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>Claude Code / Cursor (MCP)</CardTitle>
-          <CardDescription>In the repo to scan, with the devportal MCP server enabled:</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <Code>/mcp__devportal__scan-repo</Code>
-          <p className="text-xs text-muted-foreground">
-            or just ask „Zeskanuj to repo dla DevPortalu”. Prompt:{" "}
-            <Link className="underline" href="/api/prompts/scan-repo">scan-repo</Link>
-          </p>
-        </CardContent>
-      </Card>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>Claude Code plugin</CardTitle>
-          <CardDescription>Install once, works in every repo (MCP + skill):</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Code>{`/plugin marketplace add <path-to-devportal>\n/plugin install devportal@devportal`}</Code>
-        </CardContent>
-      </Card>
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>CLI (headless)</CardTitle>
-          <CardDescription>Runs <code>claude -p</code> with a JSON schema and submits the result:</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Code>{`pnpm --dir <path-to-devportal> devportal scan <repo-dir>`}</Code>
-        </CardContent>
-      </Card>
-    </div>
   )
 }
 
@@ -90,8 +51,13 @@ function Evidence({ c }: { c: DiscoveredConnector }) {
   )
 }
 
+const RECENT_MS = 10 * 60_000
+
 export default async function Onboarding() {
-  const [{ scans, discovery }, views] = await Promise.all([getDiscovery(), listViews()])
+  const [{ scans, discovery }, views, allProgress] = await Promise.all([getDiscovery(), listViews(), store.listProgress()])
+  // Live / stalled / failed runs, plus runs finished in the last few minutes (so the log stays visible after the scan lands).
+  const progress = allProgress.filter((p) => p.status !== "done" || Date.now() - Date.parse(p.updatedAt) < RECENT_MS)
+  const scanning = progress.some((p) => progressState(p) === "running")
   const existing = new Set(views.map((v) => v.id))
   const supported = discovery.connectors.filter((c) => c.connector)
   const proposed = discovery.connectors.filter((c) => c.status === "proposed")
@@ -104,6 +70,9 @@ export default async function Onboarding() {
       <div className="max-w-5xl space-y-8 p-6">
         <Step n={1} title="Scanned repositories">
           <div className="space-y-3">
+            {progress.map((p) => <ScanProgressCard key={p.repoId} progress={p} />)}
+            {/* Always poll: a new scan can start at any time from Claude Code / the CLI. */}
+            <RefreshWhileWaiting intervalMs={scanning ? 2000 : 4000} />
             {scans.map((scan) => (
               <Card key={scan.repo.id} size="sm">
                 <CardHeader>
@@ -127,16 +96,20 @@ export default async function Onboarding() {
                     </div>
                   ))}
                   {scan.notes.map((n) => <p key={n} className="text-muted-foreground">{n}</p>)}
+                  {(() => {
+                    const log = allProgress.find((p) => p.repoId === scan.repo.id && !progress.includes(p))
+                    return log ? (
+                      <details className="pt-2">
+                        <summary className="cursor-pointer text-xs text-muted-foreground">Scan log ({log.events.length} steps)</summary>
+                        <div className="pt-2"><ScanTimeline progress={log} /></div>
+                      </details>
+                    ) : null
+                  })()}
                 </CardContent>
               </Card>
             ))}
-            {scans.length === 0 && <p className="text-sm text-muted-foreground">No scans yet. Scan a repository with one of:</p>}
+            <p className="pt-2 text-sm text-muted-foreground">Scan another repository with one of:</p>
             <HowToScan />
-            {scans.length === 0 && (
-              <form action={loadDemoScan}>
-                <Button variant="outline" size="sm">Use demo scan result</Button>
-              </form>
-            )}
           </div>
         </Step>
 

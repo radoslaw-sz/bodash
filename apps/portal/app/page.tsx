@@ -1,10 +1,10 @@
 import Link from "next/link"
-import { ArrowRight, Bot, Terminal } from "lucide-react"
+import { Bot, Terminal } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
 import { Badge } from "@devportal/ui/components/badge"
 import { PageHeader } from "@/components/page-header"
 import { ConnectorStatusBadge } from "@/components/status-badge"
-import { getCatalog, listViews, store } from "@/lib/gateway"
+import { getCatalog, listViews } from "@/lib/gateway"
 
 const examples = [
   "Zeskanuj repo i skonfiguruj DevPortal",
@@ -13,7 +13,7 @@ const examples = [
 ]
 
 export default async function Home() {
-  const [views, catalog, scans] = await Promise.all([listViews(), getCatalog(), store.listScans()])
+  const [views, catalog] = await Promise.all([listViews(), getCatalog()])
   return (
     <>
       <PageHeader title="Overview" description="Dashboard configured by your AI agent through the DevPortal MCP gateway." />
@@ -34,11 +34,6 @@ export default async function Home() {
                 {e}
               </div>
             ))}
-            {scans.length === 0 && (
-              <Link href="/onboarding" className="inline-flex items-center gap-1 pt-2 text-sm font-medium hover:underline">
-                Start onboarding <ArrowRight className="size-3.5" />
-              </Link>
-            )}
           </CardContent>
         </Card>
 

@@ -10,5 +10,6 @@ The DevPortal Portal owns the instructions and the result format; this skill onl
 1. Call the MCP tool `get_prompt` with `{ "name": "scan-repo" }` (server `devportal`).
    - If the tool is unavailable or the Portal is not reachable, tell the user to start the Portal (`pnpm dev` in the devportal repo) and check `DEVPORTAL_URL`; stop.
 2. Follow the returned prompt exactly. It is read-only: do not modify files in the repository.
+   After each step — before starting the next one, never batched at the end — call `report_scan_progress` with what you found; the user watches the scan live in the Portal.
 3. Submit with `submit_scan_result`. If the Portal returns `errors`, fix them and resubmit (never include secrets).
 4. Report briefly to the user using the tool's response: available connectors (credentials go into the Portal form, never the chat), proposed new connectors, and the onboarding link.
