@@ -1,4 +1,5 @@
 import type { Entity, EntityKind } from "./entities"
+import type { Repository } from "./repository"
 import type { ViewSpecInput } from "./view"
 
 /**
@@ -49,8 +50,23 @@ export interface ConnectorManifest {
     patterns?: string[]
   }
   resources: ConnectorResource[]
-  /** Views the Portal can propose right after the connector is set up. */
+  /**
+   * Capabilities beyond reading resources (every resource already provides
+   * `<entity>:read`), e.g. `pipeline-run:write` once the connector has actions.
+   * Only granted while the connector is connected.
+   */
+  capabilities?: string[]
+  /** Views the Portal can propose right after the connector is set up. Without scope: the user picks repositories when adding. */
   templates?: ViewSpecInput[]
+}
+
+/**
+ * How a repository in a data source's scope turns into resource params for
+ * this connector (e.g. GitHub → { repo: 'owner/name' }). Only params a
+ * resource declares are applied, and a widget's explicit params always win.
+ */
+export interface ConnectorBinding {
+  repo?(repo: Repository): Record<string, string | undefined>
 }
 
 export type Credentials = Record<string, string>
@@ -63,9 +79,17 @@ export interface FetchContext {
 
 export interface Connector {
   manifest: ConnectorManifest
+  bind?: ConnectorBinding
   fetch(resource: string, params: Record<string, string>, ctx: FetchContext): Promise<Entity[]>
 }
 
 export function defineConnector(connector: Connector): Connector {
   return connector
 }
+
+/** Provider-neutral capabilities: `<entity>:read` per resource + declared extras. */
+export function connectorCapabilities(manifest: Pick<ConnectorManifest, "resources" | "capabilities">): string[] {
+  return [...new Set([...manifest.resources.map((r) => readCapability(r.entity)), ...(manifest.capabilities ?? [])])]
+}
+
+export const readCapability = (entity: string) => `${entity}:read`

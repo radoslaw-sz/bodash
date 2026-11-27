@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { DEMO_SCAN_RESULT } from "@devportal/core"
-import { findTemplate, store, submitScan } from "@/lib/gateway"
+import type { RepoScope } from "@devportal/core"
+import { instantiateTemplate, setViewScope as saveViewScope, store, submitScan } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
 export async function saveCredentials(formData: FormData) {
@@ -17,10 +18,17 @@ export async function saveCredentials(formData: FormData) {
   revalidatePath("/", "layout")
 }
 
+/** Leave the first-run screen without scanning; repositories can be added later from Repositories. */
+export async function skipOnboarding() {
+  await store.setOnboardingSkipped(true)
+  revalidatePath("/", "layout")
+  redirect("/")
+}
+
 export async function loadDemoScan() {
   const result = await submitScan({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
   if (!result.ok) throw new Error(result.errors.join("\n"))
-  // No revalidate: the first-run screen picks the scan up itself and transitions to onboarding.
+  // No revalidate: the first-run screen picks the scan up itself and transitions to the Overview.
 }
 
 export async function deleteScan(formData: FormData) {
@@ -29,16 +37,42 @@ export async function deleteScan(formData: FormData) {
   revalidatePath("/", "layout")
 }
 
-export async function addTemplateView(formData: FormData) {
-  const template = findTemplate(String(formData.get("templateId")))
-  if (!template) throw new Error("Unknown template")
-  await store.saveView({ ...template, createdBy: "template" })
-  revalidatePath("/", "layout")
-  redirect(`/views/${template.id}`)
+/** Form → repository scope: `repos=*` or one `repos` field per checked repository; nothing checked = all. */
+function scopeFrom(formData: FormData): RepoScope | undefined {
+  const picked = formData.getAll("repos").map(String).filter(Boolean)
+  return !picked.length || picked.includes("*") ? undefined : picked
 }
 
+/** Adds a template to the dashboard with the chosen repositories. `open` jumps to the new view. */
+export async function addTemplateView(formData: FormData) {
+  const view = await instantiateTemplate(String(formData.get("templateId")), scopeFrom(formData))
+  revalidatePath("/", "layout")
+  // Otherwise stay on the current page — adding only puts the view on the dashboard.
+  if (formData.get("open")) redirect(`/views/${view.id}`)
+}
+
+/** Default repositories of a saved view (widgets with their own source.repos keep theirs). */
+export async function setViewScope(formData: FormData) {
+  const viewId = String(formData.get("viewId"))
+  const result = await saveViewScope(viewId, scopeFrom(formData))
+  if ("errors" in result) throw new Error(result.errors.join("\n"))
+  revalidatePath("/", "layout")
+  redirect(`/views/${viewId}`)
+}
+
+// ---- dismissed suggestions --------------------------------------------------------
+
+export async function setDismissed(formData: FormData) {
+  const kind = formData.get("kind")
+  if (kind !== "integrations" && kind !== "views") throw new Error("Unknown kind")
+  await store.setDismissed(kind, String(formData.get("id")), formData.get("dismissed") === "1")
+  revalidatePath("/", "layout")
+}
+
+/** Removes a view from the dashboard; stays on the current page unless `redirectTo` is set (e.g. when on the view itself). */
 export async function deleteView(formData: FormData) {
   await store.deleteView(String(formData.get("viewId")))
   revalidatePath("/", "layout")
-  redirect("/")
+  const to = formData.get("redirectTo")
+  if (typeof to === "string" && to.startsWith("/")) redirect(to)
 }

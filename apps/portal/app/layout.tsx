@@ -20,13 +20,15 @@ export const metadata: Metadata = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const scans = await store.listScans()
+  const [scans, state] = await Promise.all([store.listScans(), store.getState()])
+  // First run until a repository is scanned — unless the user skipped it.
+  const firstRun = scans.length === 0 && !state.onboardingSkipped
   return (
     <html lang="en" suppressHydrationWarning className={`${fontSans.variable} ${fontMono.variable} font-sans antialiased`}>
       <body>
         <ThemeProvider>
           <TooltipProvider>
-            {scans.length === 0 ? (
+            {firstRun ? (
               <FirstRun />
             ) : (
               <SidebarProvider className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700">

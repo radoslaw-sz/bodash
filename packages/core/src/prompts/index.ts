@@ -1,6 +1,7 @@
 import type { Catalog } from "../catalog"
 import type { Discovery } from "../discovery"
 import { ENTITY_KINDS } from "../entities"
+import type { Repository } from "../repository"
 import { INTEGRATION_CATEGORIES, type ScanResult } from "../scan"
 
 /**
@@ -13,6 +14,9 @@ export interface PromptContext {
   catalog: Catalog
   scans: ScanResult[]
   discovery: Discovery
+  repositories: Repository[]
+  /** Template ids the user hid — do not propose them again. */
+  dismissedViews: string[]
   portalUrl: string
   args: Record<string, string>
 }
@@ -59,11 +63,11 @@ Scan the repository in your current working directory **locally and read-only**.
 
 ## Allowed actions
 - Read / Glob / Grep files (skip node_modules, vendor, dist, build, .next, .git internals).
-- Read-only git: \`git remote -v\`, \`git symbolic-ref refs/remotes/origin/HEAD\` (or \`git branch --show-current\`), \`git log --format=%s -n 300\`, \`git branch -a\`, \`git ls-files\`. Use single commands (no pipes or \`&&\`); other shell commands may be denied.
+- Read-only git: \`git remote -v\`, \`git symbolic-ref refs/remotes/origin/HEAD\` (or \`git branch --show-current\`), \`git rev-parse HEAD\`, \`git log --format=%s -n 300\`, \`git branch -a\`, \`git ls-files\`. Use single commands (no pipes or \`&&\`); other shell commands may be denied.
 - Do not modify files, do not install anything, do not call external APIs, never print or copy values of secrets (.env files: look at variable NAMES only).
 
 ## Steps
-1. **Repo**: remotes, default branch. \`repo.id\` = origin URL normalized to \`host/owner/name\` (e.g. \`git@github.com:acme/shop.git\` → \`github.com/acme/shop\`); no remote → directory name.
+1. **Repo**: remotes, default branch, \`git rev-parse HEAD\` → \`repo.headSha\`. \`repo.id\` = origin URL normalized to \`host/owner/name\` (e.g. \`git@github.com:acme/shop.git\` → \`github.com/acme/shop\`); no remote → directory name.
 2. **Apps**: every deployable unit (monorepo workspaces: package.json workspaces, pnpm-workspace.yaml, turbo.json, nx.json, go.work, Cargo workspaces…). Record path, framework, language. Libraries that are not deployed are not apps.
 3. **Deploy targets** per app: config files, CI deploy jobs, package scripts, Dockerfiles, IaC, README.
 4. **Integrations** by category — check each:
@@ -99,33 +103,56 @@ Then tell the user, briefly: which integrations are available in the Portal, whi
   },
 }
 
+const repositoriesJson = (repositories: Repository[]) =>
+  json(
+    repositories.map((r) => ({
+      id: r.id,
+      name: r.name,
+      integrations: r.integrations,
+      identifiers: r.identifiers,
+    })),
+  )
+
+const SCOPE_RULES = `## Scope (which repositories a widget reads)
+- \`source.repos\`: \`"*"\` (every scanned repository that uses the connector) or a list of repository ids from the list above. Several repositories → their data is merged into one widget (entities carry \`repo\` / \`project\`).
+- \`scope.repos\` on the view is the default for widgets without \`source.repos\`; omitted everywhere = \`"*"\`.
+- A view may mix repositories (e.g. "open PRs across all repos" next to "deployments of the storefront") — pick the scope per widget.
+- Leave repo / project params OUT of widget sources: the Portal fills them per repository through each connector. Filters (branch, state, environment) go into params.
+- \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.`
+
 const suggestViews: PromptDefinition = {
   name: "suggest-views",
   description: "Propose and create initial dashboard views based on discovery (all scanned repos) and available blocks.",
-  render: ({ catalog, discovery }) => `# Task: propose DevPortal views
+  render: ({ catalog, discovery, repositories, dismissedViews }) => `# Task: propose DevPortal views
 
-Based on the discovery result and the catalog below, propose 2–4 views that would be most useful for this team.
-Prefer connectors with status "connected"; connectors in "mock" mode render sample data. Use \`identifiers\` from discovery as resource \`params\` where they fit.
+Based on the discovery result and the catalog below, propose 2–4 views that would be most useful for this team — per repository or across repositories, whatever fits the question a view answers.
+Prefer connectors with status "connected"; widgets on "not-connected" connectors render sample data until the user connects them. Connector templates (ids under \`templates\`) are a good starting point; the user hid these templates, do not propose them again: ${dismissedViews.length ? dismissedViews.join(", ") : "none"}.
+
+## Repositories
+${repositories.length ? repositoriesJson(repositories) : "_No scan yet — run the `scan-repo` prompt first._"}
 
 ## Discovery (all scanned repos)
 ${
   discovery.connectors.length
     ? json({
-        repos: discovery.repos,
-        connectors: discovery.connectors.map((c) => ({
-          id: c.id,
-          status: c.status,
-          usages: c.usages.map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers: u.identifiers })),
-        })),
+        connectors: discovery.connectors
+          .filter((c) => !c.dismissed)
+          .map((c) => ({
+            id: c.id,
+            status: c.status,
+            usages: c.usages.map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers: u.identifiers })),
+          })),
       })
-    : "_No scan yet — run the `scan-repo` prompt first._"
+    : "_Nothing discovered yet._"
 }
 
-## Connectors (id, status, resources)
-${json(catalog.connectors.map((c) => ({ id: c.id, status: c.status, resources: c.resources.map((r) => ({ id: r.id, entity: r.entity, params: r.params })) })))}
+## Connectors (id, status, capabilities, resources, templates)
+${json(catalog.connectors.map((c) => ({ id: c.id, status: c.status, capabilities: c.capabilities, templates: c.templates, resources: c.resources.map((r) => ({ id: r.id, entity: r.entity, params: r.params?.map((p) => p.key) })) })))}
 
 ## Blocks
 ${json(catalog.blocks.map((b) => ({ id: b.id, accepts: b.accepts, description: b.description, props: b.propsSchema })))}
+
+${SCOPE_RULES}
 
 ## Rules
 - Only connectors present in the catalog can be used; "proposed" connectors do not exist yet — mention them as a next step instead.
@@ -137,12 +164,18 @@ ${json(catalog.blocks.map((b) => ({ id: b.id, accepts: b.accepts, description: b
 const createView: PromptDefinition = {
   name: "create-view",
   description: "Rules for turning a user request (e.g. 'show JIRA tasks linked to commits') into a ViewSpec.",
-  render: ({ catalog, portalUrl }) => `# Task: build a DevPortal view from the user's request
+  render: ({ catalog, portalUrl, repositories }) => `# Task: build a DevPortal view from the user's request
 
-1. Pick connector resources that provide the needed entities (catalog below).
-2. Pick blocks that accept those entities. If no block fits, say so — do not invent block ids.
-3. Build a ViewSpec and call \`create_view\` (or \`update_view\` to change an existing one).
-4. Give the user the link: ${portalUrl}/views/<id>
+1. Decide which repositories each widget reads (list below): one, several or all (\`"*"\`). Ask if unclear.
+2. Pick connector resources that provide the needed entities (catalog below).
+3. Pick blocks that accept those entities. If no block fits, say so — do not invent block ids.
+4. Build a ViewSpec and call \`create_view\` (or \`update_view\` to change an existing one).
+5. Give the user the link: ${portalUrl}/views/<id>
+
+## Repositories
+${repositories.length ? repositoriesJson(repositories) : "_None scanned yet — widgets only work with explicit params (e.g. repo: owner/name)._"}
+
+${SCOPE_RULES}
 
 Entities carry \`refs\` (e.g. JIRA keys in commit messages, commit SHAs on deployments); use them to relate data across connectors.
 
@@ -153,7 +186,10 @@ ${json(catalog.schemas.viewSpec)}
 ${json(catalog.blocks.map((b) => ({ id: b.id, accepts: b.accepts, description: b.description, props: b.propsSchema })))}
 
 ## Connector resources
-${json(catalog.connectors.flatMap((c) => c.resources.map((r) => ({ connector: c.id, resource: r.id, entity: r.entity, params: r.params }))))}`,
+${json(catalog.connectors.flatMap((c) => c.resources.map((r) => ({ connector: c.id, resource: r.id, entity: r.entity, params: r.params }))))}
+
+## Capabilities per connector
+${json(Object.fromEntries(catalog.connectors.map((c) => [c.id, c.capabilities])))}`,
 }
 
 const buildConnector: PromptDefinition = {
@@ -190,7 +226,7 @@ ${json(entry.usages.map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers:
    - \`fetch\` calls the real API from \`src/live.ts\` when \`ctx.mode === "live"\` (credentials saved) and serves mocks otherwise; API docs: (${entry.proposal.docsUrl ?? "see docs"}).
 3. Register it: \`apps/portal/lib/plugins.ts\`, \`transpilePackages\` in \`apps/portal/next.config.ts\`, dependency in \`apps/portal/package.json\`, then \`pnpm install\`.
 4. Run \`pnpm typecheck\` and fix errors.
-5. Tell the user the connector now shows as "available" in the Portal onboarding and they can enter credentials there.`
+5. Tell the user the connector now shows as "available" in the Portal (Integrations, and the repository on Repositories) and they can enter credentials there.`
   },
 }
 

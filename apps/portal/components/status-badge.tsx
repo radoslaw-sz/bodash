@@ -3,29 +3,29 @@ import { cn } from "@devportal/ui/lib/utils"
 import { CircleDashed, Lightbulb, Plug, PlugZap, SignalHigh, SignalLow, SignalMedium } from "lucide-react"
 import type { ComponentType } from "react"
 
-export type BadgeStatus = "connected" | "mock" | "available" | "proposed" | "unsupported"
+export type BadgeStatus = "connected" | "not-connected" | "available" | "proposed" | "unsupported"
 
 const STYLES: Record<BadgeStatus, { label: string; title: string; className: string; Icon?: ComponentType<{ className?: string }> }> = {
   connected: {
     label: "connected",
     title: "Credentials saved — widgets show live data",
-    className: "bg-signal/15 text-signal-foreground",
+    className: "bg-success/10 text-success",
     Icon: PlugZap,
   },
   available: {
-    label: "available",
-    title: "Connector exists — add credentials to see live data",
-    className: "bg-success/10 text-success",
+    label: "suggested",
+    title: "Found in your repositories and supported by the Portal — not connected yet, add credentials to connect it",
+    className: "bg-warning/10 text-warning",
     Icon: Plug,
   },
-  mock: {
-    label: "mock data",
-    title: "No credentials yet — widgets show sample data",
+  "not-connected": {
+    label: "not connected",
+    title: "No credentials yet",
     className: "border-dashed border-border text-muted-foreground",
     Icon: CircleDashed,
   },
   proposed: {
-    label: "proposed",
+    label: "new connector proposed",
     title: "No connector yet — a spec was proposed (build-connector prompt)",
     className: "bg-info/10 text-info",
     Icon: Lightbulb,
@@ -40,7 +40,7 @@ const STYLES: Record<BadgeStatus, { label: string; title: string; className: str
 export function ConnectorStatusBadge({ status }: { status: BadgeStatus }) {
   const { label, title, className, Icon } = STYLES[status]
   return (
-    <Badge variant="outline" title={title} className={cn("gap-1", status !== "mock" && status !== "unsupported" && "border-transparent", className)}>
+    <Badge variant="outline" title={title} className={cn("gap-1", status !== "not-connected" && status !== "unsupported" && "border-transparent", className)}>
       {Icon && <Icon data-icon="inline-start" />}
       {label}
     </Badge>

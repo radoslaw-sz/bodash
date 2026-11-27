@@ -106,6 +106,7 @@ export const ScanResultSchema = z.object({
     name: z.string().describe("Human-readable name, e.g. 'acme/storefront'"),
     remotes: z.array(z.object({ name: z.string(), url: z.string() })).default([]),
     defaultBranch: z.string().optional(),
+    headSha: z.string().optional().describe("Output of `git rev-parse HEAD` — lets the Portal flag the scan as stale once the repo moves on"),
   }),
   apps: z.array(DetectedAppSchema).default([]),
   integrations: z.array(DetectedIntegrationSchema).default([]),
@@ -214,6 +215,7 @@ export const DEMO_SCAN_RESULT: ScanResultInput = {
     name: "acme/storefront",
     remotes: [{ name: "origin", url: "git@github.com:acme/storefront.git" }],
     defaultBranch: "main",
+    headSha: "4f1c2e9b7a0d3c5e8f6a1b2c3d4e5f6a7b8c9d0e",
   },
   apps: [
     { name: "web", path: "apps/web", framework: "nextjs", language: "typescript", deployTargets: ["vercel"] },

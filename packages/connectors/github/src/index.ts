@@ -2,7 +2,16 @@ import { defineConnector, type Entity } from "@devportal/core"
 import { fetchCommits, fetchPullRequests, fetchWorkflowRuns, type GithubCtx } from "./live"
 import { commits, pullRequests, workflowRuns } from "./mock"
 
-const repoParam = { key: "repo", label: "Repository (owner/name)", example: "acme/storefront" }
+const repoParam = { key: "repo", label: "Repository (owner/name) — filled from the source's repos scope", example: "acme/storefront" }
+const branchParam = { key: "branch", label: "Branch", example: "main" }
+
+/** 'github.com/acme/shop' (repo id) or scan identifiers → 'acme/shop'. */
+function ownerRepo(repoId: string, ids: Record<string, string> = {}): string | undefined {
+  if (ids.owner && ids.repo) return `${ids.owner}/${ids.repo}`
+  if (ids.repo?.includes("/")) return ids.repo
+  const m = repoId.match(/^github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/)
+  return m?.[1]
+}
 
 export const githubConnector = defineConnector({
   manifest: {
@@ -20,21 +29,15 @@ export const githubConnector = defineConnector({
         help: "Fine-grained token with read access to Contents, Pull requests and Actions.",
         placeholder: "github_pat_…",
       },
-      {
-        key: "repo",
-        label: "Default repository",
-        help: "owner/name used when a widget does not set the `repo` param.",
-        placeholder: "acme/storefront",
-      },
     ],
     detect: {
       files: [".github/workflows/*.yml", ".github/CODEOWNERS"],
       patterns: ["git remote pointing to github.com"],
     },
     resources: [
-      { id: "commits", title: "Commits", description: "Recent commits; JIRA-style keys in messages land in refs.", entity: "commit", params: [repoParam, { key: "branch", label: "Branch", example: "main" }] },
+      { id: "commits", title: "Commits", description: "Recent commits; JIRA-style keys in messages land in refs.", entity: "commit", params: [repoParam, branchParam] },
       { id: "pull-requests", title: "Pull requests", description: "Pull requests with state and check status.", entity: "pull-request", params: [repoParam, { key: "state", label: "State (open|draft|merged|closed)" }] },
-      { id: "workflow-runs", title: "Workflow runs", description: "GitHub Actions runs.", entity: "pipeline-run", params: [repoParam, { key: "branch", label: "Branch" }] },
+      { id: "workflow-runs", title: "Workflow runs", description: "GitHub Actions runs.", entity: "pipeline-run", params: [repoParam, branchParam] },
     ],
     templates: [
       {
@@ -90,11 +93,15 @@ export const githubConnector = defineConnector({
     ],
   },
 
+  bind: {
+    repo: (repo) => ({ repo: ownerRepo(repo.id, repo.identifiers.github) }),
+  },
+
   async fetch(resource, params, { credentials, mode }) {
     if (mode === "live" && credentials?.token) {
-      const repo = (params.repo || credentials.repo || "").trim().replace(/^(https?:\/\/)?github\.com\//, "").replace(/\.git$/, "")
+      const repo = (params.repo ?? "").trim().replace(/^(https?:\/\/)?github\.com\//, "").replace(/\.git$/, "")
       if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
-        throw new Error('github: set the widget\'s "repo" param or a default repository on the Connectors page (owner/name)')
+        throw new Error("github: no GitHub repository in scope — pick repositories for this view (or set the widget's repo param, owner/name)")
       const ctx: GithubCtx = { token: credentials.token, repo }
       switch (resource) {
         case "commits":

@@ -29,6 +29,8 @@ export interface DiscoveredConnector {
   connector?: CatalogConnector
   /** Present when the connector does not exist yet (latest proposal wins). */
   proposal?: ConnectorProposal
+  /** Hidden by the user — kept out of suggestions until restored. */
+  dismissed: boolean
 }
 
 export interface Discovery {
@@ -39,7 +41,8 @@ export interface Discovery {
 const RANK = { high: 3, medium: 2, low: 1 } as const
 const STATUS_ORDER: Record<DiscoveryStatus, number> = { connected: 0, available: 1, proposed: 2, unsupported: 3 }
 
-export function buildDiscovery(scans: ScanResult[], catalog: Pick<Catalog, "connectors">): Discovery {
+export function buildDiscovery(scans: ScanResult[], catalog: Pick<Catalog, "connectors">, dismissed: Iterable<string> = []): Discovery {
+  const hidden = new Set(dismissed)
   const byId = new Map(catalog.connectors.map((c) => [c.id, c]))
   // Oldest first, so later scans overwrite proposals.
   const sorted = [...scans].sort((a, b) => (a.scannedAt ?? "").localeCompare(b.scannedAt ?? ""))
@@ -59,6 +62,7 @@ export function buildDiscovery(scans: ScanResult[], catalog: Pick<Catalog, "conn
           confidence: integ.confidence,
           usages: [],
           connector: existing,
+          dismissed: hidden.has(integ.connector),
         } satisfies DiscoveredConnector)
       if (RANK[integ.confidence] > RANK[entry.confidence]) entry.confidence = integ.confidence
       entry.usages.push({

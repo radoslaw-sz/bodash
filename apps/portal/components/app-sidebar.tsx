@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Blocks, LayoutDashboard, LayoutGrid, Plug, Puzzle, ScanSearch } from "lucide-react"
+import { Blocks, FolderGit2, LayoutDashboard, LayoutGrid, Plug, Puzzle } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -12,10 +12,11 @@ import {
 } from "@devportal/ui/components/sidebar"
 import { Logo } from "@devportal/ui/components/logo"
 import { NavItem } from "@/components/nav-item"
-import { listViews } from "@/lib/gateway"
+import { getCatalog, listViews, viewRequirements } from "@/lib/gateway"
 
 export async function AppSidebar() {
-  const views = await listViews()
+  const [views, catalog] = await Promise.all([listViews(), getCatalog()])
+  const missing = (v: (typeof views)[number]) => viewRequirements(v, catalog).filter((r) => !r.connected).map((r) => r.connector.name)
   return (
     <Sidebar>
       <SidebarHeader>
@@ -25,26 +26,31 @@ export async function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Portal</SidebarGroupLabel>
+          <SidebarGroupLabel>Dashboard</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              <NavItem href="/" icon={<LayoutDashboard />} label="Overview" />
-              <NavItem href="/onboarding" icon={<ScanSearch />} label="Onboarding" />
-              <NavItem href="/integrations" icon={<Puzzle />} label="Browse integrations" />
-              <NavItem href="/views" icon={<LayoutGrid />} label="Browse views" exact />
-              <NavItem href="/connectors" icon={<Plug />} label="Connectors" />
-              <NavItem href="/catalog" icon={<Blocks />} label="Catalog" />
+              {views.map((v) => {
+                const needs = missing(v)
+                return <NavItem key={v.id} href={`/views/${v.id}`} label={v.title} hint={needs.length ? `Needs ${needs.join(", ")} — sample data` : undefined} />
+              })}
+              {!views.length && (
+                <p className="px-2 text-xs text-muted-foreground">
+                  Empty — <Link className="underline" href="/views">add a suggested view</Link>
+                </p>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>Views</SidebarGroupLabel>
+          <SidebarGroupLabel>Portal</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {views.map((v) => (
-                <NavItem key={v.id} href={`/views/${v.id}`} label={v.title} />
-              ))}
-              {!views.length && <p className="px-2 text-xs text-muted-foreground">No views yet</p>}
+              <NavItem href="/" icon={<LayoutDashboard />} label="Overview" />
+              <NavItem href="/repositories" icon={<FolderGit2 />} label="Repositories" />
+              <NavItem href="/integrations" icon={<Puzzle />} label="Integrations" />
+              <NavItem href="/views" icon={<LayoutGrid />} label="Views" exact />
+              <NavItem href="/connectors" icon={<Plug />} label="Connections" />
+              <NavItem href="/catalog" icon={<Blocks />} label="Catalog" />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
