@@ -14,6 +14,7 @@ import { ViewSpecSchema, type ViewSpec, type ViewSpecInput } from "../view"
  *   views.json   — ViewSpec[]
  *   scans/<repo>.json — last ScanResult per repo (discovery)
  *   progress/<repo>.json — live progress of the last scan run per repo
+ *   state.json   — dismissed suggestions (integrations, view templates), onboarding skipped
  *   config.json  — connector credentials (gitignored!)
  */
 
@@ -49,7 +50,14 @@ async function writeJson(file: string, value: unknown): Promise<void> {
 
 // ---- views ---------------------------------------------------------------
 
-const ViewsFileSchema = z.object({ views: z.array(ViewSpecSchema) })
+/** Views saved with the short-lived `binding: { repo, env }` → `scope: { repos: [repo] }` (env dropped). */
+function migrateView(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || !("binding" in raw)) return raw
+  const { binding, ...rest } = raw as { binding?: { repo?: string }; scope?: unknown }
+  return binding?.repo && !rest.scope ? { ...rest, scope: { repos: [binding.repo] } } : rest
+}
+
+const ViewsFileSchema = z.object({ views: z.array(z.preprocess(migrateView, ViewSpecSchema)) })
 
 export async function hasViewsFile(): Promise<boolean> {
   return existsSync(path.join(dataDir(), "views.json"))
@@ -187,6 +195,34 @@ export async function finishProgress(repoId: string, repoName: string, message: 
 
 export async function deleteProgress(repoId: string): Promise<void> {
   await rm(path.join(dataDir(), progressFile(repoId)), { force: true })
+}
+
+// ---- dismissed suggestions ----------------------------------------------------
+
+export type DismissKind = "integrations" | "views"
+
+const StateSchema = z.object({
+  dismissed: z.object({ integrations: z.array(z.string()).default([]), views: z.array(z.string()).default([]) }).default({ integrations: [], views: [] }),
+  /** Set when the user skipped the first-run screen without scanning a repository. */
+  onboardingSkipped: z.boolean().default(false),
+})
+type State = z.infer<typeof StateSchema>
+
+export async function getState(): Promise<State> {
+  return readJson("state.json", StateSchema, { dismissed: { integrations: [], views: [] }, onboardingSkipped: false })
+}
+
+export async function setOnboardingSkipped(skipped: boolean): Promise<void> {
+  await writeJson("state.json", { ...(await getState()), onboardingSkipped: skipped })
+}
+
+export async function setDismissed(kind: DismissKind, id: string, dismissed: boolean): Promise<void> {
+  const state = await getState()
+  const ids = new Set(state.dismissed[kind])
+  if (dismissed) ids.add(id)
+  else ids.delete(id)
+  state.dismissed[kind] = [...ids].sort()
+  await writeJson("state.json", state)
 }
 
 // ---- connector config ------------------------------------------------------

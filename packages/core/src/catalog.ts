@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { BlockManifest } from "./block"
-import type { Connector, ConnectorManifest } from "./connector"
+import { connectorCapabilities, type Connector, type ConnectorManifest } from "./connector"
 import { EntitySchema } from "./entities"
 import { ViewSpecSchema } from "./view"
 import { ScanResultSchema } from "./scan"
@@ -11,11 +11,14 @@ import { ScanResultSchema } from "./scan"
  * of their props) and the JSON schemas of ViewSpec / ScanResult.
  */
 
-export type ConnectorStatus = "connected" | "mock"
+/** Connection status only — whether views show live or sample data is a view concern. */
+export type ConnectorStatus = "connected" | "not-connected"
 
 export interface CatalogConnector extends Omit<ConnectorManifest, "templates"> {
   status: ConnectorStatus
   templates: string[]
+  /** Provider-neutral capabilities, e.g. 'pull-request:read'. Extras (write) are only usable while connected. */
+  capabilities: string[]
 }
 
 export interface CatalogBlock {
@@ -49,6 +52,7 @@ export function buildCatalog(
       ...m,
       status: statusOf(m.id),
       templates: (templates ?? []).map((t) => t.id),
+      capabilities: connectorCapabilities(m),
     })),
     blocks: blocks.map((b) => ({
       id: b.id,

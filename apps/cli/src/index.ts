@@ -108,7 +108,7 @@ async function scan() {
     ...(values.model ? ["--model", values.model] : []),
   ]
   log(`→ scanning ${dir} with ${values["claude-bin"]} -p (read-only tools) — this can take a few minutes`)
-  if (mcpConfig) log(`  live progress: ${portal.baseUrl}/onboarding`)
+  if (mcpConfig) log(`  live progress: ${portal.baseUrl}/repositories/add`)
   const raw = await runClaude(values["claude-bin"]!, args, prompt, dir)
 
   let envelope: { is_error?: boolean; result?: string; structured_output?: unknown; total_cost_usd?: number }

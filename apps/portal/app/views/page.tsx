@@ -5,11 +5,13 @@ import { Badge } from "@devportal/ui/components/badge"
 import { Button } from "@devportal/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
 import { cn } from "@devportal/ui/lib/utils"
-import { addTemplateView } from "@/app/actions"
 import { PageHeader } from "@/components/page-header"
+import { TemplateActions } from "@/components/template-actions"
+import { RequirementChips } from "@/components/view-requirements"
 import { RepoSources } from "@/components/repo-identity"
 import { ConfidenceBadge, ConnectorStatusBadge } from "@/components/status-badge"
-import { getBrowseCatalog, type BrowseViewGroup } from "@/lib/browse"
+import { HiddenSuggestions } from "@/components/dismiss-button"
+import { getBrowseCatalog, type BrowseViewGroup, type TemplateRow } from "@/lib/browse"
 
 export const metadata = { title: "Browse views" }
 
@@ -31,8 +33,9 @@ function LayoutPreview({ template }: { template: ViewSpecInput }) {
   )
 }
 
-function ViewTile({ template, added }: BrowseViewGroup["views"][number]) {
+function ViewTile({ template, repos, instances, requires }: TemplateRow) {
   const blocks = [...new Set(template.widgets.map((w) => w.block))]
+  const added = Object.keys(instances).length > 0
   return (
     <Card size="sm">
       <CardHeader>
@@ -53,15 +56,9 @@ function ViewTile({ template, added }: BrowseViewGroup["views"][number]) {
             <Badge key={b} variant="outline" className="font-mono text-[10px] font-normal text-muted-foreground">{b}</Badge>
           ))}
         </div>
+        <RequirementChips requirements={requires} />
         <div className="flex justify-end">
-          {added ? (
-            <Button asChild size="sm" variant="outline"><Link href={`/views/${template.id}`}>Open</Link></Button>
-          ) : (
-            <form action={addTemplateView}>
-              <input type="hidden" name="templateId" value={template.id} />
-              <Button size="sm">Add view</Button>
-            </form>
-          )}
+          <TemplateActions templateId={template.id} title={template.title} repos={repos} instances={instances} dismissible />
         </div>
       </CardContent>
     </Card>
@@ -88,14 +85,16 @@ function Group({ group: { integration: i, views } }: { group: BrowseViewGroup })
 }
 
 export default async function BrowseViews() {
-  const { viewGroups } = await getBrowseCatalog()
+  const { viewGroups: all } = await getBrowseCatalog()
+  const hidden = all.flatMap((g) => g.views.filter((v) => v.dismissed)).map((v) => ({ id: v.template.id, name: v.template.title }))
+  const viewGroups = all.map((g) => ({ ...g, views: g.views.filter((v) => !v.dismissed) })).filter((g) => g.views.length)
   const matched = viewGroups.filter((g) => g.integration.confidence)
   const others = viewGroups.filter((g) => !g.integration.confidence)
   return (
     <>
       <PageHeader
         title="Browse views"
-        description="Ready-made views grouped by integration, best matches for your repositories first."
+        description="Suggested views grouped by integration, best matches for your repositories first. Preview any of them — sample data until its integration is connected — and add it to your dashboard for a repository."
         actions={
           <Button asChild size="sm" variant="outline">
             <Link href="/integrations">Browse integrations</Link>
@@ -112,6 +111,7 @@ export default async function BrowseViews() {
             {others.map((g) => <Group key={g.integration.id} group={g} />)}
           </div>
         )}
+        <HiddenSuggestions kind="views" items={hidden} />
         <p className="text-sm text-muted-foreground">
           Need something else? Ask Claude Code: <em>"Suggest views for this project"</em> (prompt{" "}
           <Link className="underline" href="/api/prompts/suggest-views">suggest-views</Link>).

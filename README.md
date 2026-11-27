@@ -28,12 +28,14 @@ The Portal serves the `scan-repo` prompt + `ScanResult` JSON schema; the agent s
    pnpm devportal prompt scan-repo   # raw prompt, for agents without MCP
    ```
 
-Results: http://localhost:3000/onboarding. Proposed connector → in this repo run `/mcp__devportal__build-connector <id>`.
+Results: http://localhost:3000/repositories/add (live progress, then integrations and views for the scanned repo). Proposed connector → in this repo run `/mcp__devportal__build-connector <id>`.
 
-## Views
+## Repositories and views
+
+Each scan adds a **repository**. Widgets choose which repositories they read from — one, several or all (`source.repos`, default from the view's `scope.repos`) — and the Portal merges their data, so a view can span repositories ("open PRs across all repos"). Suggested views are **templates**; when adding one you pick its repositories. One connection per integration (GitHub token, Vercel token) serves every repository.
 
 In Claude Code try:
 
 - "Show production deployments from Vercel next to CI runs from GitHub" → `create_view`
 
-On first start the Portal seeds two views from connector templates: **GitHub overview** and **Vercel deployments** (mock data).
+The dashboard starts empty: add suggested views per repository from **Add repository** or **Views**, or let Claude Code create them.

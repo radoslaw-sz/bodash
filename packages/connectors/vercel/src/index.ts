@@ -26,7 +26,7 @@ export const vercelConnector = defineConnector({
         description: "Recent deployments; refs contain the commit SHA and JIRA keys.",
         entity: "deployment",
         params: [
-          { key: "project", label: "Project name", example: "storefront-web" },
+          { key: "project", label: "Project name — filled from the source's repos scope", example: "storefront-web" },
           { key: "environment", label: "Environment (production|preview)" },
         ],
       },
@@ -70,6 +70,10 @@ export const vercelConnector = defineConnector({
         ],
       },
     ],
+  },
+
+  bind: {
+    repo: (repo) => ({ project: repo.identifiers.vercel?.project ?? repo.identifiers.vercel?.projectName }),
   },
 
   async fetch(resource, params, { credentials, mode }) {

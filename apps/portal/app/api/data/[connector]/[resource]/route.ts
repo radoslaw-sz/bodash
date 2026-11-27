@@ -1,14 +1,19 @@
 import type { NextRequest } from "next/server"
-import { fetchResource } from "@/lib/gateway"
+import { fetchScoped, listRepositories } from "@/lib/gateway"
 
 export const dynamic = "force-dynamic"
 
-/** Raw connector data — lets the AI inspect real entity shapes before designing a view. */
+/**
+ * Raw connector data — lets the AI inspect real entity shapes before designing a view.
+ * `repos` = '*' or comma-separated repository ids: fetched per repository and merged, like a widget would.
+ */
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/data/[connector]/[resource]">) {
   const { connector, resource } = await ctx.params
   try {
-    const params = Object.fromEntries(req.nextUrl.searchParams)
-    return Response.json(await fetchResource(connector, resource, params))
+    const { repos: reposParam, ...params } = Object.fromEntries(req.nextUrl.searchParams)
+    const scope = !reposParam || reposParam === "*" ? "*" : reposParam.split(",").map((s) => s.trim()).filter(Boolean)
+    const { data, mode, repos, warnings } = await fetchScoped({ connector, resource, params }, scope.length ? scope : "*", await listRepositories())
+    return Response.json({ data, mode, repos: repos.map((r) => r.id), warnings })
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 400 })
   }

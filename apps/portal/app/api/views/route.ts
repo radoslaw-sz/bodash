@@ -8,7 +8,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null)
-  const result = validateView({ createdBy: "ai", ...body })
+  const result = await validateView({ createdBy: "ai", ...body })
   if ("errors" in result) return Response.json({ errors: result.errors }, { status: 422 })
   if (await store.getView(result.view.id))
     return Response.json({ errors: [`view "${result.view.id}" already exists — use PUT /api/views/${result.view.id}`] }, { status: 409 })

@@ -7,7 +7,7 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
-import { createPortalClient, PortalError, PROMPTS, ScanProgressEventSchema, ScanResultSchema, ViewSpecSchema, type PortalResponse } from "@devportal/core"
+import { createPortalClient, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, ViewSpecSchema, type PortalResponse } from "@devportal/core"
 import { z } from "zod"
 
 const portal = createPortalClient(process.env.DEVPORTAL_URL)
@@ -36,6 +36,7 @@ const server = new McpServer(
       "DevPortal is a developer dashboard configured by you. It never runs AI itself. " +
       "Discovery/onboarding: get_prompt('scan-repo') → follow it, calling report_scan_progress after each step → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
       "Connectors the Portal does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the devportal repo. " +
+      "Each widget reads from repositories via source.repos ('*' or ids from list_repositories; view.scope.repos is the default) — views can mix repositories; leave repo/project params out, the Portal fills them per repository. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
       `Views are visible at ${PORTAL}/views/<id>.`,
   },
@@ -78,15 +79,35 @@ server.registerTool(
   "get_resource_data",
   {
     title: "Fetch connector data",
-    description: "Returns the normalized entities a connector resource produces — use it to inspect real data before designing a view.",
+    description:
+      "Returns the normalized entities a connector resource produces — use it to inspect real data before designing a view. " +
+      "Pass `repos` ('*' or repository ids) to fetch per repository and merge, exactly like a widget would.",
     inputSchema: {
       connector: z.string(),
       resource: z.string(),
       params: z.record(z.string(), z.string()).optional(),
+      repos: RepoScopeSchema.optional().describe("'*' or repository ids from list_repositories"),
     },
   },
-  async ({ connector, resource, params }) =>
-    call(() => portal.get(`/api/data/${encodeURIComponent(connector)}/${encodeURIComponent(resource)}${portal.query(params)}`)),
+  async ({ connector, resource, params, repos }) =>
+    call(() =>
+      portal.get(
+        `/api/data/${encodeURIComponent(connector)}/${encodeURIComponent(resource)}${portal.query({ ...params, repos: repos === undefined ? undefined : repos === "*" ? "*" : repos.join(",") })}`,
+      ),
+    ),
+)
+
+// ---- repositories ----------------------------------------------------------
+
+server.registerTool(
+  "list_repositories",
+  {
+    title: "List repositories",
+    description:
+      "Scanned repositories with detected integrations and public identifiers. Use their ids in a widget's source.repos (or a view's scope.repos); '*' means all.",
+    inputSchema: {},
+  },
+  async () => call(() => portal.get("/api/repositories")),
 )
 
 // ---- onboarding ------------------------------------------------------------
@@ -126,7 +147,7 @@ server.registerTool(
   {
     title: "Get discovery summary",
     description:
-      "All scans merged per connector with status: connected (credentials set), available (connector exists, no credentials yet — mock data), proposed (no connector yet, spec proposed — build with prompt build-connector), unsupported.",
+      "All scans merged per connector with status: connected (credentials set), available (connector exists, not connected yet — views show sample data), proposed (no connector yet, spec proposed — build with prompt build-connector), unsupported.",
     inputSchema: {},
   },
   async () => call(() => portal.get("/api/discovery")),
@@ -141,7 +162,7 @@ server.registerTool(
   },
   async ({ connector }) =>
     text(
-      `Ask the user to open ${PORTAL}/${connector ? "connectors" : "onboarding"} and enter credentials` +
+      `Ask the user to open ${PORTAL}/${connector ? `connectors#${connector}` : "repositories"} and enter credentials` +
         (connector ? ` for "${connector}".` : " for the detected integrations."),
     ),
 )

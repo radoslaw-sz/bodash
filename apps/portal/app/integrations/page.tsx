@@ -4,6 +4,8 @@ import { Button } from "@devportal/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
 import { PageHeader } from "@/components/page-header"
 import { RepoSources } from "@/components/repo-identity"
+import { Capabilities } from "@/components/capabilities"
+import { DismissButton, HiddenSuggestions } from "@/components/dismiss-button"
 import { ConfidenceBadge, ConnectorStatusBadge } from "@/components/status-badge"
 import { getBrowseCatalog, type BrowseIntegration } from "@/lib/browse"
 
@@ -44,6 +46,7 @@ function IntegrationTile({ i }: { i: BrowseIntegration }) {
         <CardDescription className="space-y-2">
           {i.category && <span className="block text-xs tracking-wide uppercase">{i.category}</span>}
           {i.description && <span className="block">{i.description}</span>}
+          {i.connector && <Capabilities caps={i.connector.capabilities} />}
           {i.sources.length > 0 && <RepoSources repos={i.sources} />}
         </CardDescription>
       </CardHeader>
@@ -56,7 +59,10 @@ function IntegrationTile({ i }: { i: BrowseIntegration }) {
         ) : (
           <span />
         )}
-        <IntegrationAction i={i} />
+        <span className="flex items-center gap-1">
+          {i.confidence && i.status !== "connected" && <DismissButton kind="integrations" id={i.id} />}
+          <IntegrationAction i={i} />
+        </span>
       </CardContent>
     </Card>
   )
@@ -81,12 +87,14 @@ function Section({ title, hint, items }: { title: string; hint: string; items: B
 }
 
 export default async function BrowseIntegrations() {
-  const { matched, others, scanned } = await getBrowseCatalog()
+  const { matched: all, others, scanned } = await getBrowseCatalog()
+  const matched = all.filter((i) => !i.dismissed)
+  const hidden = all.filter((i) => i.dismissed).map((i) => ({ id: i.id, name: i.name }))
   return (
     <>
       <PageHeader
         title="Browse integrations"
-        description="Every integration the Portal knows, best matches for your repositories first."
+        description="Every integration the Portal knows, best matches for your repositories first. Connecting one creates a Connection (credentials + capabilities) shared by all repositories."
         actions={
           <Button asChild size="sm" variant="outline">
             <Link href="/views">Browse views</Link>
@@ -96,11 +104,12 @@ export default async function BrowseIntegrations() {
       <div className="max-w-6xl space-y-8 p-6">
         {!scanned && (
           <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-            No repository scanned yet — scan one on <Link className="underline" href="/onboarding">Onboarding</Link> to see which integrations match.
+            No repository scanned yet — <Link className="underline" href="/repositories/add">add a repository</Link> to see which integrations match.
           </p>
         )}
         <Section title="Matches your repositories" hint="Found by repository scans — connected first, then by confidence." items={matched} />
         <Section title="More integrations" hint="Available in the Portal, not found in any scanned repository." items={others} />
+        <HiddenSuggestions kind="integrations" items={hidden} />
       </div>
     </>
   )

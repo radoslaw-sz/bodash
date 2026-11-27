@@ -10,10 +10,10 @@ import { loadDemoScan } from "@/app/actions"
 import { ScanProgressCard } from "@/components/scan-progress"
 
 const POLL_MS = 1500
-/** How long "Scan complete" stays on screen before the page fades into onboarding. */
+/** How long "Scan complete" stays on screen before the page fades into the Overview. */
 const HOLD_MS = 2800
 const FADE_MS = 700
-const ONBOARDING = "/onboarding?welcome=1"
+const AFTER_ONBOARDING = "/?welcome=1"
 
 type Phase = "waiting" | "complete" | "leaving"
 
@@ -21,7 +21,7 @@ type Phase = "waiting" | "complete" | "leaving"
  * Live part of the first-run screen. Polls the Portal API itself instead of
  * re-rendering the layout: a server refresh would swap the layout to the full
  * Portal the moment a scan lands. Here the finished scan is shown first, then
- * the screen fades out and navigates to onboarding.
+ * the screen fades out and navigates to the Overview.
  */
 export function FirstRunLive({ initialProgress, howTo }: { initialProgress: ScanProgress[]; howTo: React.ReactNode }) {
   const router = useRouter()
@@ -37,7 +37,7 @@ export function FirstRunLive({ initialProgress, howTo }: { initialProgress: Scan
     setPhase("leaving")
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     setTimeout(() => {
-      router.push(ONBOARDING)
+      router.push(AFTER_ONBOARDING)
       router.refresh()
     }, reduce ? 0 : FADE_MS)
   }, [router])
@@ -136,7 +136,7 @@ function CompleteBanner({ scan, onContinue }: { scan: ScanResult; onContinue: ()
               </span>
             ))}
           </p>
-          <p className="pt-1 text-sm text-muted-foreground">Next: connect integrations and pick your first views.</p>
+          <p className="pt-1 text-sm text-muted-foreground">Next: the overview — connect integrations and pick your first views.</p>
         </div>
         <Button onClick={onContinue} className="shrink-0">
           Continue <ArrowRight />
