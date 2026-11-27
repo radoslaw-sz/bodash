@@ -3,10 +3,11 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
-  "description": "MCP server (stdio) — thin client over the Portal HTTP API, used by Claude Code.",
+  "description": "MCP server (stdio) \u2014 thin client over the Portal HTTP API, used by Claude Code.",
   "scripts": {
     "start": "tsx src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=../../plugins/devportal/dist/mcp.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
     "@devportal/core": "workspace:*",
@@ -17,6 +18,7 @@
   "devDependencies": {
     "@devportal/typescript-config": "workspace:*",
     "@types/node": "^20",
+    "esbuild": "^0.28.2",
     "typescript": "^5"
   }
 }

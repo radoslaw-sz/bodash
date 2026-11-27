@@ -2,6 +2,11 @@ import "server-only"
 
 import {
   buildCatalog,
+  buildDiscovery,
+  checkScan,
+  ScanResultSchema,
+  summarizeScan,
+  type SubmitScanResponse,
   getPrompt,
   PROMPTS,
   ViewSpecSchema,
@@ -107,12 +112,37 @@ export async function resolveWidgets(view: ViewSpec): Promise<ResolvedWidget[]> 
   )
 }
 
-export async function renderPrompt(name: string) {
-  const prompt = getPrompt(name)
-  if (!prompt) return undefined
-  return prompt.render({ catalog: await getCatalog(), scan: await store.getScan(), portalUrl: portalUrl() })
+export async function getDiscovery() {
+  const [scans, catalog] = await Promise.all([store.listScans(), getCatalog()])
+  return { scans, catalog, discovery: buildDiscovery(scans, catalog) }
 }
 
-export const listPrompts = () => PROMPTS.map(({ name, description }) => ({ name, description }))
+/** Validate (schema + deterministic checks) and store a scan submitted by an agent. */
+export async function submitScan(input: unknown): Promise<SubmitScanResponse> {
+  const parsed = ScanResultSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }
+  const { errors, warnings } = checkScan(parsed.data, connectors.list().map((c) => c.manifest.id))
+  if (errors.length) return { ok: false, errors }
+  // scannedAt is always the Portal's clock — agents tend to guess it.
+  const scan = await store.saveScan({ ...parsed.data, scannedAt: new Date().toISOString() })
+  const { discovery } = await getDiscovery()
+  const summary = summarizeScan(scan, discovery)
+  const url = `${portalUrl()}/onboarding`
+  const next = [
+    summary.available.length && `Enter credentials for ${summary.available.join(", ")} at ${url} (tool request_credentials) — never in the chat.`,
+    summary.proposed.length && `New connectors proposed: ${summary.proposed.join(", ")}. Build one from the devportal repo with the prompt build-connector (arg id).`,
+    "Propose views with the prompt suggest-views.",
+  ].filter((x): x is string => Boolean(x))
+  return { ok: true, summary, warnings, onboardingUrl: url, next }
+}
+
+export async function renderPrompt(name: string, args: Record<string, string> = {}) {
+  const prompt = getPrompt(name)
+  if (!prompt) return undefined
+  const { scans, catalog, discovery } = await getDiscovery()
+  return prompt.render({ catalog, scans, discovery, portalUrl: portalUrl(), args })
+}
+
+export const listPrompts = () => PROMPTS.map(({ name, description, args }) => ({ name, description, args: args ?? [] }))
 
 export { store }

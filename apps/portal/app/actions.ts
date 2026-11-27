@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { DEMO_SCAN_RESULT } from "@devportal/core"
-import { findTemplate, store } from "@/lib/gateway"
+import { findTemplate, store, submitScan } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
 export async function saveCredentials(formData: FormData) {
@@ -18,8 +18,14 @@ export async function saveCredentials(formData: FormData) {
 }
 
 export async function loadDemoScan() {
-  await store.saveScan({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
-  revalidatePath("/onboarding")
+  const result = await submitScan({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
+  if (!result.ok) throw new Error(result.errors.join("\n"))
+  revalidatePath("/", "layout")
+}
+
+export async function deleteScan(formData: FormData) {
+  await store.deleteScan(String(formData.get("repoId")))
+  revalidatePath("/", "layout")
 }
 
 export async function addTemplateView(formData: FormData) {

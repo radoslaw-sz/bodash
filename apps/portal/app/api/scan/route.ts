@@ -1,18 +1,17 @@
-import { ZodError } from "zod"
-import { portalUrl, store } from "@/lib/gateway"
+import { store, submitScan } from "@/lib/gateway"
 
 export const dynamic = "force-dynamic"
 
+/** Latest scan (any repo). Kept for backwards compatibility — use /api/scans. */
 export async function GET() {
-  return Response.json({ scan: await store.getScan() })
+  const [scan] = await store.listScans()
+  return Response.json({ scan: scan ?? null })
 }
 
+/** Submit a ScanResult (upsert by repo.id). 422 with fixable errors when invalid. */
 export async function POST(req: Request) {
-  try {
-    const scan = await store.saveScan(await req.json())
-    return Response.json({ scan, onboardingUrl: `${portalUrl()}/onboarding` }, { status: 201 })
-  } catch (err) {
-    const errors = err instanceof ZodError ? err.issues.map((i) => `${i.path.join(".")}: ${i.message}`) : [(err as Error).message]
-    return Response.json({ errors }, { status: 422 })
-  }
+  const body = await req.json().catch(() => undefined)
+  if (body === undefined) return Response.json({ ok: false, errors: ["body must be JSON"] }, { status: 400 })
+  const result = await submitScan(body)
+  return Response.json(result, { status: result.ok ? 201 : 422 })
 }
