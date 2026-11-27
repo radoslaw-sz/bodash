@@ -1,0 +1,10 @@
+{
+  "extends": "@devportal/typescript-config/react-library.json",
+  "compilerOptions": {
+    "paths": {
+      "@devportal/ui/*": ["./src/*"]
+    }
+  },
+  "include": ["."],
+  "exclude": ["node_modules", "dist"]
+}

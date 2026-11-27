@@ -1,0 +1,28 @@
+{
+  "name": "@devportal/ui-blocks",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "UI building blocks rendered from ViewSpec widgets. Each block = manifest (for AI) + React component.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@devportal/core": "workspace:*",
+    "@devportal/ui": "workspace:*",
+    "lucide-react": "^1.82.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@devportal/typescript-config": "workspace:*",
+    "@types/react": "^19",
+    "react": "19.3.1",
+    "typescript": "^5"
+  }
+}

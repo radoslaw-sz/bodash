@@ -1,0 +1,9 @@
+{
+  "extends": "@devportal/typescript-config/library.json",
+  "compilerOptions": {
+    "paths": {
+      "@devportal/ui/*": ["../ui/src/*"]
+    }
+  },
+  "include": ["src"]
+}
