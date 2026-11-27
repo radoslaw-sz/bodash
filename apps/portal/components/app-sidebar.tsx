@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Blocks, FolderGit2, LayoutDashboard, LayoutGrid, Plug, Puzzle } from "lucide-react"
+import { Blocks, FolderGit2, LayoutDashboard, LayoutGrid, LayoutTemplate, Plug, Puzzle, Shapes } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -54,10 +54,20 @@ export async function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        {/* Everything the Portal can offer — not only what is connected or suggested for your repositories. */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Templates</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <NavItem href="/templates/integrations" icon={<Shapes />} label="Browse integrations" />
+              <NavItem href="/templates/views" icon={<LayoutTemplate />} label="Browse views" />
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <p className="px-2 text-xs text-muted-foreground">
-          Configure via Claude Code — MCP server <code>devportal</code>
+          Configure from any MCP client — server <code>devportal</code>
         </p>
       </SidebarFooter>
     </Sidebar>

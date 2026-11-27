@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { ArrowRight, Clock, FolderPlus, GitCommitHorizontal } from "lucide-react"
+import { ArrowRight, Clock, FolderPlus, GitCommitHorizontal, Plus } from "lucide-react"
 import type { Repository, ViewSpec } from "@devportal/core"
 import { Badge } from "@devportal/ui/components/badge"
 import { Button } from "@devportal/ui/components/button"
@@ -118,11 +118,16 @@ export default async function RepositoriesPage() {
       />
       <div className="max-w-5xl space-y-4 p-6">
         {repos.map((r) => <RepoCard key={r.id} repo={r} views={views} catalog={catalog} />)}
-        {!repos.length && (
-          <Link href="/repositories/add" className="flex min-h-28 items-center justify-center rounded-xl border-2 border-dashed border-muted-foreground/20 text-sm text-muted-foreground hover:border-primary/50 hover:text-foreground">
-            No repository scanned yet — add your first one
-          </Link>
-        )}
+        {/* Always last: the slot for the next repository. */}
+        <Link
+          href="/repositories/add"
+          className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-muted-foreground/20 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+        >
+          <span className="flex size-8 items-center justify-center rounded-md border border-dashed border-current">
+            <Plus className="size-4" />
+          </span>
+          {repos.length ? "Add repository" : "No repository scanned yet — add your first one"}
+        </Link>
       </div>
     </>
   )

@@ -233,9 +233,10 @@ export async function validateView(input: unknown): Promise<{ view: ViewSpec } |
 }
 
 /** One fetch, optionally bound to one repository. */
-export async function fetchResource(connectorId: string, resource: string, params: Record<string, string> = {}, repo?: Repository) {
+/** `sample: true` serves the connector's sample data even when it is connected (template previews). */
+export async function fetchResource(connectorId: string, resource: string, params: Record<string, string> = {}, repo?: Repository, opts: { sample?: boolean } = {}) {
   const connector = connectors.require(connectorId)
-  const credentials = await store.getCredentials(connectorId)
+  const credentials = opts.sample ? undefined : await store.getCredentials(connectorId)
   // Live once the user has saved credentials; until then connectors serve mock data.
   const mode: "mock" | "live" = credentials ? "live" : "mock"
   const bound = bindParams(connector, resource, repo, params)
@@ -268,16 +269,17 @@ export async function fetchScoped(
   source: { connector: string; resource: string; params?: Record<string, string> },
   scope: RepoScope,
   repos: Repository[],
+  opts: { sample?: boolean } = {},
 ): Promise<ScopedFetch> {
   const connector = connectors.require(source.connector)
   const params = source.params ?? {}
-  const live = !!(await store.getCredentials(source.connector))
+  const live = !opts.sample && !!(await store.getCredentials(source.connector))
   const targets = live ? scopeTargets(connector, source.resource, scope, repos, params) : []
   const unbindable = targets.filter((t) => !Object.keys(t.bound).length)
   const bindable = targets.filter((t) => Object.keys(t.bound).length)
   const warnings = unbindable.map((t) => `${t.repo.name}: no ${connector.manifest.name} identifiers from the scan`)
   if (!bindable.length) {
-    const { data, mode } = await fetchResource(source.connector, source.resource, params)
+    const { data, mode } = await fetchResource(source.connector, source.resource, params, undefined, opts)
     return { data, mode, repos: [], warnings }
   }
   const results = await Promise.allSettled(bindable.map((t) => fetchResource(source.connector, source.resource, params, t.repo)))
@@ -307,7 +309,8 @@ export interface ResolvedWidget {
   missing?: string[]
 }
 
-export async function resolveWidgets(view: Pick<ViewSpec, "widgets" | "scope">, opts: { scope?: RepoScope; catalog?: Catalog } = {}): Promise<ResolvedWidget[]> {
+/** `sample: true` renders every widget with sample data (previews of templates not on the dashboard). */
+export async function resolveWidgets(view: Pick<ViewSpec, "widgets" | "scope">, opts: { scope?: RepoScope; catalog?: Catalog; sample?: boolean } = {}): Promise<ResolvedWidget[]> {
   const [granted, repos] = await Promise.all([(opts.catalog ? Promise.resolve(opts.catalog) : getCatalog()).then(grantedCapabilities), listRepositories()])
   const viewRepos = opts.scope ?? view.scope?.repos
   return Promise.all(
@@ -317,7 +320,7 @@ export async function resolveWidgets(view: Pick<ViewSpec, "widgets" | "scope">, 
       if (!widget.source) return { widget, data: [] }
       const scope = effectiveScope(widget.source.repos, viewRepos)
       try {
-        return { widget, scope, ...(await fetchScoped(widget.source, scope, repos)) }
+        return { widget, scope, ...(await fetchScoped(widget.source, scope, repos, { sample: opts.sample })) }
       } catch (err) {
         return { widget, scope, data: [], error: (err as Error).message }
       }

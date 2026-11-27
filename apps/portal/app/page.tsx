@@ -130,7 +130,7 @@ export default async function Home(props: PageProps<"/">) {
             )}
             {!connected.length && !toConnect.length && (
               <Button asChild size="sm" className="mt-auto self-start">
-                <Link href="/integrations">Browse integrations <ArrowRight data-icon="inline-end" /></Link>
+                <Link href="/templates/integrations">Browse integrations <ArrowRight data-icon="inline-end" /></Link>
               </Button>
             )}
           </SummaryCard>
@@ -186,10 +186,11 @@ export default async function Home(props: PageProps<"/">) {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Bot className="size-4" /> Talk to the Portal from Claude Code
+              <Bot className="size-4" /> Talk to the Portal from your AI agent
             </CardTitle>
             <CardDescription>
-              The Portal has no AI inside. It serves prompts, a catalog of connectors &amp; blocks, and accepts declarative views.
+              The Portal has no AI inside. Any agent that speaks MCP — Claude Code, Cursor, the Claude Code plugin or the{" "}
+              <code>devportal</code> CLI — can scan repositories, read the catalog of connectors &amp; blocks and create views.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2 md:grid-cols-3">

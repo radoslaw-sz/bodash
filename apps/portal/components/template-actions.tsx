@@ -29,10 +29,14 @@ export function TemplateActions({
   instances: { id: string; scope?: RepoScope }[]
   dismissible?: boolean
 }) {
-  const taken = new Set(instances.map((i) => JSON.stringify(i.scope ?? "*")))
-  const options = [{ value: "*", label: "All repositories" }, ...repos.map((r) => ({ value: r.id, label: r.name }))].filter(
-    (o) => !taken.has(JSON.stringify(o.value === "*" ? "*" : [o.value])),
-  )
+  // Already on the dashboard for this context (all repositories, or every repo offered here) → nothing to add;
+  // the scope can still be widened on the view page.
+  const covers = (i: (typeof instances)[number], repoId?: string) =>
+    !i.scope || i.scope === "*" || (repoId ? i.scope.includes(repoId) : repos.length > 0 && repos.every((r) => (i.scope as string[]).includes(r.id)))
+  const covered = instances.length > 0 && (repos.length === 0 || instances.some((i) => covers(i)))
+  const options = covered
+    ? []
+    : [{ value: "*", label: "All repositories" }, ...repos.filter((r) => !instances.some((i) => covers(i, r.id))).map((r) => ({ value: r.id, label: r.name }))]
 
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
@@ -47,22 +51,19 @@ export function TemplateActions({
       <Button asChild size="sm" variant="ghost">
         <Link href={`/views/${templateId}`}>Preview</Link>
       </Button>
-      {options.length > 0 &&
-        (options.length === 1 ? (
-          <form action={addTemplateView}>
-            <input type="hidden" name="templateId" value={templateId} />
+      {options.length > 0 && (
+        <form action={addTemplateView} className="flex items-center gap-1.5">
+          <input type="hidden" name="templateId" value={templateId} />
+          {options.length === 1 ? (
             <input type="hidden" name="repos" value={options[0]!.value} />
-            <Button size="sm"><Plus data-icon="inline-start" /> Add to dashboard</Button>
-          </form>
-        ) : (
-          <form action={addTemplateView} className="flex items-center gap-1.5">
-            <input type="hidden" name="templateId" value={templateId} />
+          ) : (
             <select name="repos" aria-label="Repositories" className="h-8 max-w-44 rounded-md border bg-background px-2 text-sm">
               {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <Button size="sm"><Plus data-icon="inline-start" /> Add</Button>
-          </form>
-        ))}
+          )}
+          <Button size="sm"><Plus data-icon="inline-start" /> Add to dashboard</Button>
+        </form>
+      )}
     </div>
   )
 }

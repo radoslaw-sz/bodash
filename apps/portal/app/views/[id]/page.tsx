@@ -1,6 +1,6 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { Check, Plus } from "lucide-react"
+import { Check, Eye, Plus } from "lucide-react"
 import { ViewSpecSchema, type RepoScope } from "@devportal/core"
 import { Badge } from "@devportal/ui/components/badge"
 import { Button } from "@devportal/ui/components/button"
@@ -31,7 +31,8 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
 
   const scope = saved ? view.scope?.repos : previewScope
   const [catalog, repos, views] = await Promise.all([getCatalog(), listRepositories(), listViews()])
-  const resolved = await resolveWidgets(view, { scope, catalog })
+  // A preview (template not on the dashboard yet) always shows sample data; live data once added.
+  const resolved = await resolveWidgets(view, { scope, catalog, sample: !saved })
   const key = JSON.stringify(scope ?? "*")
   // Template preview with a scope that is already on the dashboard → offer to open it.
   const existing = !saved && template ? templateInstances(template.id, views).find((v) => JSON.stringify(v.scope?.repos ?? "*") === key) : undefined
@@ -68,9 +69,14 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
         {saved ? (
           <ScopeForm repos={repos} scope={scope} action={setViewScope} hidden={{ viewId: view.id }} submitLabel="Save" />
         ) : (
-          <ScopeForm repos={repos} scope={scope} method="get" submitLabel="Preview" />
+          <>
+            <p className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
+              <Eye className="size-4" /> Preview with sample data — add it to your dashboard to see live data from your connections.
+            </p>
+            <ScopeForm repos={repos} scope={scope} method="get" submitLabel="Use when adding" />
+          </>
         )}
-        <ViewRequirements requirements={viewRequirements(view, catalog)} />
+        {saved && <ViewRequirements requirements={viewRequirements(view, catalog)} />}
         <ViewWidgets resolved={resolved} />
       </div>
     </>
