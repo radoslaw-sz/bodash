@@ -1,9 +1,10 @@
 import Link from "next/link"
-import { LayoutGrid, Plus, Settings2 } from "lucide-react"
+import { Plus } from "lucide-react"
 import { Button } from "@bodash/ui/components/button"
 import { LogoMark } from "@bodash/ui/components/logo"
 import { cardKey } from "@bodash/core"
 import { pinCard } from "@/app/actions"
+import { DashboardEmpty } from "@/components/dashboard-empty"
 import { DashboardGrid } from "@/components/dashboard-grid"
 import { PageHeader } from "@/components/page-header"
 import { ViewCard } from "@/components/view-card"
@@ -54,25 +55,10 @@ export default async function DashboardPage(props: PageProps<"/">) {
             ))}
           </DashboardGrid>
         ) : (
-          <div className="flex flex-col items-start gap-3 rounded-xl border-2 border-dashed border-muted-foreground/20 p-6 text-sm text-muted-foreground">
-            <LayoutGrid className="size-5" />
-            <p>
-              {views.length
-                ? "No cards yet. Each view has a short version — put the ones you want to glance at here."
-                : "No views yet. Add a suggested view or ask your AI agent to create one — its card lands here."}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild size="sm">
-                <Link href="/views"><Plus data-icon="inline-start" /> Browse views</Link>
-              </Button>
-              <Button asChild size="sm" variant="outline">
-                <Link href="/setup"><Settings2 data-icon="inline-start" /> Setup</Link>
-              </Button>
-            </div>
-          </div>
+          <DashboardEmpty views={views} />
         )}
 
-        {unpinned.length > 0 && (
+        {cards.length > 0 && unpinned.length > 0 && (
           <section className="space-y-2">
             <h2 className="text-sm font-medium text-muted-foreground">Views without a card here</h2>
             <div className="flex flex-wrap gap-2">
