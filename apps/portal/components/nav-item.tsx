@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { SidebarMenuButton, SidebarMenuItem } from "@devportal/ui/components/sidebar"
+import { SidebarMenuButton, SidebarMenuItem } from "@bodash/ui/components/sidebar"
 
 export function NavItem({ href, icon, label, exact, hint }: { href: string; icon?: React.ReactNode; label: string; exact?: boolean; hint?: string }) {
   const pathname = usePathname()

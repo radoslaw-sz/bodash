@@ -1,8 +1,8 @@
 {
-  "extends": "@devportal/typescript-config/library.json",
+  "extends": "@bodash/typescript-config/library.json",
   "compilerOptions": {
     "paths": {
-      "@devportal/ui/*": ["../ui/src/*"]
+      "@bodash/ui/*": ["../ui/src/*"]
     }
   },
   "include": ["src"]

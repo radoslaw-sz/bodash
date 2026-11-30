@@ -1,1 +1,1 @@
-export { default } from "@devportal/ui/postcss.config";
+export { default } from "@bodash/ui/postcss.config";

@@ -1,7 +1,7 @@
-import { cn } from "@devportal/ui/lib/utils"
+import { cn } from "@bodash/ui/lib/utils"
 
 /**
- * Switchboard mark: three inputs (agent, connectors, config) patched into one port.
+ * BoDash mark: three inputs (agent, connectors, config) patched into one port.
  * Light: ink tile with amber traces. Dark: amber tile with ink traces.
  */
 export function LogoMark({ className }: { className?: string }) {
@@ -30,7 +30,7 @@ export function Logo({ className, tagline }: { className?: string; tagline?: str
     <span className={cn("flex items-center gap-2", className)}>
       <LogoMark />
       <span className="leading-tight">
-        <span className="block text-sm font-semibold tracking-tight">DevPortal</span>
+        <span className="block text-sm font-semibold tracking-tight">BoDash</span>
         {tagline && <span className="block text-xs text-muted-foreground">{tagline}</span>}
       </span>
     </span>

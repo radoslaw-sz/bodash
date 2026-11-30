@@ -1,5 +1,5 @@
 import { EyeOff, Undo2 } from "lucide-react"
-import { Button } from "@devportal/ui/components/button"
+import { Button } from "@bodash/ui/components/button"
 import { setDismissed } from "@/app/actions"
 
 /** Hide a suggestion (integration or view template) so discovery stops proposing it — or bring it back. */

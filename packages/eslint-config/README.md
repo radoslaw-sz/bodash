@@ -1,3 +1,3 @@
-# `@devportal/eslint-config`
+# `@bodash/eslint-config`
 
 Shared eslint configuration for the workspace.

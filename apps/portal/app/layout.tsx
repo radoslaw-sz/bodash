@@ -1,9 +1,9 @@
 import type { Metadata } from "next"
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google"
 
-import "@devportal/ui/globals.css"
-import { SidebarInset, SidebarProvider } from "@devportal/ui/components/sidebar"
-import { TooltipProvider } from "@devportal/ui/components/tooltip"
+import "@bodash/ui/globals.css"
+import { SidebarInset, SidebarProvider } from "@bodash/ui/components/sidebar"
+import { TooltipProvider } from "@bodash/ui/components/tooltip"
 import { AppSidebar } from "@/components/app-sidebar"
 import { FirstRun } from "@/components/first-run"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -15,7 +15,7 @@ const fontMono = IBM_Plex_Mono({ subsets: ["latin", "latin-ext"], weight: ["400"
 export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
-  title: "DevPortal",
+  title: "BoDash",
   description: "AI-configurable developer dashboard",
 }
 

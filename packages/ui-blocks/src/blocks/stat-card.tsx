@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { cn } from "@devportal/ui/lib/utils"
+import { cn } from "@bodash/ui/lib/utils"
 import { defineBlock } from "../define"
 
 const props = z.object({

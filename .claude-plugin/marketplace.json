@@ -1,12 +1,12 @@
 {
-  "name": "devportal",
-  "owner": { "name": "DevPortal" },
-  "description": "DevPortal — AI-configurable developer dashboard.",
+  "name": "bodash",
+  "owner": { "name": "BoDash" },
+  "description": "BoDash — AI-configurable developer dashboard.",
   "plugins": [
     {
-      "name": "devportal",
-      "source": "./plugins/devportal",
-      "description": "DevPortal MCP gateway + discovery scan skill."
+      "name": "bodash",
+      "source": "./plugins/bodash",
+      "description": "BoDash MCP gateway + discovery scan skill."
     }
   ]
 }

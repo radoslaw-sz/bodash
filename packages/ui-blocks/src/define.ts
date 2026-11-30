@@ -1,4 +1,4 @@
-import type { BlockManifest, Entity, EntityKind, Widget } from "@devportal/core"
+import type { BlockManifest, Entity, EntityKind, Widget } from "@bodash/core"
 import type { ReactNode } from "react"
 import type { z } from "zod"
 

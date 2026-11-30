@@ -14,7 +14,7 @@
     "components": "@/components",
     "hooks": "@/hooks",
     "lib": "@/lib",
-    "utils": "@devportal/ui/lib/utils",
-    "ui": "@devportal/ui/components"
+    "utils": "@bodash/ui/lib/utils",
+    "ui": "@bodash/ui/components"
   }
 }

@@ -1,4 +1,4 @@
-import { cn } from "@devportal/ui/lib/utils"
+import { cn } from "@bodash/ui/lib/utils"
 import type { ReactNode } from "react"
 
 export function timeAgo(iso: string): string {

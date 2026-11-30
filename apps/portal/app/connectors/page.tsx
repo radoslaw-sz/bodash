@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { Capabilities } from "@/components/capabilities"
 import { CredentialsForm } from "@/components/credentials-form"
 import { PageHeader } from "@/components/page-header"

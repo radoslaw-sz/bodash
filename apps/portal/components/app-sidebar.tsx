@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Blocks, FolderGit2, LayoutDashboard, LayoutGrid, LayoutTemplate, Plug, Puzzle, Shapes } from "lucide-react"
+import { Blocks, FolderGit2, LayoutDashboard, LayoutGrid, LayoutTemplate, Plug, Puzzle, Settings2, Shapes } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -9,8 +9,8 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-} from "@devportal/ui/components/sidebar"
-import { Logo } from "@devportal/ui/components/logo"
+} from "@bodash/ui/components/sidebar"
+import { Logo } from "@bodash/ui/components/logo"
 import { NavItem } from "@/components/nav-item"
 import { getCatalog, listViews, viewRequirements } from "@/lib/gateway"
 
@@ -26,7 +26,14 @@ export async function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Dashboard</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <NavItem href="/" icon={<LayoutDashboard />} label="Dashboard" exact />
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>Views</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {views.map((v) => {
@@ -42,13 +49,13 @@ export async function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupLabel>Portal</SidebarGroupLabel>
+          <SidebarGroupLabel>Configuration</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              <NavItem href="/" icon={<LayoutDashboard />} label="Overview" />
+              <NavItem href="/setup" icon={<Settings2 />} label="Setup" />
               <NavItem href="/repositories" icon={<FolderGit2 />} label="Repositories" />
               <NavItem href="/integrations" icon={<Puzzle />} label="Integrations" />
-              <NavItem href="/views" icon={<LayoutGrid />} label="Views" exact />
+              <NavItem href="/views" icon={<LayoutGrid />} label="Manage views" exact />
               <NavItem href="/connectors" icon={<Plug />} label="Connections" />
               <NavItem href="/catalog" icon={<Blocks />} label="Catalog" />
             </SidebarMenu>
@@ -67,7 +74,7 @@ export async function AppSidebar() {
       </SidebarContent>
       <SidebarFooter>
         <p className="px-2 text-xs text-muted-foreground">
-          Configure from any MCP client — server <code>devportal</code>
+          Configure from any MCP client — server <code>bodash</code>
         </p>
       </SidebarFooter>
     </Sidebar>

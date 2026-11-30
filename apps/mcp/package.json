@@ -1,5 +1,5 @@
 {
-  "name": "@devportal/mcp",
+  "name": "@bodash/mcp",
   "version": "0.0.0",
   "type": "module",
   "private": true,
@@ -7,16 +7,16 @@
   "scripts": {
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=../../plugins/devportal/dist/mcp.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
+    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=../../plugins/bodash/dist/mcp.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
-    "@devportal/core": "workspace:*",
+    "@bodash/core": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@devportal/typescript-config": "workspace:*",
+    "@bodash/typescript-config": "workspace:*",
     "@types/node": "^20",
     "esbuild": "^0.28.2",
     "typescript": "^5"

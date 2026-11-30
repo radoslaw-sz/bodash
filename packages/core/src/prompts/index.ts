@@ -56,9 +56,9 @@ const scanRepo: PromptDefinition = {
   render: ({ catalog, args }) => {
     const stdout = args.output === "stdout"
     const hints = catalog.connectors.map((c) => ({ connector: c.id, name: c.name, detect: c.detect }))
-    return `# Task: discovery scan of this repository for DevPortal
+    return `# Task: discovery scan of this repository for BoDash
 
-DevPortal is a developer dashboard configured by AI agents. It does not run AI itself — you do the scan and report a structured result.
+BoDash is a developer dashboard configured by AI agents. It does not run AI itself — you do the scan and report a structured result.
 Scan the repository in your current working directory **locally and read-only**.
 
 ## Allowed actions
@@ -73,7 +73,7 @@ Scan the repository in your current working directory **locally and read-only**.
 4. **Integrations** by category — check each:
 ${INTEGRATION_CATEGORIES.map((c) => `   - \`${c}\`: ${CATEGORY_GUIDE[c]}`).join("\n")}
 5. For each integration collect concrete \`evidence\` (path + what you found) and public \`identifiers\` that help configure it later (project ids from .vercel/project.json, org/owner, AWS region / stack names, Jira project keys, Sentry org/project slugs). Confidence: high = explicit config; medium = indirect (dependency, CI step); low = heuristic (commit message patterns).
-6. **Proposals**: for every integration whose id is NOT in the list of supported connectors below, add a \`proposals\` entry describing the connector DevPortal should get: credentials the user would need (field descriptions only), resources with the entity kind they map to (existing kinds: ${ENTITY_KINDS.join(", ")}), official docs URL. Do not add proposals for supported connectors.
+6. **Proposals**: for every integration whose id is NOT in the list of supported connectors below, add a \`proposals\` entry describing the connector BoDash should get: credentials the user would need (field descriptions only), resources with the entity kind they map to (existing kinds: ${ENTITY_KINDS.join(", ")}), official docs URL. Do not add proposals for supported connectors.
 
 ## Progress reporting (live)
 The user watches the scan live in the Portal. If the tool \`report_scan_progress\` is available:
@@ -118,12 +118,18 @@ const SCOPE_RULES = `## Scope (which repositories a widget reads)
 - \`scope.repos\` on the view is the default for widgets without \`source.repos\`; omitted everywhere = \`"*"\`.
 - A view may mix repositories (e.g. "open PRs across all repos" next to "deployments of the storefront") — pick the scope per widget.
 - Leave repo / project params OUT of widget sources: the Portal fills them per repository through each connector. Filters (branch, state, environment) go into params.
-- \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.`
+- \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.
+
+## Card (short version on the main dashboard)
+- Every view should define \`card\`: 1–3 compact widgets that answer "is anything wrong / what's new" at a glance — stat-cards, lists or tables with a small \`limit\` (≤5). Same source rules as the view's widgets; \`layout.w\` is relative to the card (stat cards 6 or 12, lists 12).
+- \`card.size\` is the initial size on the dashboard grid (12 columns, rows of ~80px), e.g. \`{ w: 4, h: 4 }\`; wide tables \`{ w: 6, h: 5 }\`.
+- Without \`card\` the dashboard shows the view's stat-cards, or its first widget.
+- After creating a view, put its card on the dashboard with \`update_dashboard\` (\`pin\`) when the user wants it there.`
 
 const suggestViews: PromptDefinition = {
   name: "suggest-views",
   description: "Propose and create initial dashboard views based on discovery (all scanned repos) and available blocks.",
-  render: ({ catalog, discovery, repositories, dismissedViews }) => `# Task: propose DevPortal views
+  render: ({ catalog, discovery, repositories, dismissedViews }) => `# Task: propose BoDash views
 
 Based on the discovery result and the catalog below, propose 2–4 views that would be most useful for this team — per repository or across repositories, whatever fits the question a view answers.
 Prefer connectors with status "connected"; widgets on "not-connected" connectors render sample data until the user connects them. Connector templates (ids under \`templates\`) are a good starting point; the user hid these templates, do not propose them again: ${dismissedViews.length ? dismissedViews.join(", ") : "none"}.
@@ -164,7 +170,7 @@ ${SCOPE_RULES}
 const createView: PromptDefinition = {
   name: "create-view",
   description: "Rules for turning a user request (e.g. 'show JIRA tasks linked to commits') into a ViewSpec.",
-  render: ({ catalog, portalUrl, repositories }) => `# Task: build a DevPortal view from the user's request
+  render: ({ catalog, portalUrl, repositories }) => `# Task: build a BoDash view from the user's request
 
 1. Decide which repositories each widget reads (list below): one, several or all (\`"*"\`). Ask if unclear.
 2. Pick connector resources that provide the needed entities (catalog below).
@@ -194,7 +200,7 @@ ${json(Object.fromEntries(catalog.connectors.map((c) => [c.id, c.capabilities]))
 
 const buildConnector: PromptDefinition = {
   name: "build-connector",
-  description: "Scaffold a new connector package from a proposal found during discovery. Run inside the devportal repository.",
+  description: "Scaffold a new connector package from a proposal found during discovery. Run inside the bodash repository.",
   args: [{ name: "id", description: "Proposed connector id, e.g. 'aws' or 'jira'", required: true }],
   render: ({ discovery, catalog, args }) => {
     const id = args.id ?? ""
@@ -205,9 +211,9 @@ const buildConnector: PromptDefinition = {
       return `No proposal for connector "${id}". Proposed connectors: ${proposed.length ? proposed.join(", ") : "none — run the scan-repo prompt first"}.`
     }
     const pkg = `packages/connectors/${id}`
-    return `# Task: build the "${entry.proposal.name}" connector for DevPortal
+    return `# Task: build the "${entry.proposal.name}" connector for BoDash
 
-You must be in the devportal repository (it contains \`packages/connectors/\`). If not, stop and tell the user to run this from the devportal repo.
+You must be in the bodash repository (it contains \`packages/connectors/\`). If not, stop and tell the user to run this from the bodash repo.
 
 ## Proposal (from discovery)
 ${json(entry.proposal)}
@@ -217,7 +223,7 @@ ${json(entry.usages.map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers:
 
 ## Steps
 1. Read \`packages/connectors/vercel\` as the reference implementation (package.json, tsconfig.json, src/index.ts, src/live.ts, src/mock.ts) and \`packages/core/src/connector.ts\` / \`entities.ts\` for the contracts.
-2. Create \`${pkg}\` (package name \`@devportal/connector-${id}\`) with \`defineConnector({ manifest, fetch })\`:
+2. Create \`${pkg}\` (package name \`@bodash/connector-${id}\`) with \`defineConnector({ manifest, fetch })\`:
    - \`manifest.id = "${id}"\`, credentials from the proposal, \`credentialsUrl\`.
    - \`detect\`: files / dependencies / patterns based on the evidence above, so future scans recognise it.
    - \`resources\` mapped onto existing entity kinds (${ENTITY_KINDS.join(", ")}). If a resource needs a new kind, stop and propose the entity schema to the user first.

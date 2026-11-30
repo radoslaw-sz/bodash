@@ -4,7 +4,7 @@ import { ENTITY_KINDS } from "./entities"
 /**
  * Result of a repository scan (discovery). The Portal never scans by itself:
  * it serves the `scan-repo` prompt, an AI agent (Claude Code, Cursor, the
- * `devportal scan` CLI) performs the scan locally and submits a ScanResult.
+ * `bodash scan` CLI) performs the scan locally and submits a ScanResult.
  *
  * Every field carries `.describe()` — those descriptions end up in the JSON
  * Schema the agent reads, so they are part of the instructions.
@@ -87,7 +87,7 @@ export const ConnectorProposalSchema = z.object({
   id: connectorId.describe("Same id as used in `integrations[].connector`"),
   name: z.string(),
   category: IntegrationCategorySchema,
-  description: z.string().describe("What the connector would show in DevPortal and why it is useful for this repo"),
+  description: z.string().describe("What the connector would show in BoDash and why it is useful for this repo"),
   docsUrl: z.string().optional().describe("Official API docs URL"),
   credentialsUrl: z.string().optional().describe("Where the user creates a token"),
   credentials: z.array(ProposedCredentialSchema).describe("Fields the user would fill in the Portal form (descriptions only)"),

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@devportal/ui/components/table"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bodash/ui/components/table"
 import { defineBlock } from "../define"
 import { Empty, Ref, StatusPill, duration, timeAgo } from "../format"
 

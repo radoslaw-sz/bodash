@@ -22,14 +22,18 @@ import {
   PROMPTS,
   ViewSpecSchema,
   requiredConnectors,
+  appendItem,
+  cardOf,
+  DashboardSchema,
+  type DashboardItem,
   type Catalog,
   type CatalogConnector,
   type Entity,
   type ViewSpecInput,
   type ViewSpec,
   type Widget,
-} from "@devportal/core"
-import * as store from "@devportal/core/server"
+} from "@bodash/core"
+import * as store from "@bodash/core/server"
 import { blocks, connectors } from "./plugins"
 
 /**
@@ -37,7 +41,7 @@ import { blocks, connectors } from "./plugins"
  * HTTP routes (which the MCP server calls). No AI here.
  */
 
-export const portalUrl = () => process.env.DEVPORTAL_URL ?? "http://localhost:3000"
+export const portalUrl = () => process.env.BODASH_URL ?? "http://localhost:3000"
 
 export async function getCatalog() {
   const configured = await store.configuredConnectorIds()
@@ -175,7 +179,9 @@ export async function instantiateTemplate(templateId: string, repos?: RepoScope)
   const taken = new Set(views.map((v) => v.id))
   let id = template.id
   for (let n = 2; taken.has(id); n++) id = `${template.id}-${n}`
-  return store.saveView({ ...result.view, id, templateId, createdBy: "template" })
+  const view = await store.saveView({ ...result.view, id, templateId, createdBy: "template" })
+  await pinView(view.id)
+  return view
 }
 
 /** Change a saved view's default repositories (`undefined` = all). Widgets with their own source.repos keep them. */
@@ -210,24 +216,28 @@ export async function validateView(input: unknown): Promise<{ view: ViewSpec } |
     for (const id of scope) if (!repoIds.has(id)) errors.push(`${where}: unknown repository "${id}" — use ids from list_repositories or "*"`)
   }
   checkScope("scope.repos", parsed.data.scope?.repos)
-  for (const w of parsed.data.widgets) {
+  const all = [
+    ...parsed.data.widgets.map((w) => ({ w, at: `widget ${w.id}` })),
+    ...(parsed.data.card?.widgets ?? []).map((w) => ({ w, at: `card widget ${w.id}` })),
+  ]
+  for (const { w, at } of all) {
     const block = blocks.get(w.block)
-    if (!block) errors.push(`widget ${w.id}: unknown block "${w.block}"`)
+    if (!block) errors.push(`${at}: unknown block "${w.block}"`)
     else {
       const props = block.manifest.props.safeParse(w.props ?? {})
-      if (!props.success) errors.push(`widget ${w.id}: invalid props — ${props.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`)
+      if (!props.success) errors.push(`${at}: invalid props — ${props.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`)
     }
     if (w.source) {
       const c = connectors.get(w.source.connector)
       const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
-      if (!c) errors.push(`widget ${w.id}: unknown connector "${w.source.connector}"`)
-      else if (!r) errors.push(`widget ${w.id}: connector "${c.manifest.id}" has no resource "${w.source.resource}"`)
+      if (!c) errors.push(`${at}: unknown connector "${w.source.connector}"`)
+      else if (!r) errors.push(`${at}: connector "${c.manifest.id}" has no resource "${w.source.resource}"`)
       else if (block && block.manifest.accepts !== "any" && !block.manifest.accepts.includes(r.entity))
-        errors.push(`widget ${w.id}: block "${w.block}" does not accept "${r.entity}"`)
-      checkScope(`widget ${w.id}: source.repos`, w.source.repos)
+        errors.push(`${at}: block "${w.block}" does not accept "${r.entity}"`)
+      checkScope(`${at}: source.repos`, w.source.repos)
     }
     for (const cap of w.requires ?? [])
-      if (!known.has(cap)) errors.push(`widget ${w.id}: no connector provides capability "${cap}" (known: ${[...known].join(", ")})`)
+      if (!known.has(cap)) errors.push(`${at}: no connector provides capability "${cap}" (known: ${[...known].join(", ")})`)
   }
   return errors.length ? { errors } : { view: parsed.data }
 }
@@ -309,9 +319,9 @@ export interface ResolvedWidget {
   missing?: string[]
 }
 
-/** `sample: true` renders every widget with sample data (previews of templates not on the dashboard). */
+/** `sample: true` renders every widget with mock data and no repositories (previews of templates not on the dashboard). */
 export async function resolveWidgets(view: Pick<ViewSpec, "widgets" | "scope">, opts: { scope?: RepoScope; catalog?: Catalog; sample?: boolean } = {}): Promise<ResolvedWidget[]> {
-  const [granted, repos] = await Promise.all([(opts.catalog ? Promise.resolve(opts.catalog) : getCatalog()).then(grantedCapabilities), listRepositories()])
+  const [granted, repos] = await Promise.all([(opts.catalog ? Promise.resolve(opts.catalog) : getCatalog()).then(grantedCapabilities), opts.sample ? [] : listRepositories()])
   const viewRepos = opts.scope ?? view.scope?.repos
   return Promise.all(
     view.widgets.map(async (widget): Promise<ResolvedWidget> => {
@@ -325,6 +335,81 @@ export async function resolveWidgets(view: Pick<ViewSpec, "widgets" | "scope">, 
         return { widget, scope, data: [], error: (err as Error).message }
       }
     }),
+  )
+}
+
+// ---- main dashboard (cards) -----------------------------------------------------
+
+/** A view's card; views saved before cards existed borrow their template's card. */
+export function viewCard(view: ViewSpec) {
+  if (view.card) return cardOf(view)
+  const id = templateIdOf(view)
+  const card = id ? findTemplate(id)?.card : undefined
+  return cardOf(card ? { ...view, card: ViewSpecSchema.shape.card.parse(card) } : view)
+}
+
+/**
+ * Cards on the dashboard; items whose view is gone are dropped. Before the
+ * dashboard existed every saved view was "on the dashboard" — so until the
+ * layout is saved once, every view gets its card.
+ */
+export async function getDashboard(): Promise<{ items: DashboardItem[] }> {
+  const [dashboard, views] = await Promise.all([store.getDashboard(), listViews()])
+  if (!dashboard) return { items: views.reduce<DashboardItem[]>((items, v) => appendItem(items, v.id, viewCard(v).size), []) }
+  const ids = new Set(views.map((v) => v.id))
+  return { items: dashboard.items.filter((i) => ids.has(i.viewId)) }
+}
+
+/** Put a view's card on the dashboard (first free slot, sized from `card.size`). No-op when it is there already. */
+export async function pinView(viewId: string): Promise<{ items: DashboardItem[] } | { errors: string[] }> {
+  const view = await store.getView(viewId)
+  if (!view) return { errors: [`unknown view "${viewId}"`] }
+  const { items } = await getDashboard()
+  if (items.some((i) => i.viewId === viewId)) return { items }
+  return store.saveDashboard({ items: appendItem(items, viewId, viewCard(view).size) })
+}
+
+export async function unpinView(viewId: string): Promise<{ items: DashboardItem[] }> {
+  const { items } = await getDashboard()
+  return store.saveDashboard({ items: items.filter((i) => i.viewId !== viewId) })
+}
+
+/** Replace the layout. Every item must point at a saved view; each view at most once. */
+export async function saveDashboardLayout(input: unknown): Promise<{ items: DashboardItem[] } | { errors: string[] }> {
+  const parsed = DashboardSchema.safeParse(input)
+  if (!parsed.success) return { errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }
+  const ids = new Set((await listViews()).map((v) => v.id))
+  const errors: string[] = []
+  const seen = new Set<string>()
+  for (const i of parsed.data.items) {
+    if (!ids.has(i.viewId)) errors.push(`unknown view "${i.viewId}" — use ids from list_views`)
+    if (seen.has(i.viewId)) errors.push(`view "${i.viewId}" is on the dashboard twice`)
+    if (i.x + i.w > 12) errors.push(`view "${i.viewId}": x + w exceeds 12 columns`)
+    seen.add(i.viewId)
+  }
+  return errors.length ? { errors } : store.saveDashboard(parsed.data)
+}
+
+export interface ResolvedCard {
+  view: ViewSpec
+  item: DashboardItem
+  widgets: ResolvedWidget[]
+}
+
+/** Each card's widgets, fetched like the full view's (same scope, mocks and capability rules). */
+export async function resolveCards(items: DashboardItem[], catalog?: Catalog): Promise<ResolvedCard[]> {
+  const cat = catalog ?? (await getCatalog())
+  const views = await listViews()
+  const cards = items.flatMap((item) => {
+    const view = views.find((v) => v.id === item.viewId)
+    return view ? [{ view, item }] : []
+  })
+  return Promise.all(
+    cards.map(async ({ view, item }) => ({
+      view,
+      item,
+      widgets: await resolveWidgets({ widgets: viewCard(view).widgets, scope: view.scope }, { catalog: cat }),
+    })),
   )
 }
 
@@ -347,7 +432,7 @@ export async function submitScan(input: unknown): Promise<SubmitScanResponse> {
   const url = `${portalUrl()}/repositories/add?repo=${encodeURIComponent(scan.repo.id)}`
   const next = [
     summary.available.length && `Enter credentials for ${summary.available.join(", ")} at ${url} (tool request_credentials) — never in the chat.`,
-    summary.proposed.length && `New connectors proposed: ${summary.proposed.join(", ")}. Build one from the devportal repo with the prompt build-connector (arg id).`,
+    summary.proposed.length && `New connectors proposed: ${summary.proposed.join(", ")}. Build one from the bodash repo with the prompt build-connector (arg id).`,
     "Propose views with the prompt suggest-views.",
   ].filter((x): x is string => Boolean(x))
   return { ok: true, summary, warnings, onboardingUrl: url, next }

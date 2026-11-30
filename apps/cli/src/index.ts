@@ -1,9 +1,9 @@
 /**
- * devportal CLI.
+ * bodash CLI.
  *
- *   devportal scan [dir]       headless discovery: Portal prompt + JSON schema → `claude -p` → POST /api/scan
- *   devportal prompt <name>    print a rendered Portal prompt (for agents without MCP, or to paste)
- *   devportal discovery        print the merged discovery (connected / available / proposed)
+ *   bodash scan [dir]       headless discovery: Portal prompt + JSON schema → `claude -p` → POST /api/scan
+ *   bodash prompt <name>    print a rendered Portal prompt (for agents without MCP, or to paste)
+ *   bodash discovery        print the merged discovery (connected / available / proposed)
  *
  * The CLI contains no AI logic: the prompt and schema come from the Portal,
  * the model runs inside Claude Code.
@@ -13,14 +13,14 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { createPortalClient, PortalError, type Discovery, type SubmitScanResponse } from "@devportal/core"
+import { createPortalClient, PortalError, type Discovery, type SubmitScanResponse } from "@bodash/core"
 
 const USAGE = `Usage:
-  devportal scan [dir] [--portal URL] [--dry-run] [--no-progress] [--model M] [--claude-bin PATH]
-  devportal prompt <name> [--arg key=value ...] [--portal URL]
-  devportal discovery [--portal URL]
+  bodash scan [dir] [--portal URL] [--dry-run] [--no-progress] [--model M] [--claude-bin PATH]
+  bodash prompt <name> [--arg key=value ...] [--portal URL]
+  bodash discovery [--portal URL]
 
-Env: DEVPORTAL_URL (default http://localhost:3000)`
+Env: BODASH_URL (default http://localhost:3000)`
 
 /** Read-only toolset for the headless scan agent. */
 const SCAN_ALLOWED_TOOLS = [
@@ -52,15 +52,15 @@ const { values, positionals } = parseArgs({
   },
 })
 
-const portal = createPortalClient(values.portal ?? process.env.DEVPORTAL_URL)
+const portal = createPortalClient(values.portal ?? process.env.BODASH_URL)
 const log = (msg: string) => process.stderr.write(msg + "\n")
 /** pnpm runs root scripts from the workspace root; INIT_CWD is where the user typed the command. */
 const userCwd = process.env.INIT_CWD ?? process.cwd()
 
-const PROGRESS_TOOL = "mcp__devportal__report_scan_progress"
+const PROGRESS_TOOL = "mcp__bodash__report_scan_progress"
 
 /**
- * MCP config exposing the devportal server to the headless agent so it can
+ * MCP config exposing the bodash server to the headless agent so it can
  * report live progress. Prefers the TypeScript source (always current), falls
  * back to the bundled plugin server.
  */
@@ -68,10 +68,10 @@ function progressMcpConfig(): string | undefined {
   const root = fileURLToPath(new URL("../../../", import.meta.url))
   const tsx = path.join(root, "apps/mcp/node_modules/tsx/dist/cli.mjs")
   const src = path.join(root, "apps/mcp/src/index.ts")
-  const bundle = path.join(root, "plugins/devportal/dist/mcp.mjs")
+  const bundle = path.join(root, "plugins/bodash/dist/mcp.mjs")
   const args = existsSync(tsx) && existsSync(src) ? [tsx, src] : existsSync(bundle) ? [bundle] : undefined
   if (!args) return undefined
-  return JSON.stringify({ mcpServers: { devportal: { command: process.execPath, args, env: { DEVPORTAL_URL: portal.baseUrl } } } })
+  return JSON.stringify({ mcpServers: { bodash: { command: process.execPath, args, env: { BODASH_URL: portal.baseUrl } } } })
 }
 
 function runClaude(bin: string, args: string[], stdin: string, cwd: string): Promise<string> {

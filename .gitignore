@@ -44,6 +44,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# devportal runtime state (views/scan/credentials live here)
-.devportal/
-plugins/devportal/dist/
+# bodash runtime state (views/scan/credentials live here)
+.bodash/
+plugins/bodash/dist/

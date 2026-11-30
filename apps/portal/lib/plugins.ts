@@ -1,7 +1,7 @@
-import { Registry, type Connector } from "@devportal/core"
-import { builtinBlocks, type BlockDefinition } from "@devportal/ui-blocks"
-import { githubConnector } from "@devportal/connector-github"
-import { vercelConnector } from "@devportal/connector-vercel"
+import { Registry, type Connector } from "@bodash/core"
+import { builtinBlocks, type BlockDefinition } from "@bodash/ui-blocks"
+import { githubConnector } from "@bodash/connector-github"
+import { vercelConnector } from "@bodash/connector-vercel"
 
 /**
  * The single place where plugins are wired into the Portal.

@@ -1,10 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { cn } from "@devportal/ui/lib/utils"
+import { cn } from "@bodash/ui/lib/utils"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
-import { Button } from "@devportal/ui/components/button"
+import { Button } from "@bodash/ui/components/button"
 import { XIcon } from "lucide-react"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {

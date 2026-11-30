@@ -1,6 +1,6 @@
-import type { Entity, Widget } from "@devportal/core"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@devportal/ui/components/card"
-import { cn } from "@devportal/ui/lib/utils"
+import type { Entity, Widget } from "@bodash/core"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@bodash/ui/components/card"
+import { cn } from "@bodash/ui/lib/utils"
 import type { BlockDefinition } from "./define"
 
 export interface WidgetFrameProps {
@@ -10,6 +10,8 @@ export interface WidgetFrameProps {
   error?: string
   /** e.g. "mock" badge, connector name */
   meta?: React.ReactNode
+  /** "compact": no card chrome — inside a dashboard card, which has its own frame. */
+  variant?: "full" | "compact"
 }
 
 const span: Record<number, string> = {
@@ -18,12 +20,19 @@ const span: Record<number, string> = {
   9: "md:col-span-9", 10: "md:col-span-10", 11: "md:col-span-11", 12: "md:col-span-12",
 }
 
+/** Inside a dashboard card: spans follow the card's width (container query), not the viewport. */
+const cardSpan: Record<number, string> = {
+  1: "@xs:col-span-1", 2: "@xs:col-span-2", 3: "@xs:col-span-3", 4: "@xs:col-span-4",
+  5: "@xs:col-span-5", 6: "@xs:col-span-6", 7: "@xs:col-span-7", 8: "@xs:col-span-8",
+  9: "@xs:col-span-9", 10: "@xs:col-span-10", 11: "@xs:col-span-11", 12: "@xs:col-span-12",
+}
+
 function Problem({ children }: { children: React.ReactNode }) {
   return <p className="rounded-md bg-destructive/10 p-3 font-mono text-xs text-destructive">{children}</p>
 }
 
 /** Renders one ViewSpec widget: card chrome + block, with validation of props and data. */
-export function WidgetFrame({ widget, block, data, error, meta }: WidgetFrameProps) {
+export function WidgetFrame({ widget, block, data, error, meta, variant = "full" }: WidgetFrameProps) {
   const w = widget.layout?.w ?? block?.manifest.defaultWidth ?? 6
   let body: React.ReactNode
 
@@ -41,6 +50,13 @@ export function WidgetFrame({ widget, block, data, error, meta }: WidgetFramePro
   }
 
   const isStat = block?.manifest.id === "stat-card"
+  if (variant === "compact")
+    return (
+      <div className={cn("col-span-12 min-w-0", cardSpan[w])}>
+        {widget.title && !isStat && <p className="mb-1.5 text-xs font-medium text-muted-foreground">{widget.title}</p>}
+        {body}
+      </div>
+    )
   return (
     <Card className={cn("col-span-12 min-w-0", span[w])} size={isStat ? "sm" : "default"}>
       {!isStat && (

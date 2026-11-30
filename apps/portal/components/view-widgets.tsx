@@ -1,6 +1,6 @@
 import { EyeOff, TriangleAlert } from "lucide-react"
-import { Badge } from "@devportal/ui/components/badge"
-import { WidgetFrame } from "@devportal/ui-blocks"
+import { Badge } from "@bodash/ui/components/badge"
+import { WidgetFrame } from "@bodash/ui-blocks"
 import type { ResolvedWidget } from "@/lib/gateway"
 import { blocks, connectors } from "@/lib/plugins"
 

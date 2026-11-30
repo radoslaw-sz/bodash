@@ -5,13 +5,15 @@ import { z } from "zod"
 import type { Credentials } from "../connector"
 import { ScanProgressSchema, type ScanProgress, type ScanProgressEvent } from "../progress"
 import { repoSlug, SCAN_SCHEMA_VERSION, ScanResultSchema, type ScanResult } from "../scan"
+import { DashboardSchema, type Dashboard } from "../dashboard"
 import { ViewSpecSchema, type ViewSpec, type ViewSpecInput } from "../view"
 
 /**
- * File-based store (JSON in `.devportal/`). Good enough for a local,
+ * File-based store (JSON in `.bodash/`). Good enough for a local,
  * single-user portal; can be swapped for a DB behind the same functions.
  *
  *   views.json   — ViewSpec[]
+ *   dashboard.json — cards (short versions of views) and their grid positions
  *   scans/<repo>.json — last ScanResult per repo (discovery)
  *   progress/<repo>.json — live progress of the last scan run per repo
  *   state.json   — dismissed suggestions (integrations, view templates), onboarding skipped
@@ -29,7 +31,7 @@ export function findWorkspaceRoot(start: string = process.cwd()): string {
 }
 
 export function dataDir(): string {
-  return process.env.DEVPORTAL_DATA_DIR ?? path.join(findWorkspaceRoot(process.cwd()), ".devportal")
+  return process.env.BODASH_DATA_DIR ?? path.join(findWorkspaceRoot(process.cwd()), ".bodash")
 }
 
 async function readJson<T>(file: string, schema: z.ZodType<T>, fallback: T): Promise<T> {
@@ -85,7 +87,22 @@ export async function deleteView(id: string): Promise<boolean> {
   const views = await listViews()
   const next = views.filter((v) => v.id !== id)
   await writeJson("views.json", { views: next })
+  const dashboard = await getDashboard()
+  if (dashboard?.items.some((i) => i.viewId === id)) await saveDashboard({ items: dashboard.items.filter((i) => i.viewId !== id) })
   return next.length !== views.length
+}
+
+// ---- dashboard -------------------------------------------------------------------
+
+/** Card layout of the main dashboard; `null` until it was saved once (the gateway then starts with every view's card). */
+export async function getDashboard(): Promise<Dashboard | null> {
+  return readJson("dashboard.json", DashboardSchema.nullable(), null)
+}
+
+export async function saveDashboard(input: Dashboard): Promise<Dashboard> {
+  const dashboard = DashboardSchema.parse(input)
+  await writeJson("dashboard.json", dashboard)
+  return dashboard
 }
 
 // ---- scans (one file per repo) ----------------------------------------------

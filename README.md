@@ -1,6 +1,6 @@
-# DevPortal
+# BoDash
 
-Developer dashboard configured by AI. The Portal itself contains no AI: Claude Code (or any MCP client) talks to it through the `devportal` MCP server, scans your repo using prompts the Portal serves, and composes views from building blocks.
+Developer dashboard configured by AI. The Portal itself contains no AI: Claude Code (or any MCP client) talks to it through the `bodash` MCP server, scans your repo using prompts the Portal serves, and composes views from building blocks.
 
 See [docs/VISION.md](docs/VISION.md) and [CLAUDE.md](CLAUDE.md).
 
@@ -13,22 +13,22 @@ pnpm dev            # http://localhost:3000
 
 The Portal serves the `scan-repo` prompt + `ScanResult` JSON schema; the agent scans locally and submits JSON. Connectors the Portal does not have yet come back as **proposals** (spec: credentials, resources → entities, docs) that can be scaffolded with the `build-connector` prompt. Three ways to run it:
 
-1. **Claude Code plugin** (works in every repo — MCP server + `devportal-scan` skill):
+1. **Claude Code plugin** (works in every repo — MCP server + `bodash-scan` skill):
    ```
-   pnpm build:plugin                              # bundles the MCP server into plugins/devportal/dist
-   /plugin marketplace add /path/to/devportal     # inside Claude Code
-   /plugin install devportal@devportal
+   pnpm build:plugin                              # bundles the MCP server into plugins/bodash/dist
+   /plugin marketplace add /path/to/bodash     # inside Claude Code
+   /plugin install bodash@bodash
    ```
-   Then in any repo: "Scan this repo for DevPortal" or `/mcp__devportal__scan-repo`.
+   Then in any repo: "Scan this repo for BoDash" or `/mcp__bodash__scan-repo`.
 2. **MCP only** (Claude Code in this repo via `.mcp.json`, or Cursor with the same server config): `get_prompt('scan-repo')` → `submit_scan_result`.
 3. **Headless CLI** (CI, scripts) — runs `claude -p --json-schema` with read-only tools and submits the result:
    ```bash
-   pnpm devportal scan /path/to/repo [--dry-run] [--model sonnet]
-   pnpm devportal discovery          # connected / available / proposed per repo
-   pnpm devportal prompt scan-repo   # raw prompt, for agents without MCP
+   pnpm bodash scan /path/to/repo [--dry-run] [--model sonnet]
+   pnpm bodash discovery          # connected / available / proposed per repo
+   pnpm bodash prompt scan-repo   # raw prompt, for agents without MCP
    ```
 
-Results: http://localhost:3000/repositories/add (live progress, then integrations and views for the scanned repo). Proposed connector → in this repo run `/mcp__devportal__build-connector <id>`.
+Results: http://localhost:3000/repositories/add (live progress, then integrations and views for the scanned repo). Proposed connector → in this repo run `/mcp__bodash__build-connector <id>`.
 
 ## Repositories and views
 

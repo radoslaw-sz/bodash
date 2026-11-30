@@ -1,5 +1,5 @@
 {
-  "name": "devportal",
+  "name": "bodash",
   "version": "0.0.1",
   "private": true,
   "scripts": {
@@ -8,12 +8,12 @@
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
-    "devportal": "node apps/cli/bin/devportal.mjs",
-    "build:plugin": "pnpm --filter @devportal/mcp bundle"
+    "bodash": "node apps/cli/bin/bodash.mjs",
+    "build:plugin": "pnpm --filter @bodash/mcp bundle"
   },
   "devDependencies": {
-    "@devportal/eslint-config": "workspace:*",
-    "@devportal/typescript-config": "workspace:*",
+    "@bodash/eslint-config": "workspace:*",
+    "@bodash/typescript-config": "workspace:*",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "turbo": "^2.11.11",

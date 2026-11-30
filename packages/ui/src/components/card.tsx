@@ -1,5 +1,5 @@
 import * as React from "react"
-import { cn } from "@devportal/ui/lib/utils"
+import { cn } from "@bodash/ui/lib/utils"
 
 function Card({
   className,

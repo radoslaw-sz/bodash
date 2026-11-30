@@ -1,9 +1,9 @@
 import { Check, CircleX, PauseCircle } from "lucide-react"
-import { progressState, SCAN_STEP_LABELS, SCAN_STEPS, type ScanProgress } from "@devportal/core"
-import { Badge } from "@devportal/ui/components/badge"
-import { Button } from "@devportal/ui/components/button"
-import { Card } from "@devportal/ui/components/card"
-import { cn } from "@devportal/ui/lib/utils"
+import { progressState, SCAN_STEP_LABELS, SCAN_STEPS, type ScanProgress } from "@bodash/core"
+import { Badge } from "@bodash/ui/components/badge"
+import { Button } from "@bodash/ui/components/button"
+import { Card } from "@bodash/ui/components/card"
+import { cn } from "@bodash/ui/lib/utils"
 import { deleteScan } from "@/app/actions"
 
 /*
