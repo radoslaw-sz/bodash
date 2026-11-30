@@ -6,18 +6,20 @@ import type { Credentials } from "../connector"
 import { ScanProgressSchema, type ScanProgress, type ScanProgressEvent } from "../progress"
 import { repoSlug, SCAN_SCHEMA_VERSION, ScanResultSchema, type ScanResult } from "../scan"
 import { DashboardSchema, type Dashboard } from "../dashboard"
-import { ViewSpecSchema, type ViewSpec, type ViewSpecInput } from "../view"
+import { migrateViewInput, ViewSpecSchema, type ViewSpec, type ViewSpecInput } from "../view"
+import { ConnectionSchema, defaultConnectionId, type Connection } from "../connection"
 
 /**
  * File-based store (JSON in `.bodash/`). Good enough for a local,
  * single-user portal; can be swapped for a DB behind the same functions.
  *
- *   views.json   — ViewSpec[]
+ *   views.json   — { version, views: ViewSpec[] }
  *   dashboard.json — cards (short versions of views) and their grid positions
  *   scans/<repo>.json — last ScanResult per repo (discovery)
  *   progress/<repo>.json — live progress of the last scan run per repo
  *   state.json   — dismissed suggestions (integrations, view templates), onboarding skipped
- *   config.json  — connector credentials (gitignored!)
+ *   config.json  — { version, connections: Connection[] } with credentials (gitignored!);
+ *                  config.v<N>.json = copy taken when a migration changed its version
  */
 
 export function findWorkspaceRoot(start: string = process.cwd()): string {
@@ -52,22 +54,33 @@ async function writeJson(file: string, value: unknown): Promise<void> {
 
 // ---- views ---------------------------------------------------------------
 
-/** Views saved with the short-lived `binding: { repo, env }` → `scope: { repos: [repo] }` (env dropped). */
-function migrateView(raw: unknown): unknown {
-  if (!raw || typeof raw !== "object" || !("binding" in raw)) return raw
-  const { binding, ...rest } = raw as { binding?: { repo?: string }; scope?: unknown }
-  return binding?.repo && !rest.scope ? { ...rest, scope: { repos: [binding.repo] } } : rest
-}
+export const VIEWS_VERSION = 2
 
-const ViewsFileSchema = z.object({ views: z.array(z.preprocess(migrateView, ViewSpecSchema)) })
+const ViewsFileSchema = z.object({ version: z.number().optional(), views: z.array(z.preprocess(migrateViewInput, ViewSpecSchema)) })
+
+async function readRaw(file: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(path.join(dataDir(), file), "utf8"))
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return undefined
+    throw err
+  }
+}
 
 export async function hasViewsFile(): Promise<boolean> {
   return existsSync(path.join(dataDir(), "views.json"))
 }
 
+/** Views, migrated on read; an older file is rewritten once at the current version. */
 export async function listViews(): Promise<ViewSpec[]> {
-  return (await readJson("views.json", ViewsFileSchema, { views: [] })).views
+  const raw = await readRaw("views.json")
+  if (raw === undefined) return []
+  const { version, views } = ViewsFileSchema.parse(raw)
+  if (version !== VIEWS_VERSION) await writeViews(views)
+  return views
 }
+
+const writeViews = (views: ViewSpec[]) => writeJson("views.json", { version: VIEWS_VERSION, views })
 
 export async function getView(id: string): Promise<ViewSpec | undefined> {
   return (await listViews()).find((v) => v.id === id)
@@ -79,14 +92,14 @@ export async function saveView(input: ViewSpecInput): Promise<ViewSpec> {
   const idx = views.findIndex((v) => v.id === view.id)
   if (idx >= 0) views[idx] = view
   else views.push(view)
-  await writeJson("views.json", { views })
+  await writeViews(views)
   return view
 }
 
 export async function deleteView(id: string): Promise<boolean> {
   const views = await listViews()
   const next = views.filter((v) => v.id !== id)
-  await writeJson("views.json", { views: next })
+  await writeViews(next)
   const dashboard = await getDashboard()
   if (dashboard?.items.some((i) => i.viewId === id)) await saveDashboard({ items: dashboard.items.filter((i) => i.viewId !== id) })
   return next.length !== views.length
@@ -222,11 +235,24 @@ const StateSchema = z.object({
   dismissed: z.object({ integrations: z.array(z.string()).default([]), views: z.array(z.string()).default([]) }).default({ integrations: [], views: [] }),
   /** Set when the user skipped the first-run screen without scanning a repository. */
   onboardingSkipped: z.boolean().default(false),
+  /** Which connection reads a repository, per connector — only where the user picked one (repoId → connector → connection id). */
+  repoConnections: z.record(z.string(), z.record(z.string(), z.string())).default({}),
 })
 type State = z.infer<typeof StateSchema>
 
 export async function getState(): Promise<State> {
-  return readJson("state.json", StateSchema, { dismissed: { integrations: [], views: [] }, onboardingSkipped: false })
+  return readJson("state.json", StateSchema, { dismissed: { integrations: [], views: [] }, onboardingSkipped: false, repoConnections: {} })
+}
+
+/** Pick the connection that reads a repository for one connector; `undefined` = back to the default choice. */
+export async function setRepoConnection(repoId: string, connectorId: string, connectionId: string | undefined): Promise<void> {
+  const state = await getState()
+  const forRepo = { ...state.repoConnections[repoId] }
+  if (connectionId) forRepo[connectorId] = connectionId
+  else delete forRepo[connectorId]
+  if (Object.keys(forRepo).length) state.repoConnections[repoId] = forRepo
+  else delete state.repoConnections[repoId]
+  await writeJson("state.json", state)
 }
 
 export async function setOnboardingSkipped(skipped: boolean): Promise<void> {
@@ -242,27 +268,83 @@ export async function setDismissed(kind: DismissKind, id: string, dismissed: boo
   await writeJson("state.json", state)
 }
 
-// ---- connector config ------------------------------------------------------
+// ---- connections (config.json) ------------------------------------------------
 
-const ConfigSchema = z.object({
-  connectors: z.record(z.string(), z.object({ credentials: z.record(z.string(), z.string()) })),
-})
+export const CONFIG_VERSION = 2
+
+const ConfigSchema = z.object({ version: z.literal(CONFIG_VERSION), connections: z.array(ConnectionSchema) })
 type Config = z.infer<typeof ConfigSchema>
 
+/** v1: `{ connectors: { <id>: { credentials } } }` — one connection per provider. */
+const ConfigV1Schema = z.object({ connectors: z.record(z.string(), z.object({ credentials: z.record(z.string(), z.string()) })) })
+
+/**
+ * Connections, migrated on read. A migration copies the old file to
+ * `config.v<N>.json` (only when the version changes — it holds credentials)
+ * and rewrites it at the current version.
+ */
 async function readConfig(): Promise<Config> {
-  return readJson("config.json", ConfigSchema, { connectors: {} })
+  const raw = await readRaw("config.json")
+  if (raw === undefined) return { version: CONFIG_VERSION, connections: [] }
+  if ((raw as { version?: unknown }).version === CONFIG_VERSION) return ConfigSchema.parse(raw)
+  const v1 = ConfigV1Schema.parse(raw)
+  const config: Config = {
+    version: CONFIG_VERSION,
+    connections: Object.entries(v1.connectors).map(([connector, { credentials }]) => ({ id: defaultConnectionId(connector), connector, credentials })),
+  }
+  const backup = path.join(dataDir(), "config.v1.json")
+  if (!existsSync(backup)) await writeFile(backup, JSON.stringify(raw, null, 2) + "\n", { mode: 0o600 })
+  await writeJson("config.json", config)
+  return config
 }
 
+export async function listConnections(connectorId?: string): Promise<Connection[]> {
+  const { connections } = await readConfig()
+  return connectorId ? connections.filter((c) => c.connector === connectorId) : connections
+}
+
+export async function getConnection(id: string): Promise<Connection | undefined> {
+  return (await readConfig()).connections.find((c) => c.id === id)
+}
+
+/** Add or replace a connection (by id). */
+export async function saveConnection(input: Connection): Promise<Connection> {
+  const connection = ConnectionSchema.parse(input)
+  const config = await readConfig()
+  const idx = config.connections.findIndex((c) => c.id === connection.id)
+  if (idx >= 0) config.connections[idx] = connection
+  else config.connections.push(connection)
+  await writeJson("config.json", config)
+  return connection
+}
+
+/** Remove a connection; repositories that used it fall back to the connector's remaining one. */
+export async function deleteConnection(id: string): Promise<void> {
+  const config = await readConfig()
+  config.connections = config.connections.filter((c) => c.id !== id)
+  await writeJson("config.json", config)
+  const state = await getState()
+  let changed = false
+  for (const [repoId, picks] of Object.entries(state.repoConnections))
+    for (const [connector, conn] of Object.entries(picks))
+      if (conn === id) {
+        delete picks[connector]
+        if (!Object.keys(picks).length) delete state.repoConnections[repoId]
+        changed = true
+      }
+  if (changed) await writeJson("state.json", state)
+}
+
+/** Credentials of a connector's default connection — the only one the Portal creates for now. */
 export async function getCredentials(connectorId: string): Promise<Credentials | undefined> {
-  return (await readConfig()).connectors[connectorId]?.credentials
+  return (await getConnection(defaultConnectionId(connectorId)))?.credentials
 }
 
 export async function setCredentials(connectorId: string, credentials: Credentials): Promise<void> {
-  const config = await readConfig()
-  config.connectors[connectorId] = { credentials }
-  await writeJson("config.json", config)
+  await saveConnection({ id: defaultConnectionId(connectorId), connector: connectorId, credentials })
 }
 
+/** Connectors with at least one connection. */
 export async function configuredConnectorIds(): Promise<Set<string>> {
-  return new Set(Object.keys((await readConfig()).connectors))
+  return new Set((await readConfig()).connections.map((c) => c.connector))
 }

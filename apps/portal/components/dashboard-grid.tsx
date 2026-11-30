@@ -3,19 +3,19 @@
 import { useEffect, useMemo, useReducer, useRef } from "react"
 import { Responsive, useContainerWidth, verticalCompactor, type Layout, type LayoutItem } from "react-grid-layout"
 import "react-grid-layout/css/styles.css"
-import type { DashboardItem } from "@bodash/core"
+import { cardKey, parseCardKey, type DashboardItem } from "@bodash/core"
 import { saveDashboardLayout } from "@/app/actions"
 
 const BREAKPOINTS = { lg: 1024, md: 640, sm: 0 }
 const COLS = { lg: 12, md: 6, sm: 1 }
 export const ROW_HEIGHT = 80
 
-const toLayout = (items: DashboardItem[]): LayoutItem[] => items.map(({ viewId, ...pos }) => ({ i: viewId, ...pos, minW: 2, minH: 2 }))
-const toItems = (layout: Layout): DashboardItem[] => layout.map(({ i, x, y, w, h }) => ({ viewId: i, x, y, w, h }))
-const key = (items: DashboardItem[]) => JSON.stringify([...items].sort((a, b) => a.viewId.localeCompare(b.viewId)))
+const toLayout = (items: DashboardItem[]): LayoutItem[] => items.map((item) => ({ i: cardKey(item), x: item.x, y: item.y, w: item.w, h: item.h, minW: 2, minH: 2 }))
+const toItems = (layout: Layout): DashboardItem[] => layout.map(({ i, x, y, w, h }) => ({ ...parseCardKey(i), x, y, w, h }))
+const key = (items: DashboardItem[]) => JSON.stringify([...items].sort((a, b) => cardKey(a).localeCompare(cardKey(b))))
 
 /**
- * The main dashboard: cards rendered on the server (children keyed by view id)
+ * The main dashboard: cards rendered on the server (children keyed by `cardKey`)
  * placed on a draggable / resizable grid. Only the 12-column layout is stored;
  * narrower screens derive theirs from it and never overwrite it.
  */

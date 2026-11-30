@@ -2,28 +2,30 @@
 
 import { useTransition } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { Plus } from "lucide-react"
-import { Button } from "@bodash/ui/components/button"
+import type { Scope } from "@bodash/core"
 import { toast } from "@bodash/ui/components/sonner"
 import { addTemplateView, undoAddView } from "@/app/actions"
 
+const cardsNote = (n: number) => (n === 0 ? "No card was put on the dashboard." : n === 1 ? "Its card is on the dashboard." : `${n} of its cards are on the dashboard.`)
+
 /**
- * "Add to dashboard" for a suggested view (template): adds it for all repositories,
- * confirms with a toast (mentions the card when one was pinned) and offers Undo.
- * `open` navigates to the new view afterwards.
+ * Adds a suggested view (template), confirms with a toast (says how many cards
+ * are on the dashboard) and offers Undo. `open` navigates to the new view afterwards.
+ * Used by the "Add to dashboard" dialog.
  */
-export function AddViewButton({ templateId, open }: { templateId: string; open?: boolean }) {
+export function useAddView(templateId: string, open?: boolean) {
   const [pending, startTransition] = useTransition()
   const router = useRouter()
   const pathname = usePathname()
 
-  const add = () =>
+  const add = (opts: { scope?: Scope; cards?: string[] } = {}, onDone?: () => void) =>
     startTransition(async () => {
-      const added = await addTemplateView(templateId)
+      const added = await addTemplateView(templateId, opts)
+      onDone?.()
       if (open) router.push(`/views/${added.viewId}`)
-      toast.success(added.created ? `Added “${added.title}”` : `“${added.title}” is already added`, {
+      toast.success(added.created ? `Added “${added.title}”` : `“${added.title}” is already added for these repositories`, {
         duration: 15_000,
-        description: added.pinned ? "Its card was added to the dashboard too." : undefined,
+        description: cardsNote(added.pinnedCards),
         action: added.created
           ? {
               label: "Undo",
@@ -38,9 +40,5 @@ export function AddViewButton({ templateId, open }: { templateId: string; open?:
       })
     })
 
-  return (
-    <Button size="sm" onClick={add} disabled={pending}>
-      <Plus data-icon="inline-start" /> {pending ? "Adding…" : "Add to dashboard"}
-    </Button>
-  )
+  return { add, pending }
 }

@@ -12,8 +12,8 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/data/[connec
   try {
     const { repos: reposParam, ...params } = Object.fromEntries(req.nextUrl.searchParams)
     const scope = !reposParam || reposParam === "*" ? "*" : reposParam.split(",").map((s) => s.trim()).filter(Boolean)
-    const { data, mode, repos, warnings } = await fetchScoped({ connector, resource, params }, scope.length ? scope : "*", await listRepositories())
-    return Response.json({ data, mode, repos: repos.map((r) => r.id), warnings })
+    const { data, mode, repos, truncated, warnings } = await fetchScoped({ connector, resource, params }, { repo: scope.length ? scope : "*" }, await listRepositories())
+    return Response.json({ data, mode, repos: repos.map((r) => r.id), truncated, warnings })
   } catch (err) {
     return Response.json({ error: (err as Error).message }, { status: 400 })
   }

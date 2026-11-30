@@ -6,6 +6,8 @@ export interface BlockRenderProps<P, E extends Entity = Entity> {
   widget: Widget
   data: E[]
   props: P
+  /** The source had more than one page: `data` is incomplete, counts over it are lower bounds. */
+  truncated?: boolean
 }
 
 export interface BlockDefinition<S extends z.ZodType = z.ZodType, E extends Entity = Entity> {

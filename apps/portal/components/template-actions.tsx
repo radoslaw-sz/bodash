@@ -1,12 +1,12 @@
 import Link from "next/link"
 import { Check } from "lucide-react"
-import type { RepoScope } from "@bodash/core"
+import type { Scope } from "@bodash/core"
 import { Button } from "@bodash/ui/components/button"
-import { AddViewButton } from "@/components/add-view-button"
+import { AddViewDialog } from "@/components/add-view-dialog"
 import { DismissButton } from "@/components/dismiss-button"
 import { RemoveViewButton } from "@/components/remove-view-button"
 import { ScopeChips } from "@/components/scope"
-import { getDashboard } from "@/lib/gateway"
+import { addViewOptions, getDashboard } from "@/lib/gateway"
 
 export interface TemplateRepo {
   id: string
@@ -14,8 +14,8 @@ export interface TemplateRepo {
 }
 
 /**
- * Preview a suggested view or add it to the dashboard (all repositories;
- * narrow its repositories on the view page once added).
+ * Preview a suggested view or add it: "Add to dashboard" opens a dialog to pick
+ * repositories and cards. Once added, "Add again…" adds it for another set of repositories.
  */
 export async function TemplateActions({
   templateId,
@@ -28,20 +28,23 @@ export async function TemplateActions({
   title: string
   /** Only for naming the repositories of views already on the dashboard. */
   repos: TemplateRepo[]
-  instances: { id: string; scope?: RepoScope }[]
+  instances: { id: string; scope?: Scope }[]
   dismissible?: boolean
 }) {
   const single = instances.length === 1 ? instances[0]! : undefined
-  const pinned = single ? (await getDashboard()).items.some((i) => i.viewId === single.id) : false
+  const [pinned, options] = await Promise.all([
+    single ? getDashboard().then((d) => d.items.some((i) => i.viewId === single.id)) : false,
+    addViewOptions(templateId),
+  ])
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-start gap-2">
-      {!instances.length && (
-        <AddViewButton templateId={templateId} />
+      {options && (
+        <AddViewDialog templateId={templateId} title={title} dimensions={options.dimensions} cards={options.cards} instances={instances} />
       )}
       {instances.map((i) => (
         <Link key={i.id} href={`/views/${i.id}`} className="inline-flex items-center gap-1 rounded-md bg-success/10 px-2 py-1 text-xs text-success hover:underline" title="On the dashboard — open">
           <Check className="size-3" /> Added
-          {i.scope && i.scope !== "*" && <ScopeChips scope={i.scope} repos={repos} className="border-0 p-0 text-success" />}
+          {i.scope?.repo && i.scope.repo !== "*" && <ScopeChips scope={i.scope.repo} repos={repos} className="border-0 p-0 text-success" />}
         </Link>
       ))}
       <Button asChild size="sm" variant="ghost">

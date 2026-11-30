@@ -16,7 +16,7 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
       <div className="grid grid-cols-12 gap-4">
         {resolved
           .filter((r) => !r.missing?.length)
-          .map(({ widget, data, error, mode, repos, warnings }) => {
+          .map(({ widget, data, error, truncated, mode, repos, warnings }) => {
             const connector = widget.source && connectors.get(widget.source.connector)
             const from = repos?.map((r) => r.name).join(", ")
             return (
@@ -26,6 +26,7 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
                 block={blocks.get(widget.block)}
                 data={data}
                 error={error}
+                truncated={truncated}
                 meta={
                   connector && (
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={from ? `From ${from}` : undefined}>
@@ -33,7 +34,7 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
                       {repos && repos.length > 1 && <Badge variant="outline" className="text-[10px] font-normal">{repos.length} repos</Badge>}
                       {repos?.length === 1 && <span className="font-mono text-[10px]">{repos[0]!.name}</span>}
                       {warnings && warnings.length > 0 && (
-                        <span title={warnings.join("\n")} aria-label={warnings.join("; ")}>
+                        <span title={warnings.map((w) => w.message).join("\n")} aria-label={warnings.map((w) => w.message).join("; ")}>
                           <TriangleAlert className="size-3.5 text-warning" />
                         </span>
                       )}

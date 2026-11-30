@@ -14,6 +14,8 @@ const base = {
   provider: z.string(),
   url: z.string().optional(),
   refs: z.array(z.string()).default([]),
+  /** Set by the Portal: the connection and scope values (e.g. { repo: [id] }) this entity was fetched through. */
+  origin: z.object({ connection: z.string(), tags: z.record(z.string(), z.array(z.string())) }).optional(),
 }
 
 export const CommitSchema = z.object({

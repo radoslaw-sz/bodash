@@ -1,5 +1,4 @@
 import type { Entity, EntityKind } from "./entities"
-import type { Repository } from "./repository"
 import type { ViewSpecInput } from "./view"
 
 /**
@@ -56,18 +55,88 @@ export interface ConnectorManifest {
    * Only granted while the connector is connected.
    */
   capabilities?: string[]
+  /**
+   * Native scope dimensions (docs/SCOPE.md): things only this provider has,
+   * e.g. Vercel targets or GitHub workflows. The scope key is
+   * `<connector id>:<name>`; `bind[name]` turns picked values into params.
+   */
+  dimensions?: NativeDimension[]
   /** Views the Portal can propose right after the connector is set up. Without scope: the user picks repositories when adding. */
   templates?: ViewSpecInput[]
 }
 
 /**
- * How a repository in a data source's scope turns into resource params for
- * this connector (e.g. GitHub → { repo: 'owner/name' }). Only params a
+ * One value of a scope dimension, as one connector sees it: its id and name,
+ * the connection that reads it and the connector's public identifiers for it
+ * (for `repo`: the scan's identifiers, e.g. { owner, repo }).
+ */
+export interface BindValue {
+  dimension: string
+  id: string
+  name: string
+  connection: string
+  ids: Record<string, string>
+}
+
+/**
+ * One request a data source fans out to: which connection runs it, the params
+ * it adds, and the dimension values it covers (several when the API batches,
+ * e.g. JQL `project in (…)`).
+ */
+export interface Query {
+  connection: string
+  params: Record<string, string>
+  tags: Record<string, string[]>
+}
+
+/** Turns a set of values of one dimension into queries — the connector decides whether to batch. */
+export type BindFn = (values: BindValue[], ctx: { resource: string }) => Query[]
+
+/**
+ * How scope values turn into requests for this connector, per dimension
+ * (`repo`: a repository → e.g. GitHub { repo: 'owner/name' }). Only params a
  * resource declares are applied, and a widget's explicit params always win.
  */
-export interface ConnectorBinding {
-  repo?(repo: Repository): Record<string, string | undefined>
+export type ConnectorBinding = { repo?: BindFn } & { [dimension: string]: BindFn | undefined }
+
+/** The common case: one query per value, `params` from that value alone (undefined params are dropped). */
+export function perValue(params: (value: BindValue) => Record<string, string | undefined>): BindFn {
+  return (values) =>
+    values.map((v) => ({
+      connection: v.connection,
+      params: Object.fromEntries(Object.entries(params(v)).filter((e): e is [string, string] => !!e[1])),
+      tags: { [v.dimension]: [v.id] },
+    }))
 }
+
+/** A native dimension as the manifest declares it (data only — values that come from the API are loaded by `Connector.dimensionValues`). */
+export interface NativeDimension {
+  /** Local name; the scope key is `<connector id>:<name>`. */
+  name: string
+  label: string
+  /** Label of the "everything" row, e.g. "All targets". */
+  allLabel: string
+  /** Written for the AI: what the values are and what "*" means. */
+  description: string
+  /** Fixed values (e.g. production / preview); omit when they come from the API. */
+  values?: { id: string; name: string }[]
+  /** Dimensions whose selection narrows this one's values, e.g. ["repo"] — pickers reload it when they change. */
+  dependsOn?: string[]
+}
+
+/**
+ * One value of a native dimension. `scope` says where it exists, e.g. a
+ * workflow file found in some repositories only: { repo: [ids] } — queries
+ * for other repositories skip it (valid tuples only, no 404s).
+ */
+export interface DimensionValue {
+  id: string
+  name: string
+  scope?: Record<string, string[]>
+}
+
+/** Loads a native dimension's values through one connection, for the repositories in the current selection that use it. */
+export type DimensionValuesLoader = (ctx: FetchContext & { repos: BindValue[] }) => Promise<DimensionValue[]>
 
 export type Credentials = Record<string, string>
 
@@ -75,12 +144,61 @@ export interface FetchContext {
   credentials?: Credentials
   /** "live" once credentials are saved; connectors serve mock data otherwise. */
   mode: "mock" | "live"
+  /** Connection the request runs through (live mode). */
+  connection?: string
+  /**
+   * HTTP for this connection — use it instead of the global `fetch`: GETs share
+   * a cache across widgets (revalidated with ETag / If-None-Match), requests per
+   * connection are rate-limited, and each widget has a request budget
+   * (exceeding it throws a `QueryBudgetError`; let it propagate).
+   */
+  http?: (url: string | URL, init?: RequestInit) => Promise<Response>
+  /** What the widget shows — fetch per-item details (N+1) only for the first `limit` items. */
+  hint?: { limit?: number }
+}
+
+/** Thrown by `ctx.http` once a widget used up its request budget; connectors must not swallow it. */
+export class QueryBudgetError extends Error {
+  override name = "QueryBudgetError"
+}
+
+export const isQueryBudgetError = (err: unknown): err is QueryBudgetError => err instanceof Error && err.name === "QueryBudgetError"
+
+/**
+ * What a fetch returns. `truncated`: the provider has more items than this one
+ * page (counts built on `data` are lower bounds — stat cards show "30+").
+ * Connectors may also return a bare array (= complete).
+ */
+export interface FetchResult {
+  data: Entity[]
+  truncated?: boolean
 }
 
 export interface Connector {
   manifest: ConnectorManifest
   bind?: ConnectorBinding
-  fetch(resource: string, params: Record<string, string>, ctx: FetchContext): Promise<Entity[]>
+  /** Loaders for native dimensions whose values come from the provider (by dimension name). */
+  dimensionValues?: Record<string, DimensionValuesLoader>
+  fetch(resource: string, params: Record<string, string>, ctx: FetchContext): Promise<Entity[] | FetchResult>
+}
+
+export const toFetchResult = (r: Entity[] | FetchResult): FetchResult => (Array.isArray(r) ? { data: r } : r)
+
+/**
+ * Something the user should know about a widget's data — one shape for every
+ * kind, with where it comes from (connector, later connection / dimension value).
+ * - truncated: the provider has more than one page; counts are lower bounds
+ * - unbound: a repository in scope has no identifiers for the connector
+ * - fetch-failed: one target failed; the rest of the data is still shown
+ * Reserved for scope dimensions: dimension-ignored, stale-value, query-limit.
+ */
+export interface DataWarning {
+  kind: "truncated" | "unbound" | "fetch-failed" | "dimension-ignored" | "stale-value" | "query-limit"
+  message: string
+  connector?: string
+  connection?: string
+  dimension?: string
+  value?: string
 }
 
 export function defineConnector(connector: Connector): Connector {

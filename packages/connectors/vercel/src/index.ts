@@ -1,4 +1,4 @@
-import { defineConnector, type Entity } from "@bodash/core"
+import { defineConnector, perValue, type Entity } from "@bodash/core"
 import { fetchDeployments, fetchProjects } from "./live"
 import { deployments, projects } from "./mock"
 
@@ -26,8 +26,20 @@ export const vercelConnector = defineConnector({
         description: "Recent deployments; refs contain the commit SHA and JIRA keys.",
         entity: "deployment",
         params: [
-          { key: "project", label: "Project name — filled from the source's repos scope", example: "storefront-web" },
-          { key: "environment", label: "Environment (production|preview)" },
+          { key: "project", label: "Project name — filled from the scope's repositories", example: "storefront-web" },
+          { key: "environment", label: "Environment (production|preview) — filled from the vercel:target scope" },
+        ],
+      },
+    ],
+    dimensions: [
+      {
+        name: "target",
+        label: "Targets",
+        allLabel: "All targets",
+        description: "Vercel deployment target: 'production' or 'preview'. '*' = both. Applies to deployments (projects ignore it).",
+        values: [
+          { id: "production", name: "Production" },
+          { id: "preview", name: "Preview" },
         ],
       },
     ],
@@ -37,14 +49,15 @@ export const vercelConnector = defineConnector({
         title: "Vercel deployments",
         description: "Projects, production health and the deployment feed.",
         createdBy: "template",
-        card: {
+        cards: [{
+          id: "summary",
           size: { w: 4, h: 4 },
           widgets: [
             { id: "building", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Building", where: { field: "status", in: ["building", "queued"] } }, layout: { w: 6 } },
             { id: "errors", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Failed deploys", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
             { id: "deployments", block: "deployment-list", source: { connector: "vercel", resource: "deployments" }, props: { limit: 3 }, layout: { w: 12 } },
           ],
-        },
+        }],
         widgets: [
           { id: "prod-ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Production deploys", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 3 } },
           { id: "building", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Building", where: { field: "status", in: ["building", "queued"] } }, layout: { w: 3 } },
@@ -59,14 +72,15 @@ export const vercelConnector = defineConnector({
         title: "Production releases",
         description: "Production deployments only — what is live and what failed to ship.",
         createdBy: "template",
-        card: {
+        cards: [{
+          id: "summary",
           size: { w: 4, h: 4 },
           widgets: [
             { id: "ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Shipped", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 6 } },
             { id: "failed", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Failed", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
             { id: "releases", block: "deployment-list", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { limit: 3 }, layout: { w: 12 } },
           ],
-        },
+        }],
         widgets: [
           { id: "ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Shipped", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 4 } },
           { id: "failed", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Failed", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 4 } },
@@ -79,13 +93,14 @@ export const vercelConnector = defineConnector({
         title: "Preview deployments",
         description: "Branch previews — handy during code review.",
         createdBy: "template",
-        card: {
+        cards: [{
+          id: "summary",
           size: { w: 4, h: 3 },
           widgets: [
             { id: "count", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Previews" }, layout: { w: 6 } },
             { id: "broken", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Broken previews", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
           ],
-        },
+        }],
         widgets: [
           { id: "count", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Previews" }, layout: { w: 6 } },
           { id: "broken", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Broken previews", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
@@ -96,12 +111,13 @@ export const vercelConnector = defineConnector({
   },
 
   bind: {
-    repo: (repo) => ({ project: repo.identifiers.vercel?.project ?? repo.identifiers.vercel?.projectName }),
+    repo: perValue((v) => ({ project: v.ids.project ?? v.ids.projectName })),
+    target: perValue((v) => ({ environment: v.id })),
   },
 
-  async fetch(resource, params, { credentials, mode }) {
+  async fetch(resource, params, { credentials, mode, http }) {
     if (mode === "live" && credentials?.token) {
-      const ctx = { token: credentials.token, teamId: credentials.teamId?.trim() || undefined }
+      const ctx = { token: credentials.token, teamId: credentials.teamId?.trim() || undefined, http: http ?? fetch }
       switch (resource) {
         case "projects":
           return fetchProjects(ctx)

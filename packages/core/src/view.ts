@@ -1,13 +1,14 @@
 import { z } from "zod"
-import { RepoScopeSchema } from "./repository"
+import { migrateScope, ScopeSchema } from "./scope"
 
 /**
  * ViewSpec is the only format through which AI (or a human) configures the
  * Portal. A view is a grid of widgets; each widget = block + data source + props.
  *
- * Scope lives on data sources: each widget reads from one, several or all
- * repositories (`source.repos`), with the view's `scope.repos` as default —
- * so one view can mix repositories. Templates ship without scope.
+ * Scope lives on data sources: each widget reads from what its `source.scope`
+ * picks per dimension (repositories, connections…), falling back to the view's
+ * `scope` per dimension — so one view can mix repositories. Templates ship
+ * without scope. Design: docs/SCOPE.md.
  */
 
 export const DataSourceSchema = z.object({
@@ -17,8 +18,8 @@ export const DataSourceSchema = z.object({
     .record(z.string(), z.string())
     .optional()
     .describe("Resource params. Leave out repo / project — they come from the scope (repos). Filters like branch, state, environment go here."),
-  repos: RepoScopeSchema.optional().describe(
-    "Repositories this source reads from: '*' (all scanned repositories using the connector) or a list of repository ids from list_repositories. Omit to use the view's scope.repos. Several repositories → data is merged.",
+  scope: ScopeSchema.optional().describe(
+    "What this source reads from, per dimension — e.g. { repo: ['github.com/acme/api'] }. Each dimension set here replaces the view's scope for that dimension; omit to use the view's. Several repositories → data is merged.",
   ),
 })
 
@@ -45,17 +46,21 @@ export const CardSizeSchema = z.object({
 
 export const ViewCardSchema = z
   .object({
+    id: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]*$/, "kebab-case id")
+      .describe("Card id, unique within the view, e.g. 'summary', 'failures'. Dashboard items point at it (cardId)."),
+    title: z.string().optional().describe("Short label shown after the view title on the dashboard, e.g. 'Failures'. Usually omitted on the first card."),
     widgets: z
       .array(WidgetSchema)
       .min(1)
-      .describe("1–3 compact widgets summarising the view: stat-cards, lists/tables with a small limit (≤5). Same rules as view widgets; layout.w is relative to the card."),
+      .describe("1–3 compact widgets: stat-cards, lists/tables with a small limit (≤5). Same rules as view widgets; layout.w is relative to the card."),
     size: CardSizeSchema.optional().describe("Initial card size on the dashboard; default 4×4"),
   })
-  .describe("Short version of the view, shown as a card on the main dashboard. The full view stays at /views/<id>.")
+  .describe("A short version of the view, shown as a card on the main dashboard. The full view stays at /views/<id>.")
 
-export const ViewScopeSchema = z.object({
-  repos: RepoScopeSchema.optional().describe("Default repositories for widgets that do not set source.repos; omitted = '*'"),
-})
+/** @deprecated the view's scope is a `Scope` (dimension map). */
+export const ViewScopeSchema = ScopeSchema
 
 export const ViewSpecSchema = z.object({
   id: z
@@ -64,10 +69,13 @@ export const ViewSpecSchema = z.object({
     .describe("URL-safe id"),
   title: z.string().min(1),
   description: z.string().optional(),
-  scope: ViewScopeSchema.optional().describe("Defaults for the widgets' data sources"),
+  scope: ScopeSchema.optional().describe("Default scope for the widgets' data sources, per dimension (e.g. { repo: [...] }); omitted = everything"),
   templateId: z.string().optional().describe("Template this view was created from (set by the Portal)"),
   widgets: z.array(WidgetSchema),
-  card: ViewCardSchema.optional(),
+  cards: z
+    .array(ViewCardSchema)
+    .optional()
+    .describe("Short versions of the view for the main dashboard; each one can be pinned on its own. The first card is the main one (pinned when the view is added)."),
   createdBy: z.enum(["seed", "template", "ai", "user"]).default("ai"),
   updatedAt: z.string().optional(),
 })
@@ -76,7 +84,7 @@ export type DataSource = z.infer<typeof DataSourceSchema>
 export type Widget = z.infer<typeof WidgetSchema>
 export type ViewCard = z.infer<typeof ViewCardSchema>
 export type CardSize = z.infer<typeof CardSizeSchema>
-export type ViewScope = z.infer<typeof ViewScopeSchema>
+export type ViewScope = z.infer<typeof ScopeSchema>
 export type ViewSpec = z.infer<typeof ViewSpecSchema>
 export type ViewSpecInput = z.input<typeof ViewSpecSchema>
 
@@ -85,18 +93,62 @@ export function requiredConnectors(view: Pick<ViewSpecInput, "widgets">): string
   return [...new Set(view.widgets.flatMap((w) => (w.source ? [w.source.connector] : [])))]
 }
 
-export const DEFAULT_CARD_SIZE: CardSize = { w: 4, h: 4 }
+/** Id of the card derived from a view without `cards` (and of migrated single `card`s). */
+export const DEFAULT_CARD_ID = "summary"
 
 /**
- * The card (short version) of a view. Without an explicit `card`: the view's
- * stat-cards, otherwise its first widget. Widget ids get a `card:` prefix so
- * they never clash with the full view's widgets.
+ * Older view shapes → current, idempotent. Used by the store (on read) and by
+ * validation (agents with an older prompt may still send them):
+ * - `binding: { repo, env }` → `scope: { repo: [repo] }` (env dropped);
+ * - `scope.repos` / `source.repos` → `scope.repo` / `source.scope.repo`;
+ * - a single `card` → `cards: [{ id: "summary", ...card }]`.
  */
-export function cardOf(view: Pick<ViewSpec, "widgets" | "card">): { widgets: Widget[]; size: CardSize } {
-  const stats = view.widgets.filter((w) => w.block === "stat-card")
-  const widgets = view.card?.widgets ?? (stats.length ? stats : view.widgets.slice(0, 1))
-  return {
-    widgets: widgets.map((w) => ({ ...w, id: `card:${w.id}` })),
-    size: view.card?.size ?? DEFAULT_CARD_SIZE,
+export function migrateViewInput(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw
+  let view = raw as Record<string, unknown> & { binding?: { repo?: string }; scope?: unknown; card?: object; cards?: unknown; widgets?: unknown }
+  if ("binding" in view) {
+    const { binding, ...rest } = view
+    view = binding?.repo && !rest.scope ? { ...rest, scope: { repo: [binding.repo] } } : rest
   }
+  if ("card" in view) {
+    const { card, ...rest } = view
+    view = card && !rest.cards ? { ...rest, cards: [{ id: DEFAULT_CARD_ID, ...card }] } : rest
+  }
+  if (view.scope) view = { ...view, scope: migrateScope(view.scope) }
+  const widgets = (list: unknown) => (Array.isArray(list) ? list.map(migrateWidget) : list)
+  if ("widgets" in view) view = { ...view, widgets: widgets(view.widgets) }
+  if (Array.isArray(view.cards)) view = { ...view, cards: view.cards.map((c) => (c && typeof c === "object" ? { ...c, widgets: widgets((c as { widgets?: unknown }).widgets) } : c)) }
+  return view
+}
+
+function migrateWidget(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || !("source" in raw)) return raw
+  const w = raw as { source?: Record<string, unknown> }
+  if (!w.source || typeof w.source !== "object") return raw
+  const { repos, ...source } = w.source
+  const scope = source.scope ? migrateScope(source.scope) : undefined
+  const next = repos !== undefined && !(scope as { repo?: unknown } | undefined)?.repo ? { ...(scope as object), repo: repos } : scope
+  return { ...w, source: next ? { ...source, scope: next } : source }
+}
+
+export const DEFAULT_CARD_SIZE: CardSize = { w: 4, h: 4 }
+
+/** A card ready to render: widget ids are prefixed so they never clash with the full view's widgets. */
+export interface CardDef {
+  id: string
+  title?: string
+  widgets: Widget[]
+  size: CardSize
+}
+
+/**
+ * The cards (short versions) of a view, first = main card. Without `cards`:
+ * one card with the view's stat-cards, otherwise its first widget.
+ */
+export function cardsOf(view: Pick<ViewSpec, "widgets" | "cards">): CardDef[] {
+  const prefix = (card: string, widgets: Widget[]) => widgets.map((w) => ({ ...w, id: `card:${card}:${w.id}` }))
+  if (view.cards?.length)
+    return view.cards.map((c) => ({ id: c.id, title: c.title, widgets: prefix(c.id, c.widgets), size: c.size ?? DEFAULT_CARD_SIZE }))
+  const stats = view.widgets.filter((w) => w.block === "stat-card")
+  return [{ id: DEFAULT_CARD_ID, widgets: prefix(DEFAULT_CARD_ID, stats.length ? stats : view.widgets.slice(0, 1)), size: DEFAULT_CARD_SIZE }]
 }

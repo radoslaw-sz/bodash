@@ -17,7 +17,7 @@ import { Button } from "@bodash/ui/components/button"
 import { deleteView } from "@/app/actions"
 
 /**
- * Removes a saved view and its card on the dashboard, after a confirmation that
+ * Removes a saved view and its cards on the dashboard, after a confirmation that
  * says whether the card goes too and whether the view can be added back
  * (template views can; views created by the AI or a user cannot).
  * `redirectTo` leaves a page that would no longer exist (the view itself).
@@ -33,7 +33,7 @@ export function RemoveViewButton({
   viewId: string
   title: string
   reAddable: boolean
-  /** The view has a card on the dashboard — it is removed with the view. */
+  /** The view has cards on the dashboard — they are removed with the view. */
   pinned: boolean
   redirectTo?: string
   compact?: boolean
@@ -65,7 +65,7 @@ export function RemoveViewButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Remove the view “{title}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            {pinned && <>Its card will also be removed from the dashboard. </>}
+            {pinned && <>Its cards will also be removed from the dashboard. </>}
             {reAddable
               ? "You can add it again from Views."
               : "It was not created from a suggested view, so it cannot be added back."}
@@ -74,7 +74,7 @@ export function RemoveViewButton({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
           <AlertDialogAction variant="destructive" disabled={pending} onClick={remove}>
-            <Trash2 data-icon="inline-start" /> {pending ? "Removing…" : pinned ? "Remove view and card" : "Remove view"}
+            <Trash2 data-icon="inline-start" /> {pending ? "Removing…" : pinned ? "Remove view and cards" : "Remove view"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,34 +1,40 @@
+import { repoParams } from "@bodash/core"
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { Capabilities } from "@/components/capabilities"
+import { RemoveConnectionButton, RepoConnectionSelect } from "@/components/connection-controls"
 import { CredentialsForm } from "@/components/credentials-form"
 import { PageHeader } from "@/components/page-header"
 import { RepoSources } from "@/components/repo-identity"
 import { ConnectorStatusBadge } from "@/components/status-badge"
-import { getCatalog, listRepositories } from "@/lib/gateway"
+import { connectionsOverview, getCatalog, listRepositories } from "@/lib/gateway"
 import { connectors as registry } from "@/lib/plugins"
 
 export const metadata = { title: "Connections" }
 
 /**
- * Connection = an integration's credentials + the capabilities they grant. One
- * per provider; widgets pick the repositories they read from.
+ * Connection = an account of an integration: its credentials + the capabilities
+ * they grant. Several per integration (work / personal, teams); each repository
+ * reads through one of them — the primary account unless you pick another.
  */
 export default async function ConnectionsPage() {
-  const [{ connectors }, repos] = await Promise.all([getCatalog(), listRepositories()])
+  const [{ connectors }, repos, overview] = await Promise.all([getCatalog(), listRepositories(), connectionsOverview()])
   return (
     <>
       <PageHeader
         title="Connections"
-        description="Credentials per integration — one connection serves every repository. Until you add credentials, views show sample data."
+        description="Accounts per integration. Add several (work, personal, teams) and pick which one reads each repository. Until you add credentials, views show sample data."
       />
       <div className="grid gap-4 p-6 lg:grid-cols-2">
         {connectors.map((c) => {
           const connector = registry.get(c.id)
           const used = repos
-            .map((r) => ({ r, params: Object.entries(connector?.bind?.repo?.(r) ?? {}).filter((e): e is [string, string] => !!e[1]) }))
+            .map((r) => ({ r, params: Object.entries(connector ? repoParams(connector, r) : {}) }))
             .filter(({ r, params }) => r.integrations.includes(c.id) || params.length > 0)
           const extras = c.capabilities.filter((x) => !x.endsWith(":read"))
+          const accounts = overview.accounts(c.id)
+          const primary = overview.primary(c.id)
+          const labelOf = (id: string) => accounts.find((a) => a.id === id)?.label ?? id
           return (
             <Card key={c.id} id={c.id} className="scroll-mt-6">
               <CardHeader>
@@ -65,12 +71,62 @@ export default async function ConnectionsPage() {
                           <Link href={`/repositories#${encodeURIComponent(r.id)}`}><RepoSources repos={[r]} /></Link>
                           {params.map(([k, v]) => <code key={k} className="text-xs text-muted-foreground">{k}: {v}</code>)}
                           {!params.length && <span className="text-xs text-warning">no identifiers — set params in the view</span>}
+                          {accounts.length > 1 && r.bindings[c.id] && (
+                            <span className="ml-auto">
+                              <RepoConnectionSelect
+                                repoId={r.id}
+                                connectorId={c.id}
+                                value={r.bindings[c.id]!.connection}
+                                picked={overview.picked(r.id, c.id)}
+                                primary={primary}
+                                options={accounts.map((a) => ({ id: a.id, label: a.label }))}
+                              />
+                            </span>
+                          )}
                         </li>
                       ))}
                     </ul>
                   </div>
                 )}
-                <CredentialsForm connector={c} />
+                {accounts.length ? (
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-medium text-muted-foreground uppercase">Accounts</div>
+                    <ul className="divide-y rounded-lg border text-sm">
+                      {accounts.map((a) => (
+                        <li key={a.id}>
+                          <details className="group/acc">
+                            <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 hover:bg-muted/40">
+                              <span className="font-medium">{a.label}</span>
+                              <code className="text-xs text-muted-foreground">{a.id}</code>
+                              {a.id === primary && accounts.length > 1 && <span className="text-xs text-muted-foreground">primary</span>}
+                              <span className="ml-auto text-xs text-muted-foreground">
+                                {a.repos.length} {a.repos.length === 1 ? "repository" : "repositories"}
+                              </span>
+                              <span className="text-xs text-muted-foreground underline group-open/acc:hidden">Edit</span>
+                              <RemoveConnectionButton
+                                id={a.id}
+                                label={a.label}
+                                repos={a.repos.length}
+                                fallback={accounts.length > 1 ? labelOf(accounts.find((x) => x.id !== a.id && x.id === primary)?.id ?? accounts.find((x) => x.id !== a.id)!.id) : undefined}
+                              />
+                            </summary>
+                            <div className="border-t px-3 py-3">
+                              <CredentialsForm connector={c} connection={{ id: a.id, name: a.name }} values={a.values} />
+                            </div>
+                          </details>
+                        </li>
+                      ))}
+                    </ul>
+                    <details className="group/add pt-1">
+                      <summary className="cursor-pointer list-none text-sm text-muted-foreground hover:text-foreground">+ Add another {c.name} account</summary>
+                      <div className="mt-3 rounded-lg border px-3 py-3">
+                        <CredentialsForm connector={c} addAccount />
+                      </div>
+                    </details>
+                  </div>
+                ) : (
+                  <CredentialsForm connector={c} />
+                )}
               </CardContent>
             </Card>
           )
