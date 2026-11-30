@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { DEMO_SCAN_RESULT } from "@bodash/core"
 import type { RepoScope } from "@bodash/core"
 import type { DashboardItem } from "@bodash/core"
-import { instantiateTemplate, pinView as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinView as unpin } from "@/lib/gateway"
+import { getDashboard, instantiateTemplate, listViews, pinView as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinView as unpin } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
 export async function saveCredentials(formData: FormData) {
@@ -38,27 +38,35 @@ export async function deleteScan(formData: FormData) {
   revalidatePath("/", "layout")
 }
 
-/** Form → repository scope: `repos=*` or one `repos` field per checked repository; nothing checked = all. */
-function scopeFrom(formData: FormData): RepoScope | undefined {
-  const picked = formData.getAll("repos").map(String).filter(Boolean)
-  return !picked.length || picked.includes("*") ? undefined : picked
+export interface AddedView {
+  viewId: string
+  title: string
+  /** false when the template was already added — then there is nothing to undo. */
+  created: boolean
+  /** Its card is on the dashboard. */
+  pinned: boolean
 }
 
-/** Adds a template to the dashboard with the chosen repositories. `open` jumps to the new view. */
-export async function addTemplateView(formData: FormData) {
-  const view = await instantiateTemplate(String(formData.get("templateId")), scopeFrom(formData))
+/** Adds a template for all repositories (narrow them on the view); the caller shows the toast and navigates. */
+export async function addTemplateView(templateId: string): Promise<AddedView> {
+  const before = new Set((await listViews()).map((v) => v.id))
+  const view = await instantiateTemplate(templateId)
+  const { items } = await getDashboard()
   revalidatePath("/", "layout")
-  // Otherwise stay on the current page — adding only puts the view on the dashboard.
-  if (formData.get("open")) redirect(`/views/${view.id}`)
+  return { viewId: view.id, title: view.title, created: !before.has(view.id), pinned: items.some((i) => i.viewId === view.id) }
 }
 
-/** Default repositories of a saved view (widgets with their own source.repos keep theirs). */
-export async function setViewScope(formData: FormData) {
-  const viewId = String(formData.get("viewId"))
-  const result = await saveViewScope(viewId, scopeFrom(formData))
+/** Undo of "Add to dashboard": removes the view and its card. */
+export async function undoAddView(viewId: string) {
+  await store.deleteView(viewId)
+  revalidatePath("/", "layout")
+}
+
+/** Default repositories of a saved view (widgets with their own source.repos keep theirs); saved on every change. */
+export async function setViewScope(viewId: string, repos: RepoScope) {
+  const result = await saveViewScope(viewId, repos === "*" || !repos.length ? undefined : repos)
   if ("errors" in result) throw new Error(result.errors.join("\n"))
   revalidatePath("/", "layout")
-  redirect(`/views/${viewId}`)
 }
 
 // ---- dismissed suggestions --------------------------------------------------------

@@ -1,47 +1,180 @@
 import Link from "next/link"
+import { Blocks, ChevronRight, MessageSquareText } from "lucide-react"
 import { Badge } from "@bodash/ui/components/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
+import { WidgetFrame } from "@bodash/ui-blocks"
 import { PageHeader } from "@/components/page-header"
-import { getCatalog, listPrompts } from "@/lib/gateway"
+import { blockExamples, getCatalog, listPrompts } from "@/lib/gateway"
+import { blocks as blockRegistry } from "@/lib/plugins"
 
-export default async function CatalogPage() {
-  const { blocks } = await getCatalog()
+/**
+ * What an AI agent sees through list_catalog, in two categories (`?tab=`):
+ * UI blocks (each rendered with sample data) and prompts.
+ */
+export default async function CatalogPage(props: PageProps<"/catalog">) {
+  const { tab: raw } = await props.searchParams
+  const tab = raw === "prompts" ? "prompts" : "blocks"
+  const catalog = await getCatalog()
+  const prompts = listPrompts()
+  const exampleOf = new Map(
+    tab === "blocks"
+      ? (await blockExamples(catalog)).map((e) => [e.blockId, e])
+      : []
+  )
+  const categories = [
+    {
+      id: "blocks",
+      label: "UI Blocks",
+      icon: Blocks,
+      count: catalog.blocks.length,
+    },
+    {
+      id: "prompts",
+      label: "Prompts",
+      icon: MessageSquareText,
+      count: prompts.length,
+    },
+  ]
+
   return (
     <>
-      <PageHeader title="Catalog" description="What an AI agent sees through list_catalog: blocks and prompts." />
-      <div className="space-y-8 p-6">
-        <section>
-          <h2 className="mb-3 text-sm font-medium text-muted-foreground">Blocks</h2>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {blocks.map((b) => (
-              <Card key={b.id} size="sm">
-                <CardHeader>
-                  <CardTitle className="font-mono">{b.id}</CardTitle>
-                  <CardDescription>{b.description}</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <div className="flex flex-wrap gap-1">
-                    {(b.accepts === "any" ? ["any"] : b.accepts.length ? b.accepts : ["no data"]).map((a) => (
-                      <Badge key={a} variant="secondary">{a}</Badge>
-                    ))}
+      <PageHeader
+        title="Catalog"
+        description="What an AI agent sees through list_catalog: UI blocks it can put in views and prompts it can run."
+      />
+      <nav aria-label="Catalog categories" className="px-6 pt-4">
+        <div className="inline-flex rounded-lg bg-muted p-1">
+          {categories.map(({ id, label, icon: Icon, count }) => (
+            <Link
+              key={id}
+              href={`/catalog?tab=${id}`}
+              aria-current={tab === id ? "page" : undefined}
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm"
+            >
+              <Icon className="size-4" /> {label}
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                {count}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </nav>
+
+      <div className="max-w-6xl p-6">
+        {tab === "blocks" ? (
+          // A list of titles with subtitles; a block opens to its sample render.
+          <section className="divide-y overflow-hidden rounded-xl border bg-card">
+            {catalog.blocks.map((b) => {
+              const example = exampleOf.get(b.id)
+              return (
+                <details key={b.id} className="group">
+                  <summary className="flex cursor-pointer list-none items-start gap-3 px-4 py-3 hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{b.title}</span>
+                        <code className="text-xs text-muted-foreground">
+                          {b.id}
+                        </code>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {b.description}
+                      </p>
+                    </div>
+                    <span className="hidden shrink-0 flex-wrap justify-end gap-1 sm:flex">
+                      {(b.accepts === "any"
+                        ? ["any entity"]
+                        : b.accepts.length
+                          ? b.accepts
+                          : ["no data"]
+                      ).map((a) => (
+                        <Badge
+                          key={a}
+                          variant="secondary"
+                          className="font-mono text-[10px] font-normal"
+                        >
+                          {a}
+                        </Badge>
+                      ))}
+                    </span>
+                  </summary>
+                  <div className="space-y-3 border-t bg-muted/20 px-4 py-4 sm:pl-11">
+                    {example && (
+                      <>
+                        <p className="text-[11px] text-muted-foreground">
+                          Sample data
+                          {example.template && (
+                            <>
+                              {" "}
+                              · from{" "}
+                              <Link
+                                className="underline"
+                                href={`/views/${example.template.id}`}
+                              >
+                                {example.template.title}
+                              </Link>
+                            </>
+                          )}
+                          {example.resolved.widget.source && (
+                            <code className="ml-1">
+                              {example.resolved.widget.source.connector}/
+                              {example.resolved.widget.source.resource}
+                            </code>
+                          )}
+                        </p>
+                        <div className="grid grid-cols-12 gap-3">
+                          <WidgetFrame
+                            widget={example.resolved.widget}
+                            block={blockRegistry.get(b.id)}
+                            data={example.resolved.data}
+                            error={example.resolved.error}
+                          />
+                        </div>
+                      </>
+                    )}
+                    <details className="text-xs">
+                      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+                        Props schema
+                      </summary>
+                      <pre className="mt-2 max-h-64 overflow-auto rounded bg-muted p-2 text-[11px]">
+                        {JSON.stringify(b.propsSchema, null, 2)}
+                      </pre>
+                    </details>
                   </div>
-                  <pre className="max-h-40 overflow-auto rounded bg-muted p-2 text-[11px]">{JSON.stringify(b.propsSchema, null, 2)}</pre>
-                </CardContent>
-              </Card>
+                </details>
+              )
+            })}
+          </section>
+        ) : (
+          <section className="space-y-2">
+            {prompts.map((p) => (
+              <article
+                key={p.name}
+                className="space-y-1.5 rounded-xl border bg-card p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/api/prompts/${p.name}`}
+                    className="font-mono text-sm font-medium hover:underline"
+                  >
+                    {p.name}
+                  </Link>
+                  {p.args.map((a) => (
+                    <Badge
+                      key={a.name}
+                      variant="outline"
+                      className="font-mono text-[10px] font-normal"
+                      title={a.description}
+                    >
+                      {a.name}
+                      {a.required ? "" : "?"}
+                    </Badge>
+                  ))}
+                </div>
+                <p className="text-sm text-muted-foreground">{p.description}</p>
+              </article>
             ))}
-          </div>
-        </section>
-        <section>
-          <h2 className="mb-3 text-sm font-medium text-muted-foreground">Prompts</h2>
-          <ul className="space-y-1 text-sm">
-            {listPrompts().map((p) => (
-              <li key={p.name}>
-                <Link href={`/api/prompts/${p.name}`} className="font-mono hover:underline">{p.name}</Link>
-                <span className="text-muted-foreground"> — {p.description}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+          </section>
+        )}
       </div>
     </>
   )

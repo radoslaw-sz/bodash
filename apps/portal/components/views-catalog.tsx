@@ -1,5 +1,4 @@
 import Link from "next/link"
-import { Check } from "lucide-react"
 import type { ViewSpecInput } from "@bodash/core"
 import { Badge } from "@bodash/ui/components/badge"
 import { Button } from "@bodash/ui/components/button"
@@ -36,18 +35,10 @@ function LayoutPreview({ template }: { template: ViewSpecInput }) {
 
 function ViewTile({ template, repos, instances, requires }: TemplateRow) {
   const blocks = [...new Set(template.widgets.map((w) => w.block))]
-  const added = Object.keys(instances).length > 0
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle className="flex items-start justify-between gap-2">
-          {template.title}
-          {added && (
-            <Badge variant="outline" className="gap-1 border-transparent bg-success/10 text-success">
-              <Check data-icon="inline-start" /> added
-            </Badge>
-          )}
-        </CardTitle>
+        <CardTitle>{template.title}</CardTitle>
         {template.description && <CardDescription>{template.description}</CardDescription>}
       </CardHeader>
       <CardContent className="mt-auto space-y-3">
@@ -93,9 +84,9 @@ function Group({ group: { integration: i, views } }: { group: BrowseViewGroup })
 export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
   const [{ viewGroups: all }, saved] = await Promise.all([getBrowseCatalog(), listViews()])
   const hidden = all.flatMap((g) => g.views.filter((v) => v.dismissed)).map((v) => ({ id: v.template.id, name: v.template.title }))
-  // Suggestions (relevant mode) leave out templates already on the dashboard — those are listed above.
+  // Added suggestions stay in place and show "Added" instead of "Add to dashboard".
   const viewGroups = all
-    .map((g) => ({ ...g, views: g.views.filter((v) => !v.dismissed && (mode === "all" || !v.instances.length)) }))
+    .map((g) => ({ ...g, views: g.views.filter((v) => !v.dismissed) }))
     .filter((g) => g.views.length)
   const isRelevant = (g: BrowseViewGroup) => !!g.integration.confidence || g.integration.status === "connected"
   const matched = viewGroups.filter(isRelevant)

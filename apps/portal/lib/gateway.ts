@@ -455,6 +455,44 @@ export async function renderPrompt(name: string, args: Record<string, string> = 
   return prompt.render({ catalog, scans, discovery, repositories, dismissedViews: dismissed.views, portalUrl: portalUrl(), args })
 }
 
+/** Props for blocks no template uses yet — enough to render them in the catalog. */
+const BLOCK_EXAMPLE_PROPS: Record<string, Record<string, unknown>> = {
+  note: { text: "Static text inside a view — explanations, links or TODOs." },
+}
+
+export interface BlockExample {
+  blockId: string
+  /** Template the sample widget comes from (if any). */
+  template?: { id: string; title: string }
+  resolved: ResolvedWidget
+}
+
+/**
+ * Each block rendered with sample data for the catalog: the first template widget
+ * that uses it (realistic props + a matching resource), served from mocks.
+ * Template width, no capability gate, no repositories — a preview, not a view.
+ */
+/** A template widget for a preview: no capability gate, no repositories. */
+function withoutGate(input: ViewSpecInput["widgets"][number]): Widget {
+  const { requires: _, source, ...widget } = ViewSpecSchema.shape.widgets.element.parse(input)
+  if (!source) return widget
+  const { repos: __, ...rest } = source
+  return { ...widget, source: rest }
+}
+
+export async function blockExamples(catalog?: Catalog): Promise<BlockExample[]> {
+  const templates = listTemplates()
+  const examples = blocks.list().map((b) => {
+    const id = b.manifest.id
+    const template = templates.find((t) => t.widgets.some((w) => w.block === id))
+    const from = template?.widgets.find((w) => w.block === id)
+    const widget: Widget = from ? withoutGate(from) : { id: `example-${id}`, block: id, props: BLOCK_EXAMPLE_PROPS[id] ?? {} }
+    return { blockId: id, template: template && { id: template.id, title: template.title }, widget }
+  })
+  const resolved = await resolveWidgets({ widgets: examples.map((e) => e.widget) }, { catalog, sample: true })
+  return examples.map(({ blockId, template }, i) => ({ blockId, template, resolved: resolved[i]! }))
+}
+
 export const listPrompts = () => PROMPTS.map(({ name, description, args }) => ({ name, description, args: args ?? [] }))
 
 export { store }

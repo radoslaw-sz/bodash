@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google"
 
 import "@bodash/ui/globals.css"
 import { SidebarInset, SidebarProvider } from "@bodash/ui/components/sidebar"
+import { Toaster } from "@bodash/ui/components/sonner"
 import { TooltipProvider } from "@bodash/ui/components/tooltip"
 import { AppSidebar } from "@/components/app-sidebar"
 import { FirstRun } from "@/components/first-run"
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               </SidebarProvider>
             )}
           </TooltipProvider>
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>
