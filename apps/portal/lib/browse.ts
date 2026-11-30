@@ -1,6 +1,6 @@
 import "server-only"
 
-import type { Catalog, CatalogConnector, ConnectorProposal, DiscoveredConnector, RepoScope, Repository, ViewSpec, ViewSpecInput } from "@bodash/core"
+import type { Catalog, CatalogConnector, ConnectorProposal, DiscoveredConnector, Repository, Scope, ViewSpec, ViewSpecInput } from "@bodash/core"
 import type { BadgeStatus } from "@/components/status-badge"
 import type { TemplateRepo } from "@/components/template-actions"
 import {
@@ -41,7 +41,7 @@ export interface TemplateRow {
   /** Repositories where its integrations were found — offered first when adding. */
   repos: TemplateRepo[]
   /** Saved views created from it, with their scope. */
-  instances: { id: string; scope?: RepoScope }[]
+  instances: { id: string; scope?: Scope }[]
   requires: ViewRequirement[]
   dismissed: boolean
 }
@@ -55,7 +55,7 @@ export function templateRow(template: ViewSpecInput, ctx: { repos: Repository[];
   return {
     template,
     repos: templateRepositories(template, ctx.repos).map((r) => ({ id: r.id, name: r.name })),
-    instances: templateInstances(template.id, ctx.views).map((v) => ({ id: v.id, scope: v.scope?.repos })),
+    instances: templateInstances(template.id, ctx.views).map((v) => ({ id: v.id, scope: v.scope })),
     requires: viewRequirements(template, ctx.catalog),
     dismissed: ctx.dismissedViews.includes(template.id),
   }

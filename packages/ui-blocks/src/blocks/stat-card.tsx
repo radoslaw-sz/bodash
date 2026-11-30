@@ -22,12 +22,12 @@ export const statCard = defineBlock({
   manifest: {
     id: "stat-card",
     title: "Stat card",
-    description: "A single number: count of entities from the source, optionally filtered. Use for KPIs (open PRs, failed deploys…).",
+    description: "A single number: count of entities from the source, optionally filtered. Use for KPIs (open PRs, failed deploys…). Counts one page per repository (~30–50 items); larger sources show e.g. \"30+\".",
     accepts: "any",
     props,
     defaultWidth: 3,
   },
-  Component: ({ data, props: { label, where, tone } }) => {
+  Component: ({ data, truncated, props: { label, where, tone } }) => {
     const items = where
       ? data.filter((e) => where.in.includes(String((e as Record<string, unknown>)[where.field])))
       : data
@@ -36,6 +36,9 @@ export const statCard = defineBlock({
       <div className="flex flex-col gap-1">
         <span className={cn("text-3xl font-semibold tabular-nums", muted ? "text-muted-foreground" : toneClass[tone])}>
           {items.length}
+          {truncated && (
+            <span className="text-muted-foreground" title="The source has more items than one page — this is a lower bound">+</span>
+          )}
         </span>
         <span className="text-sm text-muted-foreground">{label}</span>
       </div>

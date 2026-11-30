@@ -1,3 +1,4 @@
+import { repoParams } from "@bodash/core"
 import Link from "next/link"
 import { ArrowRight, Clock, FolderPlus, GitCommitHorizontal, Plus } from "lucide-react"
 import type { Repository, ViewSpec } from "@bodash/core"
@@ -5,11 +6,12 @@ import { Badge } from "@bodash/ui/components/badge"
 import { Button } from "@bodash/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { deleteScan } from "@/app/actions"
+import { RepoConnectionSelect } from "@/components/connection-controls"
 import { CopyButton } from "@/components/copy-button"
 import { PageHeader } from "@/components/page-header"
 import { RepoMark, repoStyle } from "@/components/repo-identity"
 import { ConnectorStatusBadge } from "@/components/status-badge"
-import { getCatalog, listRepositories, listViews, scanFreshness, viewRepositories, type Freshness } from "@/lib/gateway"
+import { connectionsOverview, getCatalog, listRepositories, listViews, scanFreshness, viewRepositories, type Freshness } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
 export const metadata = { title: "Repositories" }
@@ -30,7 +32,17 @@ function FreshnessBadge({ f }: { f: Freshness }) {
   )
 }
 
-async function RepoCard({ repo, views, catalog }: { repo: Repository; views: ViewSpec[]; catalog: Awaited<ReturnType<typeof getCatalog>> }) {
+async function RepoCard({
+  repo,
+  views,
+  catalog,
+  overview,
+}: {
+  repo: Repository
+  views: ViewSpec[]
+  catalog: Awaited<ReturnType<typeof getCatalog>>
+  overview: Awaited<ReturnType<typeof connectionsOverview>>
+}) {
   const freshness = await scanFreshness(repo)
   const bound = views.filter((v) => viewRepositories(v, [repo]).length > 0)
   const connections = repo.integrations
@@ -65,12 +77,26 @@ async function RepoCard({ repo, views, catalog }: { repo: Repository; views: Vie
             <div className="text-xs font-medium text-muted-foreground uppercase">Connections</div>
             <ul className="space-y-1 text-sm">
               {connections.map(({ id, connector, status }) => {
-                const params = Object.entries(connector!.bind?.repo?.(repo) ?? {}).filter((e): e is [string, string] => !!e[1])
+                const params = Object.entries(repoParams(connector!, repo))
+                const accounts = overview.accounts(id)
+                const binding = repo.bindings[id]
                 return (
                   <li key={id} className="flex flex-wrap items-center gap-2">
                     <Link href={`/connectors#${id}`} className="font-medium hover:underline">{connector!.manifest.name}</Link>
                     {status && <ConnectorStatusBadge status={status === "connected" ? "connected" : "available"} />}
                     {params.map(([k, v]) => <code key={k} className="text-xs text-muted-foreground">{k}: {v}</code>)}
+                    {binding && accounts.length > 1 ? (
+                      <RepoConnectionSelect
+                        repoId={repo.id}
+                        connectorId={id}
+                        value={binding.connection}
+                        picked={overview.picked(repo.id, id)}
+                        primary={overview.primary(id)}
+                        options={accounts.map((a) => ({ id: a.id, label: a.label }))}
+                      />
+                    ) : (
+                      binding && accounts.length === 1 && accounts[0]!.name && <span className="text-xs text-muted-foreground">via {accounts[0]!.label}</span>
+                    )}
                   </li>
                 )
               })}
@@ -104,7 +130,7 @@ async function RepoCard({ repo, views, catalog }: { repo: Repository; views: Vie
 }
 
 export default async function RepositoriesPage() {
-  const [repos, views, catalog] = await Promise.all([listRepositories(), listViews(), getCatalog()])
+  const [repos, views, catalog, overview] = await Promise.all([listRepositories(), listViews(), getCatalog(), connectionsOverview()])
   return (
     <>
       <PageHeader
@@ -117,7 +143,7 @@ export default async function RepositoriesPage() {
         }
       />
       <div className="max-w-5xl space-y-4 p-6">
-        {repos.map((r) => <RepoCard key={r.id} repo={r} views={views} catalog={catalog} />)}
+        {repos.map((r) => <RepoCard key={r.id} repo={r} views={views} catalog={catalog} overview={overview} />)}
         {/* Always last: the slot for the next repository. */}
         <Link
           href="/repositories/add"

@@ -2,7 +2,8 @@ import Link from "next/link"
 import { LayoutGrid, Plus, Settings2 } from "lucide-react"
 import { Button } from "@bodash/ui/components/button"
 import { LogoMark } from "@bodash/ui/components/logo"
-import { pinView } from "@/app/actions"
+import { cardKey } from "@bodash/core"
+import { pinCard } from "@/app/actions"
 import { DashboardGrid } from "@/components/dashboard-grid"
 import { PageHeader } from "@/components/page-header"
 import { ViewCard } from "@/components/view-card"
@@ -47,7 +48,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
         {cards.length > 0 ? (
           <DashboardGrid items={items}>
             {cards.map((card) => (
-              <div key={card.view.id}>
+              <div key={cardKey(card.item)}>
                 <ViewCard card={card} />
               </div>
             ))}
@@ -76,7 +77,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
             <h2 className="text-sm font-medium text-muted-foreground">Views without a card here</h2>
             <div className="flex flex-wrap gap-2">
               {unpinned.map((v) => (
-                <form key={v.id} action={pinView}>
+                <form key={v.id} action={pinCard}>
                   <input type="hidden" name="viewId" value={v.id} />
                   <Button type="submit" size="sm" variant="outline">
                     <Plus data-icon="inline-start" /> {v.title}

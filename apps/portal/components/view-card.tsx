@@ -1,36 +1,59 @@
 import Link from "next/link"
-import { EyeOff, GripVertical, Maximize2, X } from "lucide-react"
+import { EyeOff, GripVertical, Maximize2, Pin, PinOff, TriangleAlert, X } from "lucide-react"
 import { Badge } from "@bodash/ui/components/badge"
 import { Button } from "@bodash/ui/components/button"
 import { Card } from "@bodash/ui/components/card"
 import { WidgetFrame } from "@bodash/ui-blocks"
-import { unpinView } from "@/app/actions"
+import { pinCard, unpinCard } from "@/app/actions"
 import type { ResolvedCard } from "@/lib/gateway"
 import { blocks } from "@/lib/plugins"
 
 /**
- * A view's card on the main dashboard: its short version (`card.widgets`)
- * with a drag handle, a link to the full view and "remove card".
+ * One card (short version) of a view.
+ * - `dashboard`: on the main grid — drag handle, link to the full view, "remove card".
+ * - `manage`: on the view page — the card's label and a pin / unpin toggle.
+ * - `preview`: on a template preview — no actions.
  * Content scrolls inside when the card is made small.
  */
-export function ViewCard({ card: { view, widgets }, draggable = true }: { card: ResolvedCard; draggable?: boolean }) {
+export function ViewCard({
+  card: { view, card, widgets },
+  mode = "dashboard",
+  pinned,
+}: {
+  card: ResolvedCard
+  mode?: "dashboard" | "manage" | "preview"
+  /** `manage` only: the card is on the dashboard. */
+  pinned?: boolean
+}) {
   const shown = widgets.filter((r) => !r.missing?.length)
   const sample = shown.some((r) => r.mode === "mock")
   const repos = new Set(shown.flatMap((r) => r.repos?.map((x) => x.name) ?? []))
+  const warnings = [...new Set(shown.flatMap((r) => r.warnings?.map((w) => w.message) ?? []))]
+  const label = mode === "dashboard" ? view.title : (card.title ?? "Main card")
   return (
     <Card className="@container h-full gap-0 py-0">
       <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
-        {draggable && (
+        {mode === "dashboard" && (
           <span className="card-drag flex cursor-grab items-center text-muted-foreground active:cursor-grabbing" aria-label="Drag to move" title="Drag to move">
             <GripVertical className="size-4" />
           </span>
         )}
-        <Link href={`/views/${view.id}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:underline">
-          {view.title}
-        </Link>
+        <div className="flex min-w-0 flex-1 items-baseline gap-1.5 text-sm">
+          {mode === "dashboard" ? (
+            <Link href={`/views/${view.id}`} className="truncate font-medium hover:underline">{label}</Link>
+          ) : (
+            <span className="truncate font-medium">{label}</span>
+          )}
+          {mode === "dashboard" && card.title && <span className="truncate text-muted-foreground">· {card.title}</span>}
+        </div>
         {repos.size > 0 && (
           <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground @sm:inline" title={[...repos].join(", ")}>
             {repos.size === 1 ? [...repos][0] : `${repos.size} repos`}
+          </span>
+        )}
+        {warnings.length > 0 && (
+          <span className="shrink-0" title={warnings.join("\n")} aria-label={warnings.join("; ")}>
+            <TriangleAlert className="size-3.5 text-warning" />
           </span>
         )}
         {sample && (
@@ -38,24 +61,37 @@ export function ViewCard({ card: { view, widgets }, draggable = true }: { card: 
             sample
           </Badge>
         )}
-        <Button asChild size="icon-xs" variant="ghost" title="Open full view">
-          <Link href={`/views/${view.id}`} aria-label={`Open ${view.title}`}>
-            <Maximize2 />
-          </Link>
-        </Button>
-        {draggable && (
-          <form action={unpinView}>
+        {mode === "dashboard" && (
+          <>
+            <Button asChild size="icon-xs" variant="ghost" title="Open full view">
+              <Link href={`/views/${view.id}`} aria-label={`Open ${view.title}`}>
+                <Maximize2 />
+              </Link>
+            </Button>
+            <form action={unpinCard}>
+              <input type="hidden" name="viewId" value={view.id} />
+              <input type="hidden" name="cardId" value={card.id} />
+              <Button type="submit" size="icon-xs" variant="ghost" title="Remove card from dashboard" aria-label={`Remove ${label} card from dashboard`}>
+                <X />
+              </Button>
+            </form>
+          </>
+        )}
+        {mode === "manage" && (
+          <form action={pinned ? unpinCard : pinCard}>
             <input type="hidden" name="viewId" value={view.id} />
-            <Button type="submit" size="icon-xs" variant="ghost" title="Remove card from dashboard" aria-label={`Remove ${view.title} card from dashboard`}>
-              <X />
+            <input type="hidden" name="cardId" value={card.id} />
+            <Button type="submit" size="xs" variant={pinned ? "ghost" : "outline"} title={pinned ? "Remove this card from the dashboard" : "Put this card on the dashboard"}>
+              {pinned ? <PinOff data-icon="inline-start" /> : <Pin data-icon="inline-start" />}
+              {pinned ? "Unpin" : "Pin to dashboard"}
             </Button>
           </form>
         )}
       </div>
       <div className="@container min-h-0 flex-1 overflow-auto p-3">
         <div className="grid grid-cols-12 gap-3">
-          {shown.map(({ widget, data, error }) => (
-            <WidgetFrame key={widget.id} widget={widget} block={blocks.get(widget.block)} data={data} error={error} variant="compact" />
+          {shown.map(({ widget, data, error, truncated }) => (
+            <WidgetFrame key={widget.id} widget={widget} block={blocks.get(widget.block)} data={data} error={error} truncated={truncated} variant="compact" />
           ))}
         </div>
         {shown.length < widgets.length && (

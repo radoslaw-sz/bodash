@@ -109,22 +109,25 @@ const repositoriesJson = (repositories: Repository[]) =>
       id: r.id,
       name: r.name,
       integrations: r.integrations,
-      identifiers: r.identifiers,
+      bindings: r.bindings,
     })),
   )
 
-const SCOPE_RULES = `## Scope (which repositories a widget reads)
-- \`source.repos\`: \`"*"\` (every scanned repository that uses the connector) or a list of repository ids from the list above. Several repositories → their data is merged into one widget (entities carry \`repo\` / \`project\`).
-- \`scope.repos\` on the view is the default for widgets without \`source.repos\`; omitted everywhere = \`"*"\`.
+const SCOPE_RULES = `## Scope (what a widget reads from)
+- A scope is a map of dimensions, each \`"*"\` or a list of ids: \`repo\` (repository ids from the list above) and \`connection\` (accounts such as \`github:default\` — leave it out; each repository's \`bindings\` already say which connection reads it).
+- \`source.scope\` on a widget, e.g. \`{ "repo": ["github.com/acme/api"] }\`. Several repositories → their data is merged into one widget (entities carry \`repo\` / \`project\`).
+- \`scope\` on the view is the default: each dimension a widget sets replaces the view's for that dimension; a dimension set nowhere = \`"*"\`.
+- Native dimensions \`<connector>:<name>\` come from a connector's \`dimensions\` in the catalog (e.g. \`vercel:target\`: production / preview, \`github:workflow\`: workflow files like \`ci.yml\`). They filter only that connector's resources that take the matching param; other widgets ignore them (and say so). Prefer them over hard-coding the same filter in \`params\`.
 - A view may mix repositories (e.g. "open PRs across all repos" next to "deployments of the storefront") — pick the scope per widget.
 - Leave repo / project params OUT of widget sources: the Portal fills them per repository through each connector. Filters (branch, state, environment) go into params.
 - \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.
 
-## Card (short version on the main dashboard)
-- Every view should define \`card\`: 1–3 compact widgets that answer "is anything wrong / what's new" at a glance — stat-cards, lists or tables with a small \`limit\` (≤5). Same source rules as the view's widgets; \`layout.w\` is relative to the card (stat cards 6 or 12, lists 12).
-- \`card.size\` is the initial size on the dashboard grid (12 columns, rows of ~80px), e.g. \`{ w: 4, h: 4 }\`; wide tables \`{ w: 6, h: 5 }\`.
-- Without \`card\` the dashboard shows the view's stat-cards, or its first widget.
-- After creating a view, put its card on the dashboard with \`update_dashboard\` (\`pin\`) when the user wants it there.`
+## Cards (short versions on the main dashboard)
+- Every view should define \`cards\`: one or more cards, each 1–3 compact widgets that answer "is anything wrong / what's new" at a glance — stat-cards, lists or tables with a small \`limit\` (≤5). Same source rules as the view's widgets; \`layout.w\` is relative to the card (stat cards 6 or 12, lists 12).
+- Each card has a kebab-case \`id\` unique within the view (the first is usually \`summary\`) and, for extra cards, a short \`title\` (e.g. "Failures") shown after the view title. The first card is the main one; add more only when they answer a different question (e.g. health vs. recent activity).
+- \`size\` is the card's initial size on the dashboard grid (12 columns, rows of ~80px), e.g. \`{ w: 4, h: 4 }\`; wide tables \`{ w: 6, h: 5 }\`.
+- Without \`cards\` the dashboard shows the view's stat-cards, or its first widget.
+- After creating a view, put a card on the dashboard with \`update_dashboard\` (\`pin\` + \`card\`; without \`card\` the first one) when the user wants it there. Several cards of one view can be pinned.`
 
 const suggestViews: PromptDefinition = {
   name: "suggest-views",
@@ -223,13 +226,15 @@ ${json(entry.usages.map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers:
 
 ## Steps
 1. Read \`packages/connectors/vercel\` as the reference implementation (package.json, tsconfig.json, src/index.ts, src/live.ts, src/mock.ts) and \`packages/core/src/connector.ts\` / \`entities.ts\` for the contracts.
-2. Create \`${pkg}\` (package name \`@bodash/connector-${id}\`) with \`defineConnector({ manifest, fetch })\`:
+2. Create \`${pkg}\` (package name \`@bodash/connector-${id}\`) with \`defineConnector({ manifest, bind, fetch })\`:
    - \`manifest.id = "${id}"\`, credentials from the proposal, \`credentialsUrl\`.
    - \`detect\`: files / dependencies / patterns based on the evidence above, so future scans recognise it.
    - \`resources\` mapped onto existing entity kinds (${ENTITY_KINDS.join(", ")}). If a resource needs a new kind, stop and propose the entity schema to the user first.
    - Realistic mock data in \`src/mock.ts\` (use the identifiers above for names); fill \`refs\` with cross-system ids (commit SHAs, issue keys).
    - One view template using existing blocks.
-   - \`fetch\` calls the real API from \`src/live.ts\` when \`ctx.mode === "live"\` (credentials saved) and serves mocks otherwise; API docs: (${entry.proposal.docsUrl ?? "see docs"}).
+   - Native dimensions (optional): things only this provider has that users filter by (projects, environments, queues). Declare \`manifest.dimensions\` (name, label, allLabel, description, fixed \`values\` or a \`dimensionValues[name]\` loader through \`ctx.http\`; \`dependsOn: ["repo"]\` when values depend on the picked repositories) and \`bind[name]\` mapping a value onto a resource param. Pick a dimension whose "*" means "no filter".
+   - \`bind.repo\`: map a scanned repository onto the resource params, usually \`perValue((v) => ({ project: v.ids.project }))\` (\`v.ids\` = the scan's identifiers for this connector). Batch several repositories into one query only when the API supports it.
+   - \`fetch\` calls the real API from \`src/live.ts\` when \`ctx.mode === "live"\` (credentials saved) and serves mocks otherwise; API docs: (${entry.proposal.docsUrl ?? "see docs"}). Fetch one page per call and return \`{ data, truncated }\` — \`truncated: true\` when the API announces more (next link / cursor), so stat cards show "30+" instead of a wrong count. Make every HTTP call through \`ctx.http\` (not the global \`fetch\`) — it shares a cache per connection, revalidates with ETag, rate-limits and enforces the widget's request budget; never swallow a \`QueryBudgetError\` (\`isQueryBudgetError\`). Per-item detail requests (N+1) only for the first \`ctx.hint.limit\` items.
 3. Register it: \`apps/portal/lib/plugins.ts\`, \`transpilePackages\` in \`apps/portal/next.config.ts\`, dependency in \`apps/portal/package.json\`, then \`pnpm install\`.
 4. Run \`pnpm typecheck\` and fix errors.
 5. Tell the user the connector now shows as "available" in the Portal (Integrations, and the repository on Repositories) and they can enter credentials there.`

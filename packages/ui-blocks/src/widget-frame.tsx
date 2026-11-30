@@ -8,6 +8,8 @@ export interface WidgetFrameProps {
   block?: BlockDefinition
   data: Entity[]
   error?: string
+  /** The source had more than one page — passed to the block (stat cards show "30+"). */
+  truncated?: boolean
   /** e.g. "mock" badge, connector name */
   meta?: React.ReactNode
   /** "compact": no card chrome — inside a dashboard card, which has its own frame. */
@@ -32,7 +34,7 @@ function Problem({ children }: { children: React.ReactNode }) {
 }
 
 /** Renders one ViewSpec widget: card chrome + block, with validation of props and data. */
-export function WidgetFrame({ widget, block, data, error, meta, variant = "full" }: WidgetFrameProps) {
+export function WidgetFrame({ widget, block, data, error, truncated, meta, variant = "full" }: WidgetFrameProps) {
   const w = widget.layout?.w ?? block?.manifest.defaultWidth ?? 6
   let body: React.ReactNode
 
@@ -46,7 +48,7 @@ export function WidgetFrame({ widget, block, data, error, meta, variant = "full"
     const wrongKind = accepts !== "any" && data.find((e) => !accepts.includes(e.kind))
     if (!parsed.success) body = <Problem>Invalid props: {parsed.error.message}</Problem>
     else if (wrongKind) body = <Problem>Block “{block.manifest.id}” does not accept “{wrongKind.kind}” entities</Problem>
-    else body = <block.Component widget={widget} data={data} props={parsed.data} />
+    else body = <block.Component widget={widget} data={data} props={parsed.data} truncated={truncated} />
   }
 
   const isStat = block?.manifest.id === "stat-card"

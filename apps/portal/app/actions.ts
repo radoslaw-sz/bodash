@@ -3,19 +3,37 @@
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import { DEMO_SCAN_RESULT } from "@bodash/core"
-import type { RepoScope } from "@bodash/core"
+import type { Scope } from "@bodash/core"
 import type { DashboardItem } from "@bodash/core"
-import { getDashboard, instantiateTemplate, listViews, pinView as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinView as unpin } from "@/lib/gateway"
+import { getDashboard, instantiateTemplate, nativeDimensionChoice, pickRepoConnection, saveAccount, pinCard as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinCard as unpin } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
+/**
+ * Save a connection from a Portal form (secrets never pass through the AI):
+ * update `connectionId`, add another account (`name` without `connectionId`)
+ * or connect the integration (neither) — see `saveAccount`.
+ */
 export async function saveCredentials(formData: FormData) {
   const connector = connectors.require(String(formData.get("connectorId")))
-  const credentials: Record<string, string> = {}
-  for (const f of connector.manifest.credentials) {
-    const v = String(formData.get(f.key) ?? "").trim()
-    if (v) credentials[f.key] = v
-  }
-  await store.setCredentials(connector.manifest.id, credentials)
+  const fields = Object.fromEntries(connector.manifest.credentials.map((f) => [f.key, String(formData.get(f.key) ?? "")]))
+  await saveAccount({
+    connectorId: connector.manifest.id,
+    connectionId: String(formData.get("connectionId") ?? "") || undefined,
+    name: String(formData.get("name") ?? "") || undefined,
+    fields,
+  })
+  revalidatePath("/", "layout")
+}
+
+/** Remove a connection; repositories that used it fall back to the connector's remaining one. */
+export async function deleteConnection(connectionId: string) {
+  await store.deleteConnection(connectionId)
+  revalidatePath("/", "layout")
+}
+
+/** Which connection reads a repository for one connector (`""` = back to the primary one). */
+export async function setRepoConnection(repoId: string, connectorId: string, connectionId: string) {
+  await pickRepoConnection(repoId, connectorId, connectionId || undefined)
   revalidatePath("/", "layout")
 }
 
@@ -41,19 +59,21 @@ export async function deleteScan(formData: FormData) {
 export interface AddedView {
   viewId: string
   title: string
-  /** false when the template was already added — then there is nothing to undo. */
+  /** false when the template was already added with this scope — then there is nothing to undo. */
   created: boolean
-  /** Its card is on the dashboard. */
-  pinned: boolean
+  /** How many of its cards are on the dashboard now. */
+  pinnedCards: number
 }
 
-/** Adds a template for all repositories (narrow them on the view); the caller shows the toast and navigates. */
-export async function addTemplateView(templateId: string): Promise<AddedView> {
-  const before = new Set((await listViews()).map((v) => v.id))
-  const view = await instantiateTemplate(templateId)
+/**
+ * Adds a template (everything unless `scope` narrows it) and pins the chosen
+ * cards (`cards` omitted = its main card). The caller shows the toast and navigates.
+ */
+export async function addTemplateView(templateId: string, opts: { scope?: Scope; cards?: string[] } = {}): Promise<AddedView> {
+  const { view, created } = await instantiateTemplate(templateId, opts.scope, { cards: opts.cards })
   const { items } = await getDashboard()
   revalidatePath("/", "layout")
-  return { viewId: view.id, title: view.title, created: !before.has(view.id), pinned: items.some((i) => i.viewId === view.id) }
+  return { viewId: view.id, title: view.title, created, pinnedCards: items.filter((i) => i.viewId === view.id).length }
 }
 
 /** Undo of "Add to dashboard": removes the view and its card. */
@@ -62,9 +82,9 @@ export async function undoAddView(viewId: string) {
   revalidatePath("/", "layout")
 }
 
-/** Default repositories of a saved view (widgets with their own source.repos keep theirs); saved on every change. */
-export async function setViewScope(viewId: string, repos: RepoScope) {
-  const result = await saveViewScope(viewId, repos === "*" || !repos.length ? undefined : repos)
+/** Default scope of a saved view, per dimension ('*' or [] = everything); widgets that set a dimension themselves keep theirs. */
+export async function setViewScope(viewId: string, patch: Scope) {
+  const result = await saveViewScope(viewId, Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, !v || !v.length ? "*" : v])))
   if ("errors" in result) throw new Error(result.errors.join("\n"))
   revalidatePath("/", "layout")
 }
@@ -88,16 +108,21 @@ export async function deleteView(formData: FormData) {
 
 // ---- main dashboard (cards) -------------------------------------------------------
 
-/** Puts a view's card on the dashboard. */
-export async function pinView(formData: FormData) {
-  const result = await pin(String(formData.get("viewId")))
+const cardIdOf = (formData: FormData) => {
+  const id = formData.get("cardId")
+  return typeof id === "string" && id ? id : undefined
+}
+
+/** Puts one of a view's cards on the dashboard (`cardId` omitted = its main card). */
+export async function pinCard(formData: FormData) {
+  const result = await pin(String(formData.get("viewId")), cardIdOf(formData))
   if ("errors" in result) throw new Error(result.errors.join("\n"))
   revalidatePath("/", "layout")
 }
 
-/** Takes a view's card off the dashboard; the view stays. */
-export async function unpinView(formData: FormData) {
-  await unpin(String(formData.get("viewId")))
+/** Takes a card off the dashboard (`cardId` omitted = all of the view's cards); the view stays. */
+export async function unpinCard(formData: FormData) {
+  await unpin(String(formData.get("viewId")), cardIdOf(formData))
   revalidatePath("/", "layout")
 }
 
@@ -105,4 +130,11 @@ export async function unpinView(formData: FormData) {
 export async function saveDashboardLayout(items: DashboardItem[]) {
   const result = await saveLayout({ items })
   if ("errors" in result) throw new Error(result.errors.join("\n"))
+}
+
+// ---- scope pickers ----------------------------------------------------------------
+
+/** A dependent dimension's values for the picker's current selection (cascade, e.g. workflows of the picked repositories). */
+export async function loadDimensionChoice(key: string, scope: Scope) {
+  return nativeDimensionChoice(key, scope)
 }

@@ -1,19 +1,26 @@
-import type { Deployment, Project } from "@bodash/core"
+import type { Deployment, FetchResult, Project } from "@bodash/core"
 
 /** Live Vercel REST API client. Maps responses onto core entities. */
 
 const API = "https://api.vercel.com"
 const jiraKeys = (text: string) => [...new Set(text.match(/\b[A-Z][A-Z0-9]+-\d+\b/g) ?? [])]
 
+/** List responses carry `pagination.next` (a timestamp) while more items exist. */
+interface Pagination {
+  next?: number | null
+}
+
 export interface VercelCtx {
   token: string
   teamId?: string
+  /** The Portal's per-connection HTTP (shared cache + ETag, rate limit, budget); global fetch outside the Portal. */
+  http: (url: string | URL, init?: RequestInit) => Promise<Response>
 }
 
 async function api<T>(ctx: VercelCtx, path: string, query: Record<string, string | undefined> = {}): Promise<T> {
   const url = new URL(path, API)
   for (const [k, v] of Object.entries({ ...query, teamId: ctx.teamId })) if (v) url.searchParams.set(k, v)
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${ctx.token}` }, cache: "no-store" })
+  const res = await ctx.http(url, { headers: { Authorization: `Bearer ${ctx.token}` } })
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null
     throw new Error(`Vercel ${res.status} on ${url.pathname}: ${body?.error?.message ?? res.statusText}`)
@@ -30,7 +37,7 @@ function scopeSlug(ctx: VercelCtx): Promise<string | undefined> {
     slug = (
       ctx.teamId
         ? api<{ slug: string }>(ctx, `/v2/teams/${ctx.teamId}`).then((t) => t.slug)
-        : api<{ user: { username: string } }>({ token: ctx.token }, "/v2/user").then((u) => u.user.username)
+        : api<{ user: { username: string } }>({ token: ctx.token, http: ctx.http }, "/v2/user").then((u) => u.user.username)
     ).catch(() => {
       slugCache.delete(key)
       return undefined
@@ -51,9 +58,9 @@ interface ApiProject {
   alias?: { domain: string }[]
 }
 
-export async function fetchProjects(ctx: VercelCtx): Promise<Project[]> {
-  const [{ projects }, slug] = await Promise.all([api<{ projects: ApiProject[] }>(ctx, "/v9/projects", { limit: "100" }), scopeSlug(ctx)])
-  return projects.map((p) => {
+export async function fetchProjects(ctx: VercelCtx): Promise<FetchResult & { data: Project[] }> {
+  const [{ projects, pagination }, slug] = await Promise.all([api<{ projects: ApiProject[]; pagination?: Pagination }>(ctx, "/v9/projects", { limit: "100" }), scopeSlug(ctx)])
+  return { truncated: pagination?.next != null, data: projects.map((p) => {
     const org = p.link?.org ?? p.link?.projectNamespace
     const name = p.link?.repo ?? p.link?.projectName
     const repo = org && name ? `${org}/${name}` : undefined
@@ -70,7 +77,7 @@ export async function fetchProjects(ctx: VercelCtx): Promise<Project[]> {
       url: slug ? `https://vercel.com/${slug}/${p.name}` : undefined,
       refs: repo ? [repo] : [],
     }
-  })
+  }) }
 }
 
 interface ApiDeployment {
@@ -97,10 +104,10 @@ const STATE: Record<string, Deployment["status"]> = {
   CANCELED: "canceled",
 }
 
-export async function fetchDeployments(ctx: VercelCtx, project?: string, environment?: string): Promise<Deployment[]> {
+export async function fetchDeployments(ctx: VercelCtx, project?: string, environment?: string): Promise<FetchResult & { data: Deployment[] }> {
   const target = environment === "production" || environment === "preview" ? environment : undefined
-  const { deployments } = await api<{ deployments: ApiDeployment[] }>(ctx, "/v6/deployments", { limit: "50", projectId: project, target })
-  return deployments.map((d) => {
+  const { deployments, pagination } = await api<{ deployments: ApiDeployment[]; pagination?: Pagination }>(ctx, "/v6/deployments", { limit: "50", projectId: project, target })
+  return { truncated: pagination?.next != null, data: deployments.map((d) => {
     const meta = d.meta ?? {}
     const sha = meta.githubCommitSha ?? meta.gitlabCommitSha ?? meta.bitbucketCommitSha
     const message = meta.githubCommitMessage ?? meta.gitlabCommitMessage ?? meta.bitbucketCommitMessage
@@ -122,5 +129,5 @@ export async function fetchDeployments(ctx: VercelCtx, project?: string, environ
       url: d.inspectorUrl ?? (d.url ? `https://${d.url}` : undefined),
       refs: [...(shortSha ? [shortSha] : []), ...jiraKeys(`${message ?? ""} ${branch ?? ""}`)],
     }
-  })
+  }) }
 }

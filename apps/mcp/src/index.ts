@@ -36,9 +36,9 @@ const server = new McpServer(
       "BoDash is a developer dashboard configured by you. It never runs AI itself. " +
       "Discovery/onboarding: get_prompt('scan-repo') → follow it, calling report_scan_progress after each step → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
       "Connectors the Portal does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the bodash repo. " +
-      "Each widget reads from repositories via source.repos ('*' or ids from list_repositories; view.scope.repos is the default) — views can mix repositories; leave repo/project params out, the Portal fills them per repository. " +
+      "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; leave repo/project params out, the Portal fills them per repository. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
-      "Every view has a short version (`card`: 1–3 compact widgets) shown on the main dashboard at / — put it there with update_dashboard (pin), arrange cards with update_dashboard (layout). " +
+      "Every view has one or more short versions (`cards[]`, each 1–3 compact widgets) shown on the main dashboard at / — put one there with update_dashboard (pin + card), arrange cards with update_dashboard (layout). " +
       `Views are visible at ${PORTAL}/views/<id>.`,
   },
 )
@@ -105,7 +105,7 @@ server.registerTool(
   {
     title: "List repositories",
     description:
-      "Scanned repositories with detected integrations and public identifiers. Use their ids in a widget's source.repos (or a view's scope.repos); '*' means all.",
+      "Scanned repositories with detected integrations and per-connector bindings (connection + public identifiers). Use their ids in a widget's source.scope.repo (or a view's scope.repo); '*' means all.",
     inputSchema: {},
   },
   async () => call(() => portal.get("/api/repositories")),
@@ -163,7 +163,7 @@ server.registerTool(
   },
   async ({ connector }) =>
     text(
-      `Ask the user to open ${PORTAL}/${connector ? `connectors#${connector}` : "repositories"} and enter credentials` +
+      `Ask the user to open ${PORTAL}/${connector ? `connectors#${connector}` : "repositories"} and enter credentials (several accounts per integration are possible — "Add another account")` +
         (connector ? ` for "${connector}".` : " for the detected integrations."),
     ),
 )
@@ -214,7 +214,7 @@ server.registerTool(
   "get_dashboard",
   {
     title: "Get the main dashboard",
-    description: "Cards on the main dashboard: one per pinned view, positioned on a 12-column grid (x, y, w, h; a row is ~80px).",
+    description: "Cards on the main dashboard: one item per pinned card (viewId + cardId — a view can have several cards pinned), positioned on a 12-column grid (x, y, w, h; a row is ~80px).",
     inputSchema: {},
   },
   async () => call(() => portal.get("/api/dashboard")),
@@ -225,18 +225,20 @@ server.registerTool(
   {
     title: "Change the main dashboard",
     description:
-      "pin: put a view's card on the dashboard (first free slot, sized by the view's card.size). unpin: remove the card (the view stays). " +
+      "pin: put one of a view's cards on the dashboard (first free slot, sized by the card's size; `card` picks it, default = the view's first card). " +
+      "unpin: remove a card (with `card`) or all of the view's cards (without) — the view stays. " +
       "layout: replace all positions — send every card you want to keep (fetch get_dashboard first).",
     inputSchema: {
       pin: z.string().optional().describe("View id whose card to add"),
-      unpin: z.string().optional().describe("View id whose card to remove"),
+      unpin: z.string().optional().describe("View id whose card(s) to remove"),
+      card: z.string().optional().describe("Card id within the view (view.cards[].id) for pin / unpin"),
       layout: z.array(DashboardItemSchema).optional().describe("Full layout replacing the current one"),
     },
   },
-  async ({ pin, unpin, layout }) => {
+  async ({ pin, unpin, card, layout }) => {
     if (layout) return call(() => portal.put("/api/dashboard", { items: layout }))
-    if (pin) return call(() => portal.post("/api/dashboard", { viewId: pin, action: "pin" }))
-    if (unpin) return call(() => portal.post("/api/dashboard", { viewId: unpin, action: "unpin" }))
+    if (pin) return call(() => portal.post("/api/dashboard", { viewId: pin, cardId: card, action: "pin" }))
+    if (unpin) return call(() => portal.post("/api/dashboard", { viewId: unpin, cardId: card, action: "unpin" }))
     return text("Pass one of: pin, unpin, layout.", true)
   },
 )
