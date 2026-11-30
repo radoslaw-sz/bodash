@@ -12,7 +12,6 @@ import { ConfidenceBadge, ConnectorStatusBadge } from "@/components/status-badge
 import { HiddenSuggestions } from "@/components/dismiss-button"
 import type { CatalogMode } from "@/components/integrations-catalog"
 import { getBrowseCatalog, type BrowseViewGroup, type TemplateRow } from "@/lib/browse"
-import { listViews } from "@/lib/gateway"
 
 
 /** Wireframe of the view's 12-column grid: stat cards short, lists tall. */
@@ -77,12 +76,12 @@ function Group({ group: { integration: i, views } }: { group: BrowseViewGroup })
 }
 
 /**
- * `relevant` (Views): views on the dashboard + templates suggested by your
+ * `relevant` (Views): templates suggested by your
  * repositories or connected integrations. `all` (Templates › Browse views):
  * every template, grouped by integration.
  */
 export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
-  const [{ viewGroups: all }, saved] = await Promise.all([getBrowseCatalog(), listViews()])
+  const { viewGroups: all } = await getBrowseCatalog()
   const hidden = all.flatMap((g) => g.views.filter((v) => v.dismissed)).map((v) => ({ id: v.template.id, name: v.template.title }))
   // Added suggestions stay in place and show "Added" instead of "Add to dashboard".
   const viewGroups = all
@@ -98,7 +97,7 @@ export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
         description={
           mode === "all"
             ? "Every view template the Portal has, grouped by integration — best matches for your repositories first. Preview any of them (sample data until its integration is connected) and add it to your dashboard."
-            : "Views on your dashboard and the ones suggested for your repositories and connected integrations."
+            : "Views suggested for your repositories and connected integrations — the ones already added show “Added”."
         }
         actions={
           <>
@@ -114,26 +113,6 @@ export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
         }
       />
       <div className="max-w-6xl space-y-10 p-6">
-        {mode === "relevant" && (
-          <section className="space-y-3">
-            <h2 className="flex items-baseline gap-2 border-b pb-2 font-medium">
-              On your dashboard
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">{saved.length}</span>
-            </h2>
-            {saved.length ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {saved.map((v) => (
-                  <Link key={v.id} href={`/views/${v.id}`} className="rounded-xl border bg-card p-3 transition-colors hover:bg-muted/40">
-                    <div className="text-sm font-medium">{v.title}</div>
-                    <div className="text-xs text-muted-foreground">{v.description ?? `${v.widgets.length} widgets`}</div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Empty — add one of the suggestions below.</p>
-            )}
-          </section>
-        )}
         {mode === "relevant" && matched.length > 0 && (
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Suggested</p>
         )}

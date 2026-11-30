@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { Info, Loader2, Plus } from "lucide-react"
 import { scopeKey, type Scope, type ScopeDimensionChoice } from "@bodash/core"
 import { Button } from "@bodash/ui/components/button"
@@ -33,8 +34,8 @@ function CardWireframe({ card }: { card: CardOption }) {
  * "Add to dashboard": add a suggested view with a chosen scope (one list per
  * dimension with 2+ values — repositories, accounts; everything preselected)
  * and chosen cards on the dashboard (main card preselected).
- * Once added, "Add with different scope…" adds it for another scope; the same
- * template with the same scope again only pins cards.
+ * Once added, "Add with different scope…" (always shown) adds it for another
+ * scope; the same template with the same scope again only pins cards.
  */
 export function AddViewDialog({
   templateId,
@@ -74,9 +75,6 @@ export function AddViewDialog({
     else next.add(id)
     setChosen(next)
   }
-  // Once added, adding again only makes sense when there is another scope to pick.
-  if (instances.length && !dims.shown.length) return null
-
   const submit = () => add({ scope, cards: cards.filter((c) => chosen.has(c.id)).map((c) => c.id) }, () => setOpen(false))
 
   return (
@@ -89,7 +87,7 @@ export function AddViewDialog({
     >
       <DialogTrigger asChild>
         {instances.length ? (
-          <Button size="sm" variant="outline" title="Add this view again with a different scope (other repositories or accounts)">
+          <Button size="sm" title="Add this view again with a different scope (other repositories or accounts)">
             <Plus data-icon="inline-start" /> Add with different scope…
           </Button>
         ) : (
@@ -107,6 +105,15 @@ export function AddViewDialog({
         </DialogHeader>
 
         <DimensionSections picks={dims.picks} shown={dims.shown} set={dims.set} loading={dims.loading} framed />
+        {instances.length > 0 && !dims.shown.length && hasRepos && (
+          <p className="flex items-start gap-1.5 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
+            <Info className="mt-0.5 size-4 shrink-0" />
+            <span>
+              There is only one repository and one account, so the scope cannot differ yet — this only pins the chosen cards.{" "}
+              <Link className="underline" href="/repositories/add">Add a repository</Link> or another account to add the view for it.
+            </span>
+          </p>
+        )}
         {!hasRepos ? (
           <p className="rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">No repositories scanned yet — the view shows sample data until you add one.</p>
         ) : (

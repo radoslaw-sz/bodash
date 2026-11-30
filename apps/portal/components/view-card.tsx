@@ -81,7 +81,7 @@ export function ViewCard({
           <form action={pinned ? unpinCard : pinCard}>
             <input type="hidden" name="viewId" value={view.id} />
             <input type="hidden" name="cardId" value={card.id} />
-            <Button type="submit" size="xs" variant={pinned ? "ghost" : "outline"} title={pinned ? "Remove this card from the dashboard" : "Put this card on the dashboard"}>
+            <Button type="submit" size="xs" variant={pinned ? "ghost" : "default"} title={pinned ? "Remove this card from the dashboard" : "Put this card on the dashboard"}>
               {pinned ? <PinOff data-icon="inline-start" /> : <Pin data-icon="inline-start" />}
               {pinned ? "Unpin" : "Pin to dashboard"}
             </Button>
