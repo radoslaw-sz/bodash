@@ -163,14 +163,30 @@
     z-index: 10;
     box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.35);
   }
-  .dashboard-grid .react-grid-item > .react-resizable-handle {
-    opacity: 0;
-    transition: opacity 150ms;
-  }
-  .dashboard-grid .react-grid-item:hover > .react-resizable-handle {
-    opacity: 0.6;
-  }
-  .dark .dashboard-grid .react-grid-item > .react-resizable-handle::after {
-    border-color: var(--muted-foreground);
-  }
+}
+
+/* Resize grip (bottom right), shown on hover. Outside @layer: react-grid-layout's
+   own CSS is unlayered and would win over any layered rule. */
+.dashboard-grid .react-grid-item > .react-resizable-handle {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.dashboard-grid .react-grid-item:hover > .react-resizable-handle {
+  opacity: 1;
+}
+.dashboard-grid .react-grid-item > .react-resizable-handle::after {
+  width: 11px;
+  height: 11px;
+  right: 6px;
+  bottom: 6px;
+  border: 0;
+  /* corner grip: three diagonal lines, shorter towards the corner */
+  background-color: var(--muted-foreground);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M15 3 3 15M15 8 8 15M15 13 13 15'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+.dashboard-grid .react-grid-item > .react-resizable-handle:hover::after {
+  background-color: var(--foreground);
 }
