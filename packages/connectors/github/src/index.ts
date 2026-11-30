@@ -1,4 +1,4 @@
-import { defineConnector, type Entity } from "@devportal/core"
+import { defineConnector, type Entity } from "@bodash/core"
 import { fetchCommits, fetchPullRequests, fetchWorkflowRuns, type GithubCtx } from "./live"
 import { commits, pullRequests, workflowRuns } from "./mock"
 
@@ -45,6 +45,14 @@ export const githubConnector = defineConnector({
         title: "GitHub overview",
         description: "Pull requests, CI runs and recent commits.",
         createdBy: "template",
+        card: {
+          size: { w: 4, h: 4 },
+          widgets: [
+            { id: "open-prs", block: "stat-card", source: { connector: "github", resource: "pull-requests" }, props: { label: "Open PRs", where: { field: "state", in: ["open", "draft"] } }, layout: { w: 6 } },
+            { id: "failing-runs", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed runs", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 6 } },
+            { id: "runs", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs" }, props: { limit: 3 }, layout: { w: 12 } },
+          ],
+        },
         widgets: [
           { id: "open-prs", block: "stat-card", source: { connector: "github", resource: "pull-requests" }, props: { label: "Open PRs", where: { field: "state", in: ["open", "draft"] } }, layout: { w: 3 } },
           { id: "failing-runs", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed runs", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 3 } },
@@ -60,6 +68,14 @@ export const githubConnector = defineConnector({
         title: "Review queue",
         description: "Open and draft pull requests with their check status — what is waiting for review.",
         createdBy: "template",
+        card: {
+          size: { w: 6, h: 5 },
+          widgets: [
+            { id: "open", block: "stat-card", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, props: { label: "Ready for review" }, layout: { w: 6 } },
+            { id: "failing", block: "stat-card", source: { connector: "github", resource: "pull-requests" }, props: { label: "Failing checks", where: { field: "checks", in: ["failing"] }, tone: "danger" }, layout: { w: 6 } },
+            { id: "queue", block: "pull-request-table", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, props: { limit: 5 }, layout: { w: 12 } },
+          ],
+        },
         widgets: [
           { id: "open", block: "stat-card", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, props: { label: "Ready for review" }, layout: { w: 4 } },
           { id: "drafts", block: "stat-card", source: { connector: "github", resource: "pull-requests", params: { state: "draft" } }, props: { label: "Drafts" }, layout: { w: 4 } },
@@ -73,6 +89,14 @@ export const githubConnector = defineConnector({
         title: "CI health",
         description: "GitHub Actions runs: failures, runs in progress and the full run history.",
         createdBy: "template",
+        card: {
+          size: { w: 4, h: 4 },
+          widgets: [
+            { id: "failed", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 6 } },
+            { id: "running", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Queued / running", where: { field: "status", in: ["queued", "in_progress"] }, tone: "warning" }, layout: { w: 6 } },
+            { id: "runs", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs" }, props: { limit: 3 }, layout: { w: 12 } },
+          ],
+        },
         widgets: [
           { id: "passed", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Passed", where: { field: "status", in: ["success"] }, tone: "success" }, layout: { w: 4 } },
           { id: "failed", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 4 } },
@@ -85,6 +109,12 @@ export const githubConnector = defineConnector({
         title: "Main branch",
         description: "What landed on main and how its CI runs went.",
         createdBy: "template",
+        card: {
+          size: { w: 4, h: 4 },
+          widgets: [
+            { id: "commits", block: "commit-list", source: { connector: "github", resource: "commits", params: { branch: "main" } }, props: { limit: 5 }, layout: { w: 12 } },
+          ],
+        },
         widgets: [
           { id: "commits", title: "Commits on main", block: "commit-list", source: { connector: "github", resource: "commits", params: { branch: "main" } }, props: { limit: 20 }, layout: { w: 7 } },
           { id: "runs", title: "Runs on main", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs", params: { branch: "main" } }, layout: { w: 5 } },

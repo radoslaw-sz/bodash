@@ -1,5 +1,5 @@
-import { Badge } from "@devportal/ui/components/badge"
-import { cn } from "@devportal/ui/lib/utils"
+import { Badge } from "@bodash/ui/components/badge"
+import { cn } from "@bodash/ui/lib/utils"
 
 /** Provider-neutral capabilities ('pull-request:read') as compact chips. */
 export function Capabilities({ caps, className }: { caps: string[]; className?: string }) {

@@ -1,4 +1,4 @@
 {
-  "extends": "@devportal/typescript-config/base.json"
+  "extends": "@bodash/typescript-config/base.json"
 }
 

@@ -1,9 +1,9 @@
 import Link from "next/link"
 import { ArrowRight, Clock, FolderPlus, GitCommitHorizontal, Plus } from "lucide-react"
-import type { Repository, ViewSpec } from "@devportal/core"
-import { Badge } from "@devportal/ui/components/badge"
-import { Button } from "@devportal/ui/components/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
+import type { Repository, ViewSpec } from "@bodash/core"
+import { Badge } from "@bodash/ui/components/badge"
+import { Button } from "@bodash/ui/components/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { deleteScan } from "@/app/actions"
 import { CopyButton } from "@/components/copy-button"
 import { PageHeader } from "@/components/page-header"
@@ -14,7 +14,7 @@ import { connectors } from "@/lib/plugins"
 
 export const metadata = { title: "Repositories" }
 
-const RESCAN = "/mcp__devportal__scan-repo"
+const RESCAN = "/mcp__bodash__scan-repo"
 
 function FreshnessBadge({ f }: { f: Freshness }) {
   if (f.stale)

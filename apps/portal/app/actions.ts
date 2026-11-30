@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
-import { DEMO_SCAN_RESULT } from "@devportal/core"
-import type { RepoScope } from "@devportal/core"
-import { instantiateTemplate, setViewScope as saveViewScope, store, submitScan } from "@/lib/gateway"
+import { DEMO_SCAN_RESULT } from "@bodash/core"
+import type { RepoScope } from "@bodash/core"
+import type { DashboardItem } from "@bodash/core"
+import { instantiateTemplate, pinView as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinView as unpin } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
 export async function saveCredentials(formData: FormData) {
@@ -69,10 +70,31 @@ export async function setDismissed(formData: FormData) {
   revalidatePath("/", "layout")
 }
 
-/** Removes a view from the dashboard; stays on the current page unless `redirectTo` is set (e.g. when on the view itself). */
+/** Removes a saved view (and its card); stays on the current page unless `redirectTo` is set (e.g. when on the view itself). */
 export async function deleteView(formData: FormData) {
   await store.deleteView(String(formData.get("viewId")))
   revalidatePath("/", "layout")
   const to = formData.get("redirectTo")
   if (typeof to === "string" && to.startsWith("/")) redirect(to)
+}
+
+// ---- main dashboard (cards) -------------------------------------------------------
+
+/** Puts a view's card on the dashboard. */
+export async function pinView(formData: FormData) {
+  const result = await pin(String(formData.get("viewId")))
+  if ("errors" in result) throw new Error(result.errors.join("\n"))
+  revalidatePath("/", "layout")
+}
+
+/** Takes a view's card off the dashboard; the view stays. */
+export async function unpinView(formData: FormData) {
+  await unpin(String(formData.get("viewId")))
+  revalidatePath("/", "layout")
+}
+
+/** Positions after drag / resize. No revalidate — the grid already shows the new layout. */
+export async function saveDashboardLayout(items: DashboardItem[]) {
+  const result = await saveLayout({ items })
+  if ("errors" in result) throw new Error(result.errors.join("\n"))
 }

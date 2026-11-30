@@ -2,11 +2,11 @@ import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
   transpilePackages: [
-    "@devportal/ui",
-    "@devportal/core",
-    "@devportal/ui-blocks",
-    "@devportal/connector-github",
-    "@devportal/connector-vercel",
+    "@bodash/ui",
+    "@bodash/core",
+    "@bodash/ui-blocks",
+    "@bodash/connector-github",
+    "@bodash/connector-vercel",
   ],
   // Old onboarding / add-repository links (CLI, plugin, MCP) → Repositories › Add repository.
   async redirects() {

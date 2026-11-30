@@ -1,9 +1,9 @@
 {
-  "name": "@devportal/core",
+  "name": "@bodash/core",
   "version": "0.0.0",
   "type": "module",
   "private": true,
-  "description": "DevPortal core: entity/view/scan schemas, connector & block contracts, registries, prompts, store. No React, no AI.",
+  "description": "BoDash core: entity/view/scan schemas, connector & block contracts, registries, prompts, store. No React, no AI.",
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server/index.ts"
@@ -15,7 +15,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@devportal/typescript-config": "workspace:*",
+    "@bodash/typescript-config": "workspace:*",
     "@types/node": "^20",
     "typescript": "^5"
   }

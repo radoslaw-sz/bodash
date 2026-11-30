@@ -1,6 +1,6 @@
 import Link from "next/link"
-import { Badge } from "@devportal/ui/components/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
+import { Badge } from "@bodash/ui/components/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { PageHeader } from "@/components/page-header"
 import { getCatalog, listPrompts } from "@/lib/gateway"
 

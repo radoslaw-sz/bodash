@@ -1,6 +1,6 @@
 import Link from "next/link"
-import { findWorkspaceRoot } from "@devportal/core/server"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
+import { findWorkspaceRoot } from "@bodash/core/server"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { CopyButton } from "@/components/copy-button"
 
 /** Shell/slash commands, one per line, each with its own copy button. */
@@ -25,12 +25,12 @@ export function HowToScan() {
       <Card size="sm">
         <CardHeader>
           <CardTitle>MCP</CardTitle>
-          <CardDescription>In the repo to scan, with the devportal MCP server enabled:</CardDescription>
+          <CardDescription>In the repo to scan, with the bodash MCP server enabled:</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">
-          <Code>/mcp__devportal__scan-repo</Code>
+          <Code>/mcp__bodash__scan-repo</Code>
           <p className="text-xs text-muted-foreground">
-            or just ask "Scan this repo for DevPortal". Prompt:{" "}
+            or just ask "Scan this repo for BoDash". Prompt:{" "}
             <Link className="underline" href="/api/prompts/scan-repo">scan-repo</Link>
           </p>
         </CardContent>
@@ -41,7 +41,7 @@ export function HowToScan() {
           <CardDescription>Install once, works in every repo (MCP + skill):</CardDescription>
         </CardHeader>
         <CardContent>
-          <Code>{`/plugin marketplace add ${root}\n/plugin install devportal@devportal`}</Code>
+          <Code>{`/plugin marketplace add ${root}\n/plugin install bodash@bodash`}</Code>
         </CardContent>
       </Card>
       <Card size="sm">
@@ -50,7 +50,7 @@ export function HowToScan() {
           <CardDescription>Runs <code>claude -p</code> with a JSON schema and submits the result:</CardDescription>
         </CardHeader>
         <CardContent>
-          <Code>{`pnpm --dir ${root} devportal scan <repo-dir>`}</Code>
+          <Code>{`pnpm --dir ${root} bodash scan <repo-dir>`}</Code>
         </CardContent>
       </Card>
     </div>

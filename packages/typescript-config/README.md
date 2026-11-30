@@ -1,3 +1,3 @@
-# `@devportal/typescript-config`
+# `@bodash/typescript-config`
 
 Shared typescript configuration for the workspace.

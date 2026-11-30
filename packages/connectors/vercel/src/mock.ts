@@ -1,4 +1,4 @@
-import type { Deployment, Project } from "@devportal/core"
+import type { Deployment, Project } from "@bodash/core"
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 

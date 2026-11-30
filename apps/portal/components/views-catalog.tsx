@@ -1,10 +1,10 @@
 import Link from "next/link"
 import { Check } from "lucide-react"
-import type { ViewSpecInput } from "@devportal/core"
-import { Badge } from "@devportal/ui/components/badge"
-import { Button } from "@devportal/ui/components/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
-import { cn } from "@devportal/ui/lib/utils"
+import type { ViewSpecInput } from "@bodash/core"
+import { Badge } from "@bodash/ui/components/badge"
+import { Button } from "@bodash/ui/components/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
+import { cn } from "@bodash/ui/lib/utils"
 import { PageHeader } from "@/components/page-header"
 import { TemplateActions } from "@/components/template-actions"
 import { RequirementChips } from "@/components/view-requirements"
@@ -58,7 +58,7 @@ function ViewTile({ template, repos, instances, requires }: TemplateRow) {
           ))}
         </div>
         <RequirementChips requirements={requires} />
-        <div className="flex justify-end">
+        <div className="flex pt-3">
           <TemplateActions templateId={template.id} title={template.title} repos={repos} instances={instances} dismissible />
         </div>
       </CardContent>

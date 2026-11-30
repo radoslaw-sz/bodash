@@ -1,7 +1,7 @@
-import type { CatalogConnector } from "@devportal/core"
-import { Button } from "@devportal/ui/components/button"
-import { Input } from "@devportal/ui/components/input"
-import { Label } from "@devportal/ui/components/label"
+import type { CatalogConnector } from "@bodash/core"
+import { Button } from "@bodash/ui/components/button"
+import { Input } from "@bodash/ui/components/input"
+import { Label } from "@bodash/ui/components/label"
 import { saveCredentials } from "@/app/actions"
 
 /** Generated from the connector manifest's `credentials` fields. Secrets never go through the AI. Grows to fill a flex column parent. */

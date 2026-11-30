@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { Check, Copy } from "lucide-react"
-import { Button } from "@devportal/ui/components/button"
-import { cn } from "@devportal/ui/lib/utils"
+import { Button } from "@bodash/ui/components/button"
+import { cn } from "@bodash/ui/lib/utils"
 
 export function CopyButton({ value, className }: { value: string; className?: string }) {
   const [copied, setCopied] = useState(false)

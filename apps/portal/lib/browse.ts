@@ -1,6 +1,6 @@
 import "server-only"
 
-import type { Catalog, CatalogConnector, ConnectorProposal, DiscoveredConnector, RepoScope, Repository, ViewSpec, ViewSpecInput } from "@devportal/core"
+import type { Catalog, CatalogConnector, ConnectorProposal, DiscoveredConnector, RepoScope, Repository, ViewSpec, ViewSpecInput } from "@bodash/core"
 import type { BadgeStatus } from "@/components/status-badge"
 import type { TemplateRepo } from "@/components/template-actions"
 import {

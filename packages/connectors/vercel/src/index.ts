@@ -1,4 +1,4 @@
-import { defineConnector, type Entity } from "@devportal/core"
+import { defineConnector, type Entity } from "@bodash/core"
 import { fetchDeployments, fetchProjects } from "./live"
 import { deployments, projects } from "./mock"
 
@@ -37,6 +37,14 @@ export const vercelConnector = defineConnector({
         title: "Vercel deployments",
         description: "Projects, production health and the deployment feed.",
         createdBy: "template",
+        card: {
+          size: { w: 4, h: 4 },
+          widgets: [
+            { id: "building", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Building", where: { field: "status", in: ["building", "queued"] } }, layout: { w: 6 } },
+            { id: "errors", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Failed deploys", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
+            { id: "deployments", block: "deployment-list", source: { connector: "vercel", resource: "deployments" }, props: { limit: 3 }, layout: { w: 12 } },
+          ],
+        },
         widgets: [
           { id: "prod-ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Production deploys", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 3 } },
           { id: "building", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Building", where: { field: "status", in: ["building", "queued"] } }, layout: { w: 3 } },
@@ -51,6 +59,14 @@ export const vercelConnector = defineConnector({
         title: "Production releases",
         description: "Production deployments only — what is live and what failed to ship.",
         createdBy: "template",
+        card: {
+          size: { w: 4, h: 4 },
+          widgets: [
+            { id: "ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Shipped", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 6 } },
+            { id: "failed", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Failed", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
+            { id: "releases", block: "deployment-list", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { limit: 3 }, layout: { w: 12 } },
+          ],
+        },
         widgets: [
           { id: "ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Shipped", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 4 } },
           { id: "failed", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Failed", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 4 } },
@@ -63,6 +79,13 @@ export const vercelConnector = defineConnector({
         title: "Preview deployments",
         description: "Branch previews — handy during code review.",
         createdBy: "template",
+        card: {
+          size: { w: 4, h: 3 },
+          widgets: [
+            { id: "count", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Previews" }, layout: { w: 6 } },
+            { id: "broken", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Broken previews", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
+          ],
+        },
         widgets: [
           { id: "count", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Previews" }, layout: { w: 6 } },
           { id: "broken", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Broken previews", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },

@@ -1,5 +1,5 @@
 {
-  "name": "@devportal/connector-vercel",
+  "name": "@bodash/connector-vercel",
   "version": "0.0.0",
   "type": "module",
   "private": true,
@@ -10,10 +10,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@devportal/core": "workspace:*"
+    "@bodash/core": "workspace:*"
   },
   "devDependencies": {
-    "@devportal/typescript-config": "workspace:*",
+    "@bodash/typescript-config": "workspace:*",
     "typescript": "^5"
   }
 }

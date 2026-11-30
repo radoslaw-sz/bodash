@@ -1,4 +1,4 @@
-# DevPortal — project vision
+# BoDash — project vision
 
 ## Overview (original brief)
 
@@ -24,8 +24,8 @@ The Portal itself **does not use AI**. It is a **gateway for AI** (MCP-style) th
 
 ## Onboarding flow
 
-1. Discovery: the agent fetches `scan-repo` (prompt + `ScanResult` JSON Schema), scans the repo locally (read-only) and sends back JSON. Channels: the Claude Code plugin (`devportal-scan` skill + MCP, works in any repo), plain MCP (Claude Code / Cursor), and the headless CLI `devportal scan <dir>` (`claude -p --json-schema`). Scans are per repo (`repo.id`); the Portal merges them into "discovery".
-2. The Portal validates the result deterministically (schema, secret detection) and shows integrations as `connected` / `available` (a connector exists) / `proposed` (no connector yet; the agent attached a spec: credentials, resources → entities, docs). A proposal becomes code via the `build-connector` prompt, run inside the devportal repo.
+1. Discovery: the agent fetches `scan-repo` (prompt + `ScanResult` JSON Schema), scans the repo locally (read-only) and sends back JSON. Channels: the Claude Code plugin (`bodash-scan` skill + MCP, works in any repo), plain MCP (Claude Code / Cursor), and the headless CLI `bodash scan <dir>` (`claude -p --json-schema`). Scans are per repo (`repo.id`); the Portal merges them into "discovery".
+2. The Portal validates the result deterministically (schema, secret detection) and shows integrations as `connected` / `available` (a connector exists) / `proposed` (no connector yet; the agent attached a spec: credentials, resources → entities, docs). A proposal becomes code via the `build-connector` prompt, run inside the bodash repo.
 3. The user enters keys in a Portal form.
 4. Claude Code: `get_prompt("suggest-views")` + `list_catalog()` → `create_view(...)`.
 

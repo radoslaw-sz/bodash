@@ -4,7 +4,7 @@ import type { EntityKind } from "./entities"
 /**
  * Block = UI building piece (deployment list, pipeline runs, stat card…).
  * The manifest is framework-agnostic; the React component lives in
- * `@devportal/ui-blocks`.
+ * `@bodash/ui-blocks`.
  */
 export interface BlockManifest<P extends z.ZodType = z.ZodType> {
   id: string

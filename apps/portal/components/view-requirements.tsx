@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { CircleDashed, PlugZap } from "lucide-react"
-import { Badge } from "@devportal/ui/components/badge"
-import { cn } from "@devportal/ui/lib/utils"
+import { Badge } from "@bodash/ui/components/badge"
+import { cn } from "@bodash/ui/lib/utils"
 import { CredentialsForm } from "@/components/credentials-form"
 import type { ViewRequirement } from "@/lib/gateway"
 

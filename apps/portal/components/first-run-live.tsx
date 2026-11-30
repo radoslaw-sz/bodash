@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Check, Loader2 } from "lucide-react"
-import type { ScanProgress, ScanResult } from "@devportal/core"
-import { Button } from "@devportal/ui/components/button"
-import { cn } from "@devportal/ui/lib/utils"
+import type { ScanProgress, ScanResult } from "@bodash/core"
+import { Button } from "@bodash/ui/components/button"
+import { cn } from "@bodash/ui/lib/utils"
 import { loadDemoScan } from "@/app/actions"
 import { ScanProgressCard } from "@/components/scan-progress"
 

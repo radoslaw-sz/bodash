@@ -53,7 +53,7 @@
 }
 
 /*
- * Switchboard theme — ink-navy neutrals, one amber "signal" colour.
+ * BoDash theme — ink-navy neutrals, one amber "signal" colour.
  * --signal means "live / connected via MCP / AI is acting" and nothing else.
  * Status colours (--success/--warning/--info/--destructive) are text-safe on
  * the background; use them as `text-success`, `bg-success/10`, `bg-success`.
@@ -148,5 +148,29 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Main dashboard grid (react-grid-layout) in theme colours. */
+@layer components {
+  .dashboard-grid .react-grid-item.react-grid-placeholder {
+    background: color-mix(in oklab, var(--signal) 18%, transparent);
+    border: 1px dashed var(--signal);
+    border-radius: var(--radius-xl);
+    opacity: 1;
+  }
+  .dashboard-grid .react-grid-item.react-draggable-dragging {
+    z-index: 10;
+    box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.35);
+  }
+  .dashboard-grid .react-grid-item > .react-resizable-handle {
+    opacity: 0;
+    transition: opacity 150ms;
+  }
+  .dashboard-grid .react-grid-item:hover > .react-resizable-handle {
+    opacity: 0.6;
+  }
+  .dark .dashboard-grid .react-grid-item > .react-resizable-handle::after {
+    border-color: var(--muted-foreground);
   }
 }

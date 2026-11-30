@@ -1,4 +1,4 @@
-import { cn } from "@devportal/ui/lib/utils"
+import { cn } from "@bodash/ui/lib/utils"
 
 /*
  * Visual identity of a scanned repository: a stable hue + monogram, reused on the

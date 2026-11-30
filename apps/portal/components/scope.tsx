@@ -1,7 +1,7 @@
 import { FolderGit2 } from "lucide-react"
-import type { RepoScope, Repository } from "@devportal/core"
-import { Button } from "@devportal/ui/components/button"
-import { cn } from "@devportal/ui/lib/utils"
+import type { RepoScope, Repository } from "@bodash/core"
+import { Button } from "@bodash/ui/components/button"
+import { cn } from "@bodash/ui/lib/utils"
 import { RepoMark, RepoSources } from "@/components/repo-identity"
 
 type RepoRef = Pick<Repository, "id" | "name">

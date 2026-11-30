@@ -1,5 +1,5 @@
-import { LogoMark } from "@devportal/ui/components/logo"
-import { Button } from "@devportal/ui/components/button"
+import { LogoMark } from "@bodash/ui/components/logo"
+import { Button } from "@bodash/ui/components/button"
 import { skipOnboarding } from "@/app/actions"
 import { FirstRunLive } from "@/components/first-run-live"
 import { HowToScan } from "@/components/how-to-scan"
@@ -20,7 +20,7 @@ export async function FirstRun() {
               </Button>
             </form>
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight">Welcome to DevPortal</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">Welcome to BoDash</h1>
           <p className="max-w-2xl text-muted-foreground">
             The Portal has no AI inside — discovery is done by your AI agent. Scan a repository with one of the options
             below; the dashboard unlocks as soon as the first scan result arrives — or skip and set things up later.

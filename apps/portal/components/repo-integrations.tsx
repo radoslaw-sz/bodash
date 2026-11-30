@@ -1,8 +1,8 @@
 import Link from "next/link"
 import { CheckCircle2, Hammer } from "lucide-react"
-import type { DiscoveredConnector, DiscoveryUsage } from "@devportal/core"
-import { Badge } from "@devportal/ui/components/badge"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@devportal/ui/components/card"
+import type { DiscoveredConnector, DiscoveryUsage } from "@bodash/core"
+import { Badge } from "@bodash/ui/components/badge"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { Capabilities } from "@/components/capabilities"
 import { CredentialsForm } from "@/components/credentials-form"
 import { DismissButton, HiddenSuggestions } from "@/components/dismiss-button"
@@ -124,7 +124,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
         </div>
       </Section>
 
-      <Section title="New connectors proposed" hint="The Portal has no connector for these yet — the scan proposed one. Build it from the devportal repo with your AI agent." count={proposed.length}>
+      <Section title="New connectors proposed" hint="The Portal has no connector for these yet — the scan proposed one. Build it from the bodash repo with your AI agent." count={proposed.length}>
         <div className="space-y-3">
           {proposed.map((c) => {
             const p = c.proposal!
@@ -154,7 +154,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Hammer className="size-3.5" /> Build it</div>
-                    <Code>/mcp__devportal__build-connector {c.id}</Code>
+                    <Code>/mcp__bodash__build-connector {c.id}</Code>
                   </div>
                 </CardContent>
               </Card>
@@ -176,7 +176,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
 
       <HiddenSuggestions kind="integrations" items={hidden} />
 
-      <Section title="Views for this repository" hint="Sample data until the integration is connected. Add for this repository or for all of them." count={templates.length}>
+      <Section title="Views for this repository" hint="Sample data until the integration is connected. Pick repositories on the view once it is on the dashboard." count={templates.length}>
         <div className="space-y-2">
           {templates.map(({ template: t, repos: from, instances, requires }) => (
             <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card px-3 py-2">

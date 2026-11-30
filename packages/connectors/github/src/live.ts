@@ -1,4 +1,4 @@
-import type { Commit, PipelineRun, PullRequest } from "@devportal/core"
+import type { Commit, PipelineRun, PullRequest } from "@bodash/core"
 
 /** Live GitHub REST API client. Maps responses onto core entities. */
 

@@ -29,7 +29,7 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL) {
     try {
       res = await fetch(`${base}${path}`, { ...init, headers: { "content-type": "application/json", ...init?.headers } })
     } catch {
-      throw new PortalError(`DevPortal is not reachable at ${base}. Start it with \`pnpm dev\` in the devportal repo.`, 0, null)
+      throw new PortalError(`BoDash is not reachable at ${base}. Start it with \`pnpm dev\` in the bodash repo.`, 0, null)
     }
     const body = res.status === 204 ? ("ok" as T) : ((await res.json().catch(() => ({}))) as T)
     return { ok: res.ok, status: res.status, body }

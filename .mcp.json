@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "devportal": {
+    "bodash": {
       "command": "node",
       "args": ["apps/mcp/node_modules/tsx/dist/cli.mjs", "apps/mcp/src/index.ts"],
       "env": {
-        "DEVPORTAL_URL": "http://localhost:3000"
+        "BODASH_URL": "http://localhost:3000"
       }
     }
   }

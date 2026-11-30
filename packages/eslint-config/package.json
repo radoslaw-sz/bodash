@@ -1,5 +1,5 @@
 {
-  "name": "@devportal/eslint-config",
+  "name": "@bodash/eslint-config",
   "version": "0.0.0",
   "type": "module",
   "private": true,

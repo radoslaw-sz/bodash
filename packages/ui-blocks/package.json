@@ -1,5 +1,5 @@
 {
-  "name": "@devportal/ui-blocks",
+  "name": "@bodash/ui-blocks",
   "version": "0.0.0",
   "type": "module",
   "private": true,
@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@devportal/core": "workspace:*",
-    "@devportal/ui": "workspace:*",
+    "@bodash/core": "workspace:*",
+    "@bodash/ui": "workspace:*",
     "lucide-react": "^1.82.0",
     "zod": "^4.6.7"
   },
@@ -20,7 +20,7 @@
     "react": "^19"
   },
   "devDependencies": {
-    "@devportal/typescript-config": "workspace:*",
+    "@bodash/typescript-config": "workspace:*",
     "@types/react": "^19",
     "react": "19.3.1",
     "typescript": "^5"

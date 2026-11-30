@@ -1,4 +1,4 @@
-import type { Commit, PipelineRun, PullRequest } from "@devportal/core"
+import type { Commit, PipelineRun, PullRequest } from "@bodash/core"
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const REPO = "acme/storefront"

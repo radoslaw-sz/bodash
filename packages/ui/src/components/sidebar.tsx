@@ -2,26 +2,26 @@
 
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "@devportal/ui/lib/utils"
+import { cn } from "@bodash/ui/lib/utils"
 import { Slot } from "radix-ui"
 
-import { useIsMobile } from "@devportal/ui/hooks/use-mobile"
-import { Button } from "@devportal/ui/components/button"
-import { Input } from "@devportal/ui/components/input"
-import { Separator } from "@devportal/ui/components/separator"
+import { useIsMobile } from "@bodash/ui/hooks/use-mobile"
+import { Button } from "@bodash/ui/components/button"
+import { Input } from "@bodash/ui/components/input"
+import { Separator } from "@bodash/ui/components/separator"
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@devportal/ui/components/sheet"
-import { Skeleton } from "@devportal/ui/components/skeleton"
+} from "@bodash/ui/components/sheet"
+import { Skeleton } from "@bodash/ui/components/skeleton"
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@devportal/ui/components/tooltip"
+} from "@bodash/ui/components/tooltip"
 import { PanelLeftIcon } from "lucide-react"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"

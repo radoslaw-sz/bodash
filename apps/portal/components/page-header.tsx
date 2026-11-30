@@ -1,5 +1,5 @@
-import { Separator } from "@devportal/ui/components/separator"
-import { SidebarTrigger } from "@devportal/ui/components/sidebar"
+import { Separator } from "@bodash/ui/components/separator"
+import { SidebarTrigger } from "@bodash/ui/components/sidebar"
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   return (

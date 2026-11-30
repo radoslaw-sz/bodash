@@ -1,8 +1,8 @@
 {
-  "extends": "@devportal/typescript-config/react-library.json",
+  "extends": "@bodash/typescript-config/react-library.json",
   "compilerOptions": {
     "paths": {
-      "@devportal/ui/*": ["./src/*"]
+      "@bodash/ui/*": ["./src/*"]
     }
   },
   "include": ["."],

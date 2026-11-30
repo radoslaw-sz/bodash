@@ -1,4 +1,4 @@
-import type { Deployment, Project } from "@devportal/core"
+import type { Deployment, Project } from "@bodash/core"
 
 /** Live Vercel REST API client. Maps responses onto core entities. */
 

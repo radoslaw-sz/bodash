@@ -11,10 +11,10 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@devportal/ui/components",
-    "utils": "@devportal/ui/lib/utils",
-    "hooks": "@devportal/ui/hooks",
-    "lib": "@devportal/ui/lib",
-    "ui": "@devportal/ui/components"
+    "components": "@bodash/ui/components",
+    "utils": "@bodash/ui/lib/utils",
+    "hooks": "@bodash/ui/hooks",
+    "lib": "@bodash/ui/lib",
+    "ui": "@bodash/ui/components"
   }
 }

@@ -1,22 +1,22 @@
 {
-  "name": "@devportal/cli",
+  "name": "@bodash/cli",
   "version": "0.0.0",
   "type": "module",
   "private": true,
-  "description": "devportal CLI — headless discovery: runs `claude -p` with the Portal's scan prompt + JSON schema and submits the result.",
+  "description": "bodash CLI — headless discovery: runs `claude -p` with the Portal's scan prompt + JSON schema and submits the result.",
   "bin": {
-    "devportal": "./bin/devportal.mjs"
+    "bodash": "./bin/bodash.mjs"
   },
   "scripts": {
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@devportal/core": "workspace:*",
+    "@bodash/core": "workspace:*",
     "tsx": "^4.23.15"
   },
   "devDependencies": {
-    "@devportal/typescript-config": "workspace:*",
+    "@bodash/typescript-config": "workspace:*",
     "@types/node": "^20",
     "typescript": "^5"
   }

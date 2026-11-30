@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * DevPortal MCP server.
+ * BoDash MCP server.
  *
  * The Portal is the source of truth; this server only translates MCP tool
  * calls into Portal HTTP API calls. No AI logic and no state here.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
-import { createPortalClient, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, ViewSpecSchema, type PortalResponse } from "@devportal/core"
+import { createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, ViewSpecSchema, type PortalResponse } from "@bodash/core"
 import { z } from "zod"
 
-const portal = createPortalClient(process.env.DEVPORTAL_URL)
+const portal = createPortalClient(process.env.BODASH_URL)
 const PORTAL = portal.baseUrl
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean }
@@ -30,14 +30,15 @@ async function call(fn: () => Promise<PortalResponse>): Promise<ToolResult> {
 }
 
 const server = new McpServer(
-  { name: "devportal", version: "0.0.1" },
+  { name: "bodash", version: "0.0.1" },
   {
     instructions:
-      "DevPortal is a developer dashboard configured by you. It never runs AI itself. " +
+      "BoDash is a developer dashboard configured by you. It never runs AI itself. " +
       "Discovery/onboarding: get_prompt('scan-repo') → follow it, calling report_scan_progress after each step → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
-      "Connectors the Portal does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the devportal repo. " +
+      "Connectors the Portal does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the bodash repo. " +
       "Each widget reads from repositories via source.repos ('*' or ids from list_repositories; view.scope.repos is the default) — views can mix repositories; leave repo/project params out, the Portal fills them per repository. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
+      "Every view has a short version (`card`: 1–3 compact widgets) shown on the main dashboard at / — put it there with update_dashboard (pin), arrange cards with update_dashboard (layout). " +
       `Views are visible at ${PORTAL}/views/<id>.`,
   },
 )
@@ -47,8 +48,8 @@ const server = new McpServer(
 server.registerTool(
   "get_prompt",
   {
-    title: "Get a DevPortal task prompt",
-    description: `Returns instructions for a DevPortal task. Available: ${PROMPTS.map(
+    title: "Get a BoDash task prompt",
+    description: `Returns instructions for a BoDash task. Available: ${PROMPTS.map(
       (p) => `${p.name} (${p.description}${p.args?.length ? ` Args: ${p.args.map((a) => `${a.name} — ${a.description}`).join("; ")}` : ""})`,
     ).join("; ")}`,
     inputSchema: {
@@ -207,6 +208,39 @@ server.registerTool(
   async ({ id }) => call(() => portal.del(`/api/views/${encodeURIComponent(id)}`)),
 )
 
+// ---- main dashboard (cards) --------------------------------------------------
+
+server.registerTool(
+  "get_dashboard",
+  {
+    title: "Get the main dashboard",
+    description: "Cards on the main dashboard: one per pinned view, positioned on a 12-column grid (x, y, w, h; a row is ~80px).",
+    inputSchema: {},
+  },
+  async () => call(() => portal.get("/api/dashboard")),
+)
+
+server.registerTool(
+  "update_dashboard",
+  {
+    title: "Change the main dashboard",
+    description:
+      "pin: put a view's card on the dashboard (first free slot, sized by the view's card.size). unpin: remove the card (the view stays). " +
+      "layout: replace all positions — send every card you want to keep (fetch get_dashboard first).",
+    inputSchema: {
+      pin: z.string().optional().describe("View id whose card to add"),
+      unpin: z.string().optional().describe("View id whose card to remove"),
+      layout: z.array(DashboardItemSchema).optional().describe("Full layout replacing the current one"),
+    },
+  },
+  async ({ pin, unpin, layout }) => {
+    if (layout) return call(() => portal.put("/api/dashboard", { items: layout }))
+    if (pin) return call(() => portal.post("/api/dashboard", { viewId: pin, action: "pin" }))
+    if (unpin) return call(() => portal.post("/api/dashboard", { viewId: unpin, action: "unpin" }))
+    return text("Pass one of: pin, unpin, layout.", true)
+  },
+)
+
 // ---- MCP prompts (show up as slash commands in Claude Code) -----------------
 
 for (const p of PROMPTS) {
@@ -218,7 +252,7 @@ for (const p of PROMPTS) {
     try {
       promptText = await portal.prompt(p.name, args)
     } catch (err) {
-      promptText = `DevPortal error: ${err instanceof PortalError ? err.message : String(err)}`
+      promptText = `BoDash error: ${err instanceof PortalError ? err.message : String(err)}`
     }
     return { messages: [{ role: "user" as const, content: { type: "text" as const, text: promptText } }] }
   })

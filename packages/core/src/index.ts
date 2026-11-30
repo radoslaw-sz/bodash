@@ -1,5 +1,6 @@
 export * from "./entities"
 export * from "./view"
+export * from "./dashboard"
 export * from "./repository"
 export * from "./binding"
 export * from "./scan"
