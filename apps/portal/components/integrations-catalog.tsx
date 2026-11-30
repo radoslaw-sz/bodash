@@ -25,7 +25,7 @@ function IntegrationAction({ i }: { i: BrowseIntegration }) {
     )
   if (i.proposal)
     return (
-      <Button asChild size="sm" variant="outline">
+      <Button asChild size="sm">
         <Link href={`/api/prompts/build-connector?id=${encodeURIComponent(i.id)}`}>
           <Hammer data-icon="inline-start" /> Build connector
         </Link>

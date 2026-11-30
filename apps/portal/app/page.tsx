@@ -26,7 +26,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
         title="Dashboard"
         description="Cards from your views — drag by the handle, resize from the corner. Open a card for the full view."
         actions={
-          <Button asChild size="sm" variant="outline">
+          <Button asChild size="sm">
             <Link href="/views"><Plus data-icon="inline-start" /> Add view</Link>
           </Button>
         }
@@ -62,7 +62,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
                 : "No views yet. Add a suggested view or ask your AI agent to create one — its card lands here."}
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button asChild size="sm" variant={views.length ? "outline" : "default"}>
+              <Button asChild size="sm">
                 <Link href="/views"><Plus data-icon="inline-start" /> Browse views</Link>
               </Button>
               <Button asChild size="sm" variant="outline">
@@ -79,7 +79,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
               {unpinned.map((v) => (
                 <form key={v.id} action={pinCard}>
                   <input type="hidden" name="viewId" value={v.id} />
-                  <Button type="submit" size="sm" variant="outline">
+                  <Button type="submit" size="sm">
                     <Plus data-icon="inline-start" /> {v.title}
                   </Button>
                 </form>

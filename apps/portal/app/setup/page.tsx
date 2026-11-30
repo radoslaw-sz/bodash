@@ -73,7 +73,7 @@ export default async function SetupPage() {
             ) : (
               <Empty>No repository scanned yet. A scan finds the integrations a repository uses and suggests views for it.</Empty>
             )}
-            <Button asChild size="sm" variant={repos.length ? "outline" : "default"} className="mt-auto self-start">
+            <Button asChild size="sm" className="mt-auto self-start">
               <Link href="/repositories/add"><Plus data-icon="inline-start" /> Add repository</Link>
             </Button>
           </SummaryCard>
@@ -101,7 +101,7 @@ export default async function SetupPage() {
                 <p className="text-xs text-muted-foreground">Found in your repositories, not connected yet:</p>
                 <div className="flex flex-wrap gap-1.5">
                   {toConnect.map((c) => (
-                    <Button key={c.id} asChild size="sm" variant="outline">
+                    <Button key={c.id} asChild size="sm">
                       <Link href={`/connectors#${c.id}`}>Connect {c.name}</Link>
                     </Button>
                   ))}
@@ -133,7 +133,7 @@ export default async function SetupPage() {
             ) : (
               <Empty>No views yet.{suggested > 0 && ` ${suggested} suggested views are ready to preview.`}</Empty>
             )}
-            <Button asChild size="sm" variant={views.length ? "outline" : "default"} className="mt-auto self-start">
+            <Button asChild size="sm" className="mt-auto self-start">
               <Link href="/views">Browse views</Link>
             </Button>
           </SummaryCard>

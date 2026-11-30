@@ -1,9 +1,8 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { Check, Eye, LayoutDashboard } from "lucide-react"
+import { Check, Eye, LayoutGrid, PanelsTopLeft } from "lucide-react"
 import { ViewSpecSchema } from "@bodash/core"
 import { Button } from "@bodash/ui/components/button"
-import { pinCard } from "@/app/actions"
 import { AddViewDialog } from "@/components/add-view-dialog"
 import { PageHeader } from "@/components/page-header"
 import { RemoveViewButton } from "@/components/remove-view-button"
@@ -18,9 +17,11 @@ import { addViewOptions, findTemplate, getCatalog, getDashboard, getView, listVi
  * Each widget reads from its own scope (`source.scope`) or the view's
  * default scope. A template preview is pure sample data (no repositories) and
  * is added for all repositories; narrow them on the view once added.
+ * Two tabs (`?tab=`): the full view and its dashboard cards.
  */
 export default async function ViewPage(props: PageProps<"/views/[id]">) {
-  const { id } = await props.params
+  const [{ id }, { tab: rawTab }] = await Promise.all([props.params, props.searchParams])
+  const tab = rawTab === "cards" ? "cards" : "view"
 
   const saved = await getView(id)
   const templateId = saved ? templateIdOf(saved) : id
@@ -34,14 +35,14 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
   const pinned = pinnedCards.size > 0
   // A preview (template not on the dashboard yet) is mock data only — no repositories involved; live data once added.
   const [resolved, cards, dimensions] = await Promise.all([
-    resolveWidgets(view, { scope, catalog, sample: !saved }),
+    tab === "view" ? resolveWidgets(view, { scope, catalog, sample: !saved }) : [],
     resolveViewCards(view, { catalog, sample: !saved }),
     saved ? scopeDimensions(view, view.scope) : [],
   ])
-  // Template preview that is already on the dashboard → offer to open it.
-  const instances = !saved && template ? templateInstances(template.id, views) : []
-  const existing = instances[0]
-  const addOptions = !saved && template ? await addViewOptions(template.id) : undefined
+  // Views made from the same template: a preview offers to open one; both offer to add it again with another scope.
+  const instances = template ? templateInstances(template.id, views) : []
+  const existing = !saved ? instances[0] : undefined
+  const addOptions = template ? await addViewOptions(template.id) : undefined
 
   return (
     <>
@@ -51,14 +52,16 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
         actions={
           saved ? (
             <>
-              {/* Cards are pinned one by one below (or removed on the dashboard with X); removing the view removes its cards too. */}
-              {!pinned && (
-                <form action={pinCard}>
-                  <input type="hidden" name="viewId" value={view.id} />
-                  <Button size="sm" variant="outline" title="Put this view's main card on the dashboard">
-                    <LayoutDashboard data-icon="inline-start" /> Add card to dashboard
-                  </Button>
-                </form>
+              {/* Cards are pinned one by one on the "Dashboard cards" tab (or removed on the dashboard with X); removing the view removes its cards too. */}
+              {template && addOptions && (
+                <AddViewDialog
+                  templateId={template.id}
+                  title={view.title}
+                  dimensions={addOptions.dimensions}
+                  cards={addOptions.cards}
+                  instances={instances.map((v) => ({ id: v.id, scope: v.scope }))}
+                  open
+                />
               )}
               {/* A template view stays viewable after removal; an AI/user view is gone, so leave its page. */}
               <RemoveViewButton viewId={view.id} title={view.title} reAddable={!!template} pinned={!!pinned} redirectTo={template ? `/views/${template.id}` : "/"} />
@@ -84,6 +87,30 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
           )
         }
       />
+      <nav aria-label="View sections" className="px-6 pt-4">
+        <div className="inline-flex rounded-lg bg-muted p-1">
+          {[
+            { id: "view", label: "View", icon: PanelsTopLeft, count: undefined },
+            {
+              id: "cards",
+              label: "Dashboard cards",
+              icon: LayoutGrid,
+              count: saved ? `${pinnedCards.size}/${cards.length} pinned` : `${cards.length}`,
+            },
+          ].map(({ id: tabId, label, icon: Icon, count }) => (
+            <Link
+              key={tabId}
+              href={tabId === "view" ? `/views/${id}` : `/views/${id}?tab=${tabId}`}
+              aria-current={tab === tabId ? "page" : undefined}
+              title={tabId === "cards" ? `${cards.length} ${cards.length === 1 ? "card" : "cards"} available` : undefined}
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm"
+            >
+              <Icon className="size-4" /> {label}
+              {count && <span className="font-mono text-xs text-muted-foreground tabular-nums">{count}</span>}
+            </Link>
+          ))}
+        </div>
+      </nav>
       <div className="space-y-4 p-6">
         {saved ? (
           <ScopePicker viewId={view.id} dimensions={dimensions} scope={scope} />
@@ -92,33 +119,32 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
             <Eye className="size-4" /> Preview with sample data — add it to your dashboard, then pick its repositories to see live data from your connections.
           </p>
         )}
-        {saved && <ViewRequirements requirements={viewRequirements(view, catalog)} />}
-        <ViewWidgets resolved={resolved} />
-        <section id="cards" className="scroll-mt-6 space-y-3 pt-4">
-          <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b pb-2">
-            <h2 className="font-medium">Dashboard cards</h2>
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {saved ? `${pinnedCards.size} of ${cards.length} pinned` : `${cards.length} ${cards.length === 1 ? "card" : "cards"}`}
-            </span>
-          </header>
-          <p className="text-sm text-muted-foreground">
-            {saved
-              ? "Short versions of this view. Pin any of them to the dashboard and arrange them there."
-              : "Short versions of this view. “Add to dashboard” lets you pick which of them to pin (the main card is preselected) and the repositories."}{" "}
-            To add or change cards, ask your AI agent, e.g. <em>“add a card with failing runs to {view.title}”</em>.
-          </p>
-          <div className="grid gap-4 lg:grid-cols-12">
-            {cards.map((c) => (
-              <div
-                key={c.card.id}
-                className="lg:col-span-(--span)"
-                style={{ "--span": c.card.size.w, height: c.card.size.h * 80 + (c.card.size.h - 1) * 16 } as React.CSSProperties}
-              >
-                <ViewCard card={c} mode={saved ? "manage" : "preview"} pinned={pinnedCards.has(c.card.id)} />
-              </div>
-            ))}
-          </div>
-        </section>
+        {tab === "view" ? (
+          <>
+            {saved && <ViewRequirements requirements={viewRequirements(view, catalog)} />}
+            <ViewWidgets resolved={resolved} />
+          </>
+        ) : (
+          <section id="cards" className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              {saved
+                ? "Short versions of this view. Pin any of them to the dashboard and arrange them there."
+                : "Short versions of this view. “Add to dashboard” lets you pick which of them to pin (the main card is preselected) and the repositories."}{" "}
+              To add or change cards, ask your AI agent, e.g. <em>“add a card with failing runs to {view.title}”</em>.
+            </p>
+            <div className="grid gap-4 lg:grid-cols-12">
+              {cards.map((c) => (
+                <div
+                  key={c.card.id}
+                  className="lg:col-span-(--span)"
+                  style={{ "--span": c.card.size.w, height: c.card.size.h * 80 + (c.card.size.h - 1) * 16 } as React.CSSProperties}
+                >
+                  <ViewCard card={c} mode={saved ? "manage" : "preview"} pinned={pinnedCards.has(c.card.id)} />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </>
   )
