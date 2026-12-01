@@ -120,14 +120,14 @@ const SCOPE_RULES = `## Scope (what a widget reads from)
 - Native dimensions \`<connector>:<name>\` come from a connector's \`dimensions\` in the catalog (e.g. \`vercel:target\`: production / preview, \`github:workflow\`: workflow files like \`ci.yml\`). They filter only that connector's resources that take the matching param; other widgets ignore them (and say so). Prefer them over hard-coding the same filter in \`params\`.
 - A view may mix repositories (e.g. "open PRs across all repos" next to "deployments of the storefront") — pick the scope per widget.
 - Leave repo / project params OUT of widget sources: the Portal fills them per repository through each connector. Filters (branch, state, environment) go into params.
-- \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.
+- \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.`
 
-## Cards (short versions on the main dashboard)
+const CARD_RULES = `## Cards (short versions on the main dashboard)
 - Every view should define \`cards\`: one or more cards, each 1–3 compact widgets that answer "is anything wrong / what's new" at a glance — stat-cards, lists or tables with a small \`limit\` (≤5). Same source rules as the view's widgets; \`layout.w\` is relative to the card (stat cards 6 or 12, lists 12).
 - Each card has a kebab-case \`id\` unique within the view (the first is usually \`summary\`) and, for extra cards, a short \`title\` (e.g. "Failures") shown after the view title. The first card is the main one; add more only when they answer a different question (e.g. health vs. recent activity).
 - \`size\` is the card's initial size on the dashboard grid (12 columns, rows of ~80px), e.g. \`{ w: 4, h: 4 }\`; wide tables \`{ w: 6, h: 5 }\`.
 - Without \`cards\` the dashboard shows the view's stat-cards, or its first widget.
-- After creating a view, put a card on the dashboard with \`update_dashboard\` (\`pin\` + \`card\`; without \`card\` the first one) when the user wants it there. Several cards of one view can be pinned.`
+- A view is not on the dashboard by itself: after creating it, pin its main card with \`update_dashboard\` (\`pin\` + \`card\`; without \`card\` the first one) unless the user does not want it there. Several cards of one view can be pinned.`
 
 const suggestViews: PromptDefinition = {
   name: "suggest-views",
@@ -163,6 +163,8 @@ ${json(catalog.blocks.map((b) => ({ id: b.id, accepts: b.accepts, description: b
 
 ${SCOPE_RULES}
 
+${CARD_RULES}
+
 ## Rules
 - Only connectors present in the catalog can be used; "proposed" connectors do not exist yet — mention them as a next step instead.
 - A widget's block must accept the entity kind of its source resource.
@@ -178,13 +180,17 @@ const createView: PromptDefinition = {
 1. Decide which repositories each widget reads (list below): one, several or all (\`"*"\`). Ask if unclear.
 2. Pick connector resources that provide the needed entities (catalog below).
 3. Pick blocks that accept those entities. If no block fits, say so — do not invent block ids.
-4. Build a ViewSpec and call \`create_view\` (or \`update_view\` to change an existing one).
-5. Give the user the link: ${portalUrl}/views/<id>
+4. Design the view's \`cards\` (rules below): the first card is the main one; add more only when they answer a different question.
+5. Build the full ViewSpec (widgets + cards) and call \`create_view\` (or \`get_view\` → \`update_view\` to change an existing one — send the full spec, cards included). Fix any errors it returns and call it again.
+6. Put the view on the dashboard: \`update_dashboard\` with \`pin: <view id>\` (+ \`card: <card id>\`, default = the first card) — the main card unless the user said otherwise, extra cards only when asked. Skip this step if the user does not want it on the dashboard. To move or resize cards: \`get_dashboard\` → \`update_dashboard\` with the full \`layout\`.
+7. Give the user the link: ${portalUrl}/views/<id> (dashboard: ${portalUrl}/)
 
 ## Repositories
 ${repositories.length ? repositoriesJson(repositories) : "_None scanned yet — widgets only work with explicit params (e.g. repo: owner/name)._"}
 
 ${SCOPE_RULES}
+
+${CARD_RULES}
 
 Entities carry \`refs\` (e.g. JIRA keys in commit messages, commit SHAs on deployments); use them to relate data across connectors.
 
