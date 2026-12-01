@@ -33,6 +33,8 @@ export interface ContractSchemas {
   viewSpecUpdate: z.ZodType
   range: z.ZodType
   transform: z.ZodType
+  /** What save_sandbox_block accepts. */
+  sandboxBlock: z.ZodType
   /** Shown with view tool results when the schemas are not the Portal's own or differ from this build. */
   warning?: string
 }
@@ -40,7 +42,7 @@ export interface ContractSchemas {
 interface CatalogContract {
   version?: string
   schemaHash?: string
-  schemas?: { viewSpec?: Json; range?: Json; transform?: Json }
+  schemas?: { viewSpec?: Json; range?: Json; transform?: Json; sandboxBlock?: Json }
 }
 
 export function buildContract(remote: CatalogContract | undefined): ContractSchemas {
@@ -57,6 +59,8 @@ export function buildContract(remote: CatalogContract | undefined): ContractSche
     viewSpecUpdate: zodFromJson(withoutId(src.viewSpec)),
     range: zodFromJson(src.range),
     transform: zodFromJson(src.transform),
+    // Portals before sandbox blocks have no schema for them: the built-in one is used (the Portal still validates).
+    sandboxBlock: zodFromJson(remote?.schemas?.sandboxBlock ?? built.sandboxBlock),
     warning,
   }
 }
