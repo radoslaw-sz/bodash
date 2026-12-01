@@ -3,7 +3,7 @@ import { Button } from "@bodash/ui/components/button"
 import { Input } from "@bodash/ui/components/input"
 import { Label } from "@bodash/ui/components/label"
 import { saveCredentials } from "@/app/actions"
-import { isDemo } from "@/lib/demo"
+import { connectionsReadOnly } from "@/lib/store"
 
 /**
  * Generated from the connector manifest's `credentials` fields. Secrets never go through the AI. Grows to fill a flex column parent.
@@ -23,7 +23,8 @@ export function CredentialsForm({
   values?: Record<string, string>
   addAccount?: boolean
 }) {
-  if (isDemo()) return <p className="text-sm text-muted-foreground">This public demo uses sample data and does not accept tokens.</p>
+  const readOnly = connectionsReadOnly()
+  if (readOnly) return <p className="text-sm text-muted-foreground">{readOnly}</p>
   const prefix = `${connection?.id ?? (addAccount ? `${connector.id}-new` : connector.id)}`
   const secretKeys = new Set(connector.credentials.filter((f) => f.secret).map((f) => f.key))
   return (
