@@ -9,6 +9,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { FirstRun } from "@/components/first-run"
 import { ThemeProvider } from "@/components/theme-provider"
 import { appearanceClass } from "@/lib/appearance"
+import { isDemo } from "@/lib/demo"
 import { store } from "@/lib/gateway"
 
 const fontSans = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-sans" })
@@ -39,7 +40,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             ) : (
               <SidebarProvider className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700">
                 <AppSidebar />
-                <SidebarInset>{children}</SidebarInset>
+                <SidebarInset>
+                  {isDemo() && (
+                    <p className="border-b bg-signal/10 px-6 py-2 text-sm">
+                      Public demo · sample data for acme/storefront · read-only
+                    </p>
+                  )}
+                  {children}
+                </SidebarInset>
               </SidebarProvider>
             )}
           </TooltipProvider>

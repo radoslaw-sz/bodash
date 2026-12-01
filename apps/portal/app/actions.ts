@@ -5,7 +5,13 @@ import { redirect } from "next/navigation"
 import { DEMO_SCAN_RESULT } from "@bodash/core"
 import type { Scope } from "@bodash/core"
 import type { DashboardItem } from "@bodash/core"
+import { DemoReadOnlyError, isDemo } from "@/lib/demo"
 import { getDashboard, instantiateTemplate, invalidateView, nativeDimensionChoice, pickRepoConnection, saveAccount, pinCard as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinCard as unpin } from "@/lib/gateway"
+
+/** A mutating action on the public demo. The store refuses the write either way. */
+function denyDemo(): void {
+  if (isDemo()) throw new DemoReadOnlyError()
+}
 import { connectors } from "@/lib/plugins"
 
 /**
@@ -14,6 +20,7 @@ import { connectors } from "@/lib/plugins"
  * or connect the integration (neither) — see `saveAccount`.
  */
 export async function saveCredentials(formData: FormData) {
+  denyDemo()
   const connector = connectors.require(String(formData.get("connectorId")))
   const fields = Object.fromEntries(connector.manifest.credentials.map((f) => [f.key, String(formData.get(f.key) ?? "")]))
   await saveAccount({
@@ -33,30 +40,35 @@ export async function refreshView(viewId: string) {
 
 /** Remove a connection; repositories that used it fall back to the connector's remaining one. */
 export async function deleteConnection(connectionId: string) {
+  denyDemo()
   await store.deleteConnection(connectionId)
   revalidatePath("/", "layout")
 }
 
 /** Which connection reads a repository for one connector (`""` = back to the primary one). */
 export async function setRepoConnection(repoId: string, connectorId: string, connectionId: string) {
+  denyDemo()
   await pickRepoConnection(repoId, connectorId, connectionId || undefined)
   revalidatePath("/", "layout")
 }
 
 /** Leave the first-run screen without scanning; repositories can be added later from Repositories. */
 export async function skipOnboarding() {
+  denyDemo()
   await store.setOnboardingSkipped(true)
   revalidatePath("/", "layout")
   redirect("/")
 }
 
 export async function loadDemoScan() {
+  denyDemo()
   const result = await submitScan({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
   if (!result.ok) throw new Error(result.errors.join("\n"))
   // No revalidate: the first-run screen picks the scan up itself and transitions to the Overview.
 }
 
 export async function deleteScan(formData: FormData) {
+  denyDemo()
   const repoId = String(formData.get("repoId"))
   await Promise.all([store.deleteScan(repoId), store.deleteProgress(repoId)])
   revalidatePath("/", "layout")
@@ -76,6 +88,7 @@ export interface AddedView {
  * cards (`cards` omitted = its main card). The caller shows the toast and navigates.
  */
 export async function addTemplateView(templateId: string, opts: { scope?: Scope; cards?: string[] } = {}): Promise<AddedView> {
+  denyDemo()
   const { view, created } = await instantiateTemplate(templateId, opts.scope, { cards: opts.cards })
   const { items } = await getDashboard()
   revalidatePath("/", "layout")
@@ -84,12 +97,14 @@ export async function addTemplateView(templateId: string, opts: { scope?: Scope;
 
 /** Undo of "Add to dashboard": removes the view and its card. */
 export async function undoAddView(viewId: string) {
+  denyDemo()
   await store.deleteView(viewId)
   revalidatePath("/", "layout")
 }
 
 /** Default scope of a saved view, per dimension ('*' or [] = everything); widgets that set a dimension themselves keep theirs. */
 export async function setViewScope(viewId: string, patch: Scope) {
+  denyDemo()
   const result = await saveViewScope(viewId, Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, !v || !v.length ? "*" : v])))
   if ("errors" in result) throw new Error(result.errors.join("\n"))
   revalidatePath("/", "layout")
@@ -98,6 +113,7 @@ export async function setViewScope(viewId: string, patch: Scope) {
 // ---- dismissed suggestions --------------------------------------------------------
 
 export async function setDismissed(formData: FormData) {
+  denyDemo()
   const kind = formData.get("kind")
   if (kind !== "integrations" && kind !== "views") throw new Error("Unknown kind")
   await store.setDismissed(kind, String(formData.get("id")), formData.get("dismissed") === "1")
@@ -106,6 +122,7 @@ export async function setDismissed(formData: FormData) {
 
 /** Removes a saved view (and its card); stays on the current page unless `redirectTo` is set (e.g. when on the view itself). */
 export async function deleteView(formData: FormData) {
+  denyDemo()
   await store.deleteView(String(formData.get("viewId")))
   revalidatePath("/", "layout")
   const to = formData.get("redirectTo")
@@ -121,6 +138,7 @@ const cardIdOf = (formData: FormData) => {
 
 /** Puts one of a view's cards on the dashboard (`cardId` omitted = its main card). */
 export async function pinCard(formData: FormData) {
+  denyDemo()
   const result = await pin(String(formData.get("viewId")), cardIdOf(formData))
   if ("errors" in result) throw new Error(result.errors.join("\n"))
   revalidatePath("/", "layout")
@@ -128,12 +146,14 @@ export async function pinCard(formData: FormData) {
 
 /** Takes a card off the dashboard (`cardId` omitted = all of the view's cards); the view stays. */
 export async function unpinCard(formData: FormData) {
+  denyDemo()
   await unpin(String(formData.get("viewId")), cardIdOf(formData))
   revalidatePath("/", "layout")
 }
 
 /** Positions after drag / resize. No revalidate — the grid already shows the new layout. */
 export async function saveDashboardLayout(items: DashboardItem[]) {
+  denyDemo()
   const result = await saveLayout({ items })
   if ("errors" in result) throw new Error(result.errors.join("\n"))
 }

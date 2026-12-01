@@ -1,3 +1,4 @@
+import { demoDenied } from "@/lib/demo"
 import { store, submitScan } from "@/lib/gateway"
 
 export const dynamic = "force-dynamic"
@@ -10,6 +11,8 @@ export async function GET() {
 
 /** Submit a ScanResult (upsert by repo.id). 422 with fixable errors when invalid. */
 export async function POST(req: Request) {
+  const denied = demoDenied()
+  if (denied) return denied
   const body = await req.json().catch(() => undefined)
   if (body === undefined) return Response.json({ ok: false, errors: ["body must be JSON"] }, { status: 400 })
   const result = await submitScan(body)

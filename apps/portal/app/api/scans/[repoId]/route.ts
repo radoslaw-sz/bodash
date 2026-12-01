@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server"
+import { demoDenied } from "@/lib/demo"
 import { store } from "@/lib/gateway"
 
 export const dynamic = "force-dynamic"
@@ -10,6 +11,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/scans/[repo
 }
 
 export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/scans/[repoId]">) {
+  const denied = demoDenied()
+  if (denied) return denied
   const { repoId } = await ctx.params
   await store.deleteProgress(decodeURIComponent(repoId))
   return (await store.deleteScan(decodeURIComponent(repoId)))

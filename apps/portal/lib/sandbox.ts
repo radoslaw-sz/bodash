@@ -15,7 +15,8 @@ import {
   type ViewSpec,
   type Widget,
 } from "@bodash/core"
-import { createFileSandboxBlockStore, listViews } from "@bodash/core/server"
+import { createFileSandboxBlockStore, DemoReadOnlyError, listViews } from "@bodash/core/server"
+import { isDemo } from "./demo"
 import { compileSandboxBlock } from "@bodash/sandbox/compile"
 import { blockCssInput, runtimeHash } from "@bodash/sandbox/runtime"
 import { z } from "zod"
@@ -28,8 +29,23 @@ import { connectors } from "./plugins"
  * implementation (files in `.bodash/blocks` today).
  */
 
+/** No saved blocks on the public demo, and no way to compile one. */
+function readOnlySandboxStore(): SandboxBlockStore {
+  const deny = async (): Promise<never> => {
+    throw new DemoReadOnlyError()
+  }
+  return {
+    save: deny,
+    get: async () => undefined,
+    list: async () => [],
+    versions: async () => [],
+    removeVersion: deny,
+    remove: deny,
+  }
+}
+
 let blockStore: SandboxBlockStore | undefined
-export const getSandboxBlockStore = (): SandboxBlockStore => (blockStore ??= createFileSandboxBlockStore())
+export const getSandboxBlockStore = (): SandboxBlockStore => (blockStore ??= isDemo() ? readOnlySandboxStore() : createFileSandboxBlockStore())
 
 /** What widgets need to render sandbox frames (passed to blocks as `env.sandbox`). */
 export const sandboxEnv = () => ({ runtimeHash, origin: process.env.BODASH_SANDBOX_ORIGIN || undefined })

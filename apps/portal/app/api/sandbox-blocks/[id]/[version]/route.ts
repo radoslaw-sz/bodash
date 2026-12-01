@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server"
+import { demoDenied } from "@/lib/demo"
 import { getSandboxBlockStore, removeSandboxBlock } from "@/lib/sandbox"
 
 export const dynamic = "force-dynamic"
@@ -17,6 +18,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/sandbox-blo
 
 /** Deletes one version; refused (409) while a widget uses it. Its number is never handed out again. */
 export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/sandbox-blocks/[id]/[version]">) {
+  const denied = demoDenied()
+  if (denied) return denied
   const { id, version } = await ctx.params
   const v = versionOf(version)
   if (!v) return Response.json({ errors: ["version: a positive integer"] }, { status: 400 })
