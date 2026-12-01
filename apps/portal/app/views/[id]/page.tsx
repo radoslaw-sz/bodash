@@ -5,6 +5,7 @@ import { ViewSpecSchema } from "@bodash/core"
 import { Button } from "@bodash/ui/components/button"
 import { AddViewDialog } from "@/components/add-view-dialog"
 import { PageHeader } from "@/components/page-header"
+import { RefreshViewButton } from "@/components/refresh-view-button"
 import { RemoveViewButton } from "@/components/remove-view-button"
 import { ScopePicker } from "@/components/scope-picker"
 import { ViewCard } from "@/components/view-card"
@@ -63,6 +64,7 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
                   open
                 />
               )}
+              <RefreshViewButton viewId={view.id} />
               {/* A template view stays viewable after removal; an AI/user view is gone, so leave its page. */}
               <RemoveViewButton viewId={view.id} title={view.title} reAddable={!!template} pinned={!!pinned} redirectTo={template ? `/views/${template.id}` : "/"} />
             </>

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { DEMO_SCAN_RESULT } from "@bodash/core"
 import type { Scope } from "@bodash/core"
 import type { DashboardItem } from "@bodash/core"
-import { getDashboard, instantiateTemplate, nativeDimensionChoice, pickRepoConnection, saveAccount, pinCard as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinCard as unpin } from "@/lib/gateway"
+import { getDashboard, instantiateTemplate, invalidateView, nativeDimensionChoice, pickRepoConnection, saveAccount, pinCard as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinCard as unpin } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
 /**
@@ -22,6 +22,12 @@ export async function saveCredentials(formData: FormData) {
     name: String(formData.get("name") ?? "") || undefined,
     fields,
   })
+  revalidatePath("/", "layout")
+}
+
+/** Fetch a view's data again now instead of waiting for its sources' TTL. */
+export async function refreshView(viewId: string) {
+  invalidateView(viewId)
   revalidatePath("/", "layout")
 }
 

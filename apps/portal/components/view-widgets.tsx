@@ -1,6 +1,7 @@
 import { EyeOff, TriangleAlert } from "lucide-react"
 import { Badge } from "@bodash/ui/components/badge"
 import { WidgetFrame } from "@bodash/ui-blocks"
+import { Freshness } from "@/components/freshness"
 import type { ResolvedWidget } from "@/lib/gateway"
 import { blocks, connectors } from "@/lib/plugins"
 
@@ -16,7 +17,7 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
       <div className="grid grid-cols-12 gap-4">
         {resolved
           .filter((r) => !r.missing?.length)
-          .map(({ widget, data, shape, rows, recordCount, error, truncated, mode, repos, warnings }) => {
+          .map(({ widget, data, shape, rows, recordCount, fetchedAt, stale, error, truncated, mode, repos, warnings }) => {
             const connector = widget.source && connectors.get(widget.source.connector)
             const from = repos?.map((r) => r.name).join(", ")
             return (
@@ -41,6 +42,7 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
                           {truncated ? "+" : ""} records
                         </span>
                       )}
+                      <Freshness fetchedAt={fetchedAt} stale={stale} />
                       {warnings && warnings.length > 0 && (
                         <span title={warnings.map((w) => w.message).join("\n")} aria-label={warnings.map((w) => w.message).join("; ")}>
                           <TriangleAlert className="size-3.5 text-warning" />

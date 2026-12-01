@@ -63,9 +63,13 @@ import {
   shapeOf,
   TIME_FIELD,
   validateTransform,
+  cachePolicy,
+  stableKey,
 } from "@bodash/core"
 import * as store from "@bodash/core/server"
+import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
+import { cached, invalidate } from "./source-cache"
 import { blocks, connectors } from "./plugins"
 
 /**
@@ -685,14 +689,46 @@ export interface SourceData extends ScopedFetch {
   rows: unknown[]
   /** Records fetched inside the range, before the transform. */
   recordCount: number
+  /** When the data was fetched (ms) — served from the source cache until its TTL, then stale while refreshing. */
+  fetchedAt: number
+  /** Older than the source's TTL; a refresh runs in the background. */
+  stale: boolean
 }
+
+const credentialsHash = (credentials: unknown) => createHash("sha256").update(JSON.stringify(credentials ?? {})).digest("hex").slice(0, 16)
 
 /**
  * Fetch a source across its scope, keep its range and run its transform —
  * what a widget renders. Range and transform make connectors page through
  * everything (up to their page cap) instead of returning one page.
  */
-export async function readSource(source: DataSource, scope: Scope, repos: Repository[], opts: { sample?: boolean; limit?: number } = {}): Promise<SourceData> {
+export async function readSource(
+  source: DataSource,
+  scope: Scope,
+  repos: Repository[],
+  opts: { sample?: boolean; limit?: number; tags?: string[]; force?: boolean } = {},
+): Promise<SourceData> {
+  const connector = connectors.require(source.connector)
+  const connections = opts.sample ? [] : await store.listConnections(source.connector)
+  // Everything that changes the result is in the key: the recipe, the scope, the repositories' bindings and the credentials they read through.
+  const { refresh, ...recipe } = source
+  const key = stableKey({
+    recipe,
+    scope,
+    sample: !!opts.sample,
+    limit: opts.limit,
+    repos: repos.map((r) => [r.id, r.bindings]),
+    connections: connections.map((c) => [c.id, credentialsHash(c.credentials)]),
+  })
+  const policy = cachePolicy(refresh?.ttl ?? connector.manifest.cache?.ttl)
+  const hit = await cached(key, policy, () => computeSource(source, scope, repos, opts), { tags: opts.tags, force: opts.force })
+  return { ...hit.value, fetchedAt: hit.fetchedAt, stale: hit.stale }
+}
+
+/** Drops the cached data of a view's sources — the next render fetches again. */
+export const invalidateView = (viewId: string) => invalidate(`view:${viewId}`)
+
+async function computeSource(source: DataSource, scope: Scope, repos: Repository[], opts: { sample?: boolean; limit?: number }): Promise<Omit<SourceData, "fetchedAt" | "stale">> {
   const now = Date.now()
   const kind = connectors.require(source.connector).manifest.resources.find((r) => r.id === source.resource)?.entity
   const range = resolveRange(source.range, now)
@@ -713,6 +749,8 @@ export interface ResolvedWidget {
   /** The transform's output (= `data` for lists, series / groups otherwise). */
   rows?: unknown[]
   recordCount?: number
+  fetchedAt?: number
+  stale?: boolean
   error?: string
   mode?: "mock" | "live"
   scope?: Scope
@@ -727,7 +765,10 @@ export interface ResolvedWidget {
 
 /** `sample: true` renders every widget with mock data and no repositories (previews of templates not on the dashboard). */
 /** `scope` replaces the view's scope (e.g. a preview with another selection). */
-export async function resolveWidgets(view: Pick<ViewSpec, "widgets" | "scope">, opts: { scope?: Scope; catalog?: Catalog; sample?: boolean } = {}): Promise<ResolvedWidget[]> {
+export async function resolveWidgets(
+  view: Pick<ViewSpec, "widgets" | "scope"> & { id?: string },
+  opts: { scope?: Scope; catalog?: Catalog; sample?: boolean } = {},
+): Promise<ResolvedWidget[]> {
   const [granted, repos] = await Promise.all([(opts.catalog ? Promise.resolve(opts.catalog) : getCatalog()).then(grantedCapabilities), opts.sample ? [] : listRepositories()])
   const viewScope = opts.scope ?? view.scope
   return Promise.all(
@@ -739,7 +780,7 @@ export async function resolveWidgets(view: Pick<ViewSpec, "widgets" | "scope">, 
       try {
         const p = widget.props ?? {}
         const limit = typeof p.limit === "number" ? p.limit : typeof p.pageSize === "number" ? p.pageSize : undefined
-        return { widget, scope, ...(await readSource(widget.source, scope, repos, { sample: opts.sample, limit })) }
+        return { widget, scope, ...(await readSource(widget.source, scope, repos, { sample: opts.sample, limit, tags: view.id ? [`view:${view.id}`] : [] })) }
       } catch (err) {
         return { widget, scope, data: [], error: (err as Error).message }
       }
@@ -863,7 +904,7 @@ export async function resolveCards(items: DashboardItem[], catalog?: Catalog): P
       view,
       card,
       item,
-      widgets: await resolveWidgets({ widgets: card.widgets, scope: view.scope }, { catalog: cat }),
+      widgets: await resolveWidgets({ id: view.id, widgets: card.widgets, scope: view.scope }, { catalog: cat }),
     })),
   )
 }
@@ -874,7 +915,7 @@ export async function resolveViewCards(view: ViewSpec, opts: { catalog?: Catalog
     viewCards(view).map(async (card) => ({
       view,
       card,
-      widgets: await resolveWidgets({ widgets: card.widgets, scope: view.scope }, opts),
+      widgets: await resolveWidgets({ id: view.id, widgets: card.widgets, scope: view.scope }, opts),
     })),
   )
 }

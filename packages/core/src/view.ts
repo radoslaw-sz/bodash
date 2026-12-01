@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { migrateScope, ScopeSchema } from "./scope"
 import { RangeSchema, TransformSchema } from "./transform"
+import { RefreshSchema } from "./cache-policy"
 
 /**
  * ViewSpec is the only format through which AI (or a human) configures the
@@ -24,6 +25,7 @@ export const DataSourceSchema = z.object({
   ),
   range: RangeSchema.optional(),
   transform: TransformSchema.optional(),
+  refresh: RefreshSchema.optional(),
 })
 
 export const WidgetSchema = z.object({
