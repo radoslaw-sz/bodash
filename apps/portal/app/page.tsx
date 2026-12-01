@@ -8,6 +8,7 @@ import { DashboardEmpty } from "@/components/dashboard-empty"
 import { DashboardGrid } from "@/components/dashboard-grid"
 import { PageHeader } from "@/components/page-header"
 import { ViewCard } from "@/components/view-card"
+import { isDemo } from "@/lib/demo"
 import { getCatalog, getDashboard, listRepositories, listViews, resolveCards } from "@/lib/gateway"
 
 /**
@@ -18,6 +19,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const { welcome } = await props.searchParams
   const [{ items }, views, repos, catalog] = await Promise.all([getDashboard(), listViews(), listRepositories(), getCatalog()])
   const cards = await resolveCards(items, catalog)
+  const demo = isDemo()
   const pinned = new Set(items.map((i) => i.viewId))
   const unpinned = views.filter((v) => !pinned.has(v.id))
 
@@ -25,11 +27,13 @@ export default async function DashboardPage(props: PageProps<"/">) {
     <>
       <PageHeader
         title="Dashboard"
-        description="Cards from your views — drag by the handle, resize from the corner. Open a card for the full view."
+        description={demo ? "Sample cards for acme/storefront. Open a card for the full view." : "Cards from your views — drag by the handle, resize from the corner. Open a card for the full view."}
         actions={
-          <Button asChild size="sm">
-            <Link href="/views"><Plus data-icon="inline-start" /> Add view</Link>
-          </Button>
+          demo ? undefined : (
+            <Button asChild size="sm">
+              <Link href="/views"><Plus data-icon="inline-start" /> Add view</Link>
+            </Button>
+          )
         }
       />
       <div className="space-y-6 p-6">
@@ -47,7 +51,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
         )}
 
         {cards.length > 0 ? (
-          <DashboardGrid items={items}>
+          <DashboardGrid items={items} readOnly={demo}>
             {cards.map((card) => (
               <div key={cardKey(card.item)}>
                 <ViewCard card={card} />
@@ -58,7 +62,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
           <DashboardEmpty views={views} />
         )}
 
-        {cards.length > 0 && unpinned.length > 0 && (
+        {cards.length > 0 && unpinned.length > 0 && !demo && (
           <section className="space-y-2">
             <h2 className="text-sm font-medium text-muted-foreground">Views without a card here</h2>
             <div className="flex flex-wrap gap-2">

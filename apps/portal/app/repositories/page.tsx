@@ -11,6 +11,7 @@ import { CopyButton } from "@/components/copy-button"
 import { PageHeader } from "@/components/page-header"
 import { RepoMark, repoStyle } from "@/components/repo-identity"
 import { ConnectorStatusBadge } from "@/components/status-badge"
+import { isDemo } from "@/lib/demo"
 import { connectionsOverview, getCatalog, listRepositories, listViews, scanFreshness, viewRepositories, type Freshness } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
@@ -119,10 +120,12 @@ async function RepoCard({
               <Link href={`/repositories/add?repo=${encodeURIComponent(repo.id)}`}>Integrations &amp; views for this repository <ArrowRight data-icon="inline-end" /></Link>
             </Button>
           </div>
-          <form action={deleteScan}>
-            <input type="hidden" name="repoId" value={repo.id} />
-            <Button size="sm" variant="outline">Remove repository</Button>
-          </form>
+          {!isDemo() && (
+            <form action={deleteScan}>
+              <input type="hidden" name="repoId" value={repo.id} />
+              <Button size="sm" variant="outline">Remove repository</Button>
+            </form>
+          )}
         </div>
       </CardContent>
     </Card>

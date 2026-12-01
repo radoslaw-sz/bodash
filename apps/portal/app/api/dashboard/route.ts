@@ -1,3 +1,4 @@
+import { demoDenied } from "@/lib/demo"
 import { getDashboard, pinCard, portalUrl, saveDashboardLayout, unpinCard } from "@/lib/gateway"
 
 export const dynamic = "force-dynamic"
@@ -9,6 +10,8 @@ export async function GET() {
 
 /** Replace the whole layout: `{ items: [{ viewId, cardId?, x, y, w, h }] }` (cardId omitted = the view's first card). */
 export async function PUT(req: Request) {
+  const denied = demoDenied()
+  if (denied) return denied
   const result = await saveDashboardLayout(await req.json().catch(() => null))
   if ("errors" in result) return Response.json({ errors: result.errors }, { status: 422 })
   return Response.json(result)
@@ -16,6 +19,8 @@ export async function PUT(req: Request) {
 
 /** `{ viewId, cardId?, action: "pin" | "unpin" }` — add one of a view's cards (first free slot; main card without cardId) or remove it (all of the view's cards without cardId). */
 export async function POST(req: Request) {
+  const denied = demoDenied()
+  if (denied) return denied
   const body = (await req.json().catch(() => null)) as { viewId?: unknown; cardId?: unknown; action?: unknown } | null
   const viewId = typeof body?.viewId === "string" ? body.viewId : ""
   const cardId = typeof body?.cardId === "string" && body.cardId ? body.cardId : undefined

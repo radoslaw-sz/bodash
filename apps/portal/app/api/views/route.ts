@@ -1,3 +1,4 @@
+import { demoDenied } from "@/lib/demo"
 import { listViews, portalUrl, store, validateView } from "@/lib/gateway"
 
 export const dynamic = "force-dynamic"
@@ -7,6 +8,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = demoDenied()
+  if (denied) return denied
   const body = await req.json().catch(() => null)
   const result = await validateView({ createdBy: "ai", ...body })
   if ("errors" in result) return Response.json({ errors: result.errors }, { status: 422 })

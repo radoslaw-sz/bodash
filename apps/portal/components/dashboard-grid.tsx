@@ -19,7 +19,7 @@ const key = (items: DashboardItem[]) => JSON.stringify([...items].sort((a, b) =>
  * placed on a draggable / resizable grid. Only the 12-column layout is stored;
  * narrower screens derive theirs from it and never overwrite it.
  */
-export function DashboardGrid({ items, children }: { items: DashboardItem[]; children: React.ReactNode }) {
+export function DashboardGrid({ items, children, readOnly }: { items: DashboardItem[]; children: React.ReactNode; readOnly?: boolean }) {
   const { width, containerRef, mounted } = useContainerWidth()
   const layouts = useMemo(() => ({ lg: toLayout(items) }), [items])
   const breakpoint = useRef<string>("lg")
@@ -37,7 +37,7 @@ export function DashboardGrid({ items, children }: { items: DashboardItem[]; chi
   useEffect(() => () => clearTimeout(timer.current), [])
 
   const onLayoutChange = (layout: Layout) => {
-    if (breakpoint.current !== "lg") return
+    if (readOnly || breakpoint.current !== "lg") return
     const next = toItems(layout)
     const k = key(next)
     if (k === saved.current) return
@@ -60,8 +60,8 @@ export function DashboardGrid({ items, children }: { items: DashboardItem[]; chi
           margin={[16, 16]}
           containerPadding={[0, 0]}
           compactor={verticalCompactor}
-          dragConfig={{ enabled: true, handle: ".card-drag", cancel: "a,button,input" }}
-          resizeConfig={{ enabled: true, handles: ["se"] }}
+          dragConfig={{ enabled: !readOnly, handle: ".card-drag", cancel: "a,button,input" }}
+          resizeConfig={{ enabled: !readOnly, handles: ["se"] }}
           onBreakpointChange={(bp) => {
             breakpoint.current = bp
           }}

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server"
+import { demoDenied } from "@/lib/demo"
 import { getView, portalUrl, store, validateView } from "@/lib/gateway"
 
 export const dynamic = "force-dynamic"
@@ -10,6 +11,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/views/[id]"
 }
 
 export async function PUT(req: NextRequest, ctx: RouteContext<"/api/views/[id]">) {
+  const denied = demoDenied()
+  if (denied) return denied
   const { id } = await ctx.params
   const existing = await store.getView(id)
   const body = await req.json().catch(() => null)
@@ -20,6 +23,8 @@ export async function PUT(req: NextRequest, ctx: RouteContext<"/api/views/[id]">
 }
 
 export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/views/[id]">) {
+  const denied = demoDenied()
+  if (denied) return denied
   const { id } = await ctx.params
   return (await store.deleteView(id)) ? new Response(null, { status: 204 }) : Response.json({ error: "not found" }, { status: 404 })
 }

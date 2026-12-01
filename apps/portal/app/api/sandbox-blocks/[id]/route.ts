@@ -1,5 +1,6 @@
 import { summarizeSandboxBlock } from "@bodash/core"
 import type { NextRequest } from "next/server"
+import { demoDenied } from "@/lib/demo"
 import { getSandboxBlockStore, removeSandboxBlock, sandboxUsage, versionKey } from "@/lib/sandbox"
 
 export const dynamic = "force-dynamic"
@@ -18,6 +19,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/sandbox-blo
 
 /** Deletes the block with every version; refused while widgets use it, unless ?force=1. */
 export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/sandbox-blocks/[id]">) {
+  const denied = demoDenied()
+  if (denied) return denied
   const { id } = await ctx.params
   const r = await removeSandboxBlock(id, { force: req.nextUrl.searchParams.get("force") === "1" })
   return "ok" in r ? new Response(null, { status: 204 }) : Response.json({ errors: r.errors }, { status: r.status })
