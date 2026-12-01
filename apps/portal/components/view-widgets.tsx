@@ -17,7 +17,7 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
       <div className="grid grid-cols-12 gap-4">
         {resolved
           .filter((r) => !r.missing?.length)
-          .map(({ widget, data, shape, rows, recordCount, fetchedAt, stale, error, truncated, mode, repos, warnings }) => {
+          .map(({ widget, data, shape, rows, recordCount, fetchedAt, stale, error, needsUpdate, truncated, mode, repos, warnings }) => {
             const connector = widget.source && connectors.get(widget.source.connector)
             const from = repos?.map((r) => r.name).join(", ")
             return (
@@ -29,6 +29,7 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
                 shape={shape}
                 rows={rows}
                 error={error}
+                needsUpdate={needsUpdate}
                 truncated={truncated}
                 meta={
                   connector && (

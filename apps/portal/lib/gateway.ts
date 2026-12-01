@@ -443,6 +443,40 @@ export function viewRepositories(view: Pick<ViewSpec, "widgets" | "scope">, repo
   return repos.filter((r) => ids.has(r.id))
 }
 
+/**
+ * Whether one widget fits the current catalog: its block and props, its
+ * source's connector and resource, range and transform (fields exist, types
+ * fit), the block's shapes and the fields its props point at. Used when a
+ * view is saved and again when a saved widget is opened — a widget that no
+ * longer fits (a field or block changed) says so instead of failing later.
+ */
+export function checkWidget(w: Widget): string[] {
+  const errors: string[] = []
+  const block = blocks.get(w.block)
+  const props = block?.manifest.props.safeParse(w.props ?? {})
+  if (!block) errors.push(`unknown block "${w.block}"`)
+  else if (!props!.success) errors.push(`invalid props — ${props!.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`)
+  if (!w.source) return errors
+  const c = connectors.get(w.source.connector)
+  const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
+  if (!c) return [...errors, `unknown connector "${w.source.connector}"`]
+  if (!r) return [...errors, `connector "${c.manifest.id}" has no resource "${w.source.resource}"`]
+  const sourceErrors = validateSource(r.entity, w.source)
+  errors.push(...sourceErrors.map((e) => `source.${e}`))
+  if (!block) return errors
+  const shape = shapeOf(w.source.transform)
+  if (!blockShapes(block.manifest).includes(shape))
+    errors.push(`block "${w.block}" renders ${blockShapes(block.manifest).join(" / ")} data, but the source's transform produces ${shape}`)
+  else if (shape !== "series" && block.manifest.accepts !== "any" && !block.manifest.accepts.includes(r.entity))
+    errors.push(`block "${w.block}" does not accept "${r.entity}"`)
+  else if (block.manifest.fieldRefs && props?.success && !sourceErrors.length) {
+    const fields = outputFields(r.entity, w.source.transform).map((f) => f.name)
+    for (const ref of new Set(block.manifest.fieldRefs(props.data)))
+      if (!fields.includes(ref)) errors.push(`props refer to field "${ref}", which the data does not have (fields: ${fields.join(", ")})`)
+  }
+  return errors
+}
+
 /** Validates a view against the catalog (unknown blocks/connectors/resources/capabilities) and the scanned repositories. */
 export async function validateView(input: unknown): Promise<{ view: ViewSpec } | { errors: string[] }> {
   // Agents with an older prompt may still send `source.repos` / `scope.repos` / `card`.
@@ -483,35 +517,8 @@ export async function validateView(input: unknown): Promise<{ view: ViewSpec } |
     ...(parsed.data.cards ?? []).flatMap((c) => c.widgets.map((w) => ({ w, at: `card ${c.id} widget ${w.id}` }))),
   ]
   for (const { w, at } of all) {
-    const block = blocks.get(w.block)
-    if (!block) errors.push(`${at}: unknown block "${w.block}"`)
-    else {
-      const props = block.manifest.props.safeParse(w.props ?? {})
-      if (!props.success) errors.push(`${at}: invalid props — ${props.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`)
-    }
-    if (w.source) {
-      const c = connectors.get(w.source.connector)
-      const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
-      if (!c) errors.push(`${at}: unknown connector "${w.source.connector}"`)
-      else if (!r) errors.push(`${at}: connector "${c.manifest.id}" has no resource "${w.source.resource}"`)
-      else {
-        const transformErrors = validateSource(r.entity, w.source)
-        errors.push(...transformErrors.map((e) => `${at}: source.${e}`))
-        const shape = shapeOf(w.source.transform)
-        if (block && !blockShapes(block.manifest).includes(shape))
-          errors.push(`${at}: block "${w.block}" renders ${blockShapes(block.manifest).join(" / ")} data, but the source's transform produces ${shape}`)
-        else if (block && shape !== "series" && block.manifest.accepts !== "any" && !block.manifest.accepts.includes(r.entity))
-          errors.push(`${at}: block "${w.block}" does not accept "${r.entity}"`)
-        else if (block?.manifest.fieldRefs && !transformErrors.length) {
-          const props = block.manifest.props.safeParse(w.props ?? {})
-          const fields = outputFields(r.entity, w.source.transform).map((f) => f.name)
-          if (props.success)
-            for (const ref of new Set(block.manifest.fieldRefs(props.data)))
-              if (!fields.includes(ref)) errors.push(`${at}: props refer to field "${ref}", which the data does not have (fields: ${fields.join(", ")})`)
-        }
-      }
-      checkScope(`${at}: source.scope`, w.source.scope)
-    }
+    errors.push(...checkWidget(w).map((e) => `${at}: ${e}`))
+    if (w.source) checkScope(`${at}: source.scope`, w.source.scope)
     for (const cap of w.requires ?? [])
       if (!known.has(cap)) errors.push(`${at}: no connector provides capability "${cap}" (known: ${[...known].join(", ")})`)
   }
@@ -851,6 +858,8 @@ export interface ResolvedWidget {
   /** Counts over `data` are lower bounds (a source had more than one page). */
   truncated?: boolean
   warnings?: DataWarning[]
+  /** The saved widget no longer fits the catalog (a field, resource or block changed) — nothing was fetched. */
+  needsUpdate?: string[]
   /** Capabilities the widget requires that nothing connected provides — the widget is hidden. */
   missing?: string[]
 }
@@ -869,6 +878,8 @@ export async function resolveWidgets(
       if (missing.length) return { widget, data: [], missing }
       if (!widget.source) return { widget, data: [] }
       const scope = effectiveScope(widget.source.scope, viewScope)
+      const needsUpdate = checkWidget(widget)
+      if (needsUpdate.length) return { widget, scope, data: [], needsUpdate }
       try {
         // Props with the block's defaults (e.g. table pageSize 20): how many rows the widget shows.
         const parsed = blocks.get(widget.block)?.manifest.props.safeParse(widget.props ?? {})
