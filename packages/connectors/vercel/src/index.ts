@@ -1,5 +1,5 @@
 import { defineConnector, perValue, type Entity } from "@bodash/core"
-import { fetchDeployments, fetchProjects } from "./live"
+import { fetchDeployments, fetchProjects, type VercelCtx } from "./live"
 import { deployments, projects } from "./mock"
 
 export const vercelConnector = defineConnector({
@@ -115,9 +115,9 @@ export const vercelConnector = defineConnector({
     target: perValue((v) => ({ environment: v.id })),
   },
 
-  async fetch(resource, params, { credentials, mode, http }) {
+  async fetch(resource, params, { credentials, mode, http, hint, range }) {
     if (mode === "live" && credentials?.token) {
-      const ctx = { token: credentials.token, teamId: credentials.teamId?.trim() || undefined, http: http ?? fetch }
+      const ctx: VercelCtx = { token: credentials.token, teamId: credentials.teamId?.trim() || undefined, http: http ?? fetch, all: hint?.pages === "all", range }
       switch (resource) {
         case "projects":
           return fetchProjects(ctx)

@@ -20,9 +20,9 @@ Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the sta
 | 3 | Open PRs by author | github/pull-requests `state=open` | groupBy author, count as prs, sort -prs | series | `table` bucket (Author), prs, or `chart` bar | ✅ |
 | 4 | Failed workflow runs, last 7 days | github/workflow-runs, `last: 7d` | where status eq failure | list | `table` name(link), branch, startedAt, durationSec | ✅ |
 | 5 | Workflow duration over time | github/workflow-runs, `last: 30d` | where status eq success; groupBy startedAt/day; avg durationSec as avg, max durationSec as max | series | `chart` line, valueFormat duration | ✅ |
-| 6 | Deployments per environment | vercel/deployments, `last: 30d` | groupBy environment, count as deployments | series | `chart` bar (x text) | 🔶 see B |
-| 7 | Successful vs failed deployments per day | vercel/deployments, `last: 14d` | groupBy createdAt/day; count where status eq ready as ok; count where status eq error as failed | series | `chart` bar stacked, tones success/danger | 🔶 see B |
-| 8 | KPI: failed deployments this week | vercel/deployments, `last: 7d` | where status eq error | list | `stat-card` (counts the list) | 🔶 see B |
+| 6 | Deployments per environment | vercel/deployments, `last: 30d` | groupBy environment, count as deployments | series | `chart` bar (x text) | ✅ (see B) |
+| 7 | Successful vs failed deployments per day | vercel/deployments, `last: 14d` | groupBy createdAt/day; count where status eq ready as ok; count where status eq error as failed | series | `chart` bar stacked, tones success/danger | ✅ (see B) |
+| 8 | KPI: failed deployments this week | vercel/deployments, `last: 7d` | where status eq error | list | `stat-card` (counts the list) | ✅ (see B) |
 | 9 | Commits grouped by day (feed) | github/commits, `last: 7d` | groupBy timestamp/day | grouped | `grouped-list` | ⏳ stage 3 |
 | 10 | What is on production vs preview | vercel/deployments, `last: 30d` | where status eq ready; groupBy environment | grouped | `grouped-list` with one item per group (newest) | ⏳ stage 3 |
 | 11 | PRs waiting for review | github/pull-requests | needs a `reviewDecision` field on the entity | list | `table` | ⏳ connector change (stage 2) |
@@ -31,7 +31,7 @@ Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the sta
 Limits:
 
 - **A.** Fixed in stage 2. `where` bounds on the range field narrow the fetch and set its order (`fetchPlan`), so the oldest PRs come first. CI `checks` (one request per PR) are fetched after the transform, only for the rows shown (`Connector.enrich`). Old PRs often have no check runs at all, so the column stays empty for them.
-- **B.** Vercel does not page yet (one page of 50, `truncated` shown). Paging and `range` for Vercel are part of stage 2.
+- **B.** Fixed in stage 2: Vercel deployments page through the range (`since`, then `until` = `pagination.next`, up to `MAX_PAGES` × 100). This is tested against a fake API only, because no Vercel account was connected. Projects still read one page of 100.
 
 ## Example specs
 
