@@ -4,6 +4,7 @@ import { z } from "zod"
 import { defineBlock } from "../define"
 import { Empty } from "../format"
 import { defaultFormat, FormatSchema, FormattedValue, ToneSchema, type Format } from "../formatters"
+import { pullRequests, perDay } from "../fixtures"
 
 const ColumnSchema = z.object({
   field: z.string().describe("Field of the data (entity field for lists, 'bucket' or a metric for series)"),
@@ -47,7 +48,7 @@ function sortRows(rows: Record<string, unknown>[], sort: string) {
   })
 }
 
-export const table = defineBlock({
+export default defineBlock({
   manifest: {
     id: "table",
     title: "Table",
@@ -56,6 +57,7 @@ export const table = defineBlock({
     accepts: "any",
     shapes: ["list", "series"],
     props,
+    examples: [{ name: "Pull requests", props: { columns: [{ field: "title", format: "link" }, { field: "author" }, { field: "state" }, { field: "createdAt", label: "Opened" }] }, rows: pullRequests }, { name: "Ranking (series)", props: { columns: [{ field: "bucket", label: "Day" }, { field: "commits" }], sort: "-commits" }, shape: "series", rows: perDay }],
     fieldRefs: (p) => [...p.columns.flatMap((c) => [c.field, ...(c.href ? [c.href] : [])]), ...(p.sort ? [p.sort.replace(/^-/, "")] : [])],
     defaultWidth: 12,
   },

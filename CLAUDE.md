@@ -27,7 +27,7 @@ AI-configurable developer dashboard. **The Portal never calls AI** — it is a g
 
 ## Conventions
 - New connector: package in `packages/connectors/<id>`, map provider data onto core entities (fill `refs` with cross-system ids), implement `bind.repo` (`perValue((v) => params from v.ids)`; never repo ids in credentials), register in `apps/portal/lib/plugins.ts`, add to `transpilePackages` in `next.config.ts`.
-- New block: file in `packages/ui-blocks/src/blocks`, add to `builtinBlocks`. Description is written for the AI.
+- New block: `packages/ui-blocks/src/blocks/<id>.block.tsx` with `export default defineBlock(...)`, then `pnpm --filter @bodash/ui-blocks gen` (writes `src/registry.gen.ts`; the package's typecheck fails while it is stale). The manifest needs `examples` (props + a few fixture rows from `src/fixtures.ts`): they drive the snapshot test of every block (`src/blocks.test.tsx`; update with `vitest run -u`), the catalog preview and the AI's example. Description is written for the AI.
 - "Smart" behaviour = a prompt in `packages/core/src/prompts`, never a model call in the Portal.
 - Dismissed suggestions (integrations, templates) live in `state.json` and stay out of the UI and `suggest-views` until restored.
 - Onboarding: the first-run screen shows until the first scan lands (or the user skips it — `state.json` `onboardingSkipped`), then lands on the Dashboard (`/?welcome=1`); the setup summary (repositories, connections, views + empty states) lives at `/setup`. Later repositories are added from Repositories › Add repository (`/repositories/add`): live progress, then per-repo integrations (connected / to connect / proposed) and fitting views.

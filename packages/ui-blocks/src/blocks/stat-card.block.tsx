@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { cn } from "@bodash/ui/lib/utils"
 import { defineBlock } from "../define"
+import { pullRequests, commits } from "../fixtures"
 
 const props = z.object({
   label: z.string().describe("Caption under the number"),
@@ -18,13 +19,14 @@ const toneClass = {
   warning: "text-warning",
 }
 
-export const statCard = defineBlock({
+export default defineBlock({
   manifest: {
     id: "stat-card",
     title: "Stat card",
     description: "A single number: count of entities from the source, optionally filtered. Use for KPIs (open PRs, failed deploys…). Counts one page per repository (~30–50 items); larger sources show e.g. \"30+\".",
     accepts: "any",
     props,
+    examples: [{ name: "Open PRs", props: { label: "Open PRs", where: { field: "state", in: ["open", "draft"] } }, rows: pullRequests }, { name: "Truncated", props: { label: "Commits" }, rows: commits, truncated: true }],
     defaultWidth: 3,
   },
   Component: ({ data, truncated, props: { label, where, tone } }) => {

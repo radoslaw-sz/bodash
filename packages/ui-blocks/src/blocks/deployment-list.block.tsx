@@ -2,8 +2,9 @@ import { z } from "zod"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bodash/ui/components/table"
 import { defineBlock } from "../define"
 import { Empty, Ref, StatusPill, duration, timeAgo } from "../format"
+import { deployments } from "../fixtures"
 
-export const deploymentList = defineBlock({
+export default defineBlock({
   manifest: {
     id: "deployment-list",
     title: "Deployment list",
@@ -13,6 +14,7 @@ export const deploymentList = defineBlock({
       limit: z.number().int().positive().default(20),
       showProject: z.boolean().default(true),
     }),
+    examples: [{ name: "Deployments", props: {}, rows: deployments }],
     defaultWidth: 12,
   },
   Component: ({ data, props: { limit, showProject } }) => {

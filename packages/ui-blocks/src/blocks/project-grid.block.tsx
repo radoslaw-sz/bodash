@@ -1,14 +1,16 @@
 import { z } from "zod"
 import { defineBlock } from "../define"
 import { Empty, timeAgo } from "../format"
+import { projects } from "../fixtures"
 
-export const projectGrid = defineBlock({
+export default defineBlock({
   manifest: {
     id: "project-grid",
     title: "Project grid",
     description: "Cards for deployable projects/apps with framework, repo and production URL.",
     accepts: ["project"],
     props: z.object({}),
+    examples: [{ name: "Projects", props: {}, rows: projects }],
     defaultWidth: 12,
   },
   Component: ({ data }) => {
