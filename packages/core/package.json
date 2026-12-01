@@ -6,7 +6,9 @@
   "description": "BoDash core: entity/view/scan schemas, connector & block contracts, registries, prompts, store. No React, no AI.",
   "exports": {
     ".": "./src/index.ts",
-    "./server": "./src/server/index.ts"
+    "./server": "./src/server/index.ts",
+    "./sandbox": "./src/sandbox.ts",
+    "./sandbox-limits": "./src/sandbox-limits.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -1,0 +1,43 @@
+{
+  "name": "@bodash/sandbox",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "Sandbox blocks: server-side compiler, the in-frame runtime (React, Recharts, shadcn components, theme) and the host side of the iframe bridge.",
+  "exports": {
+    "./compile": "./src/compile.ts",
+    "./frame": "./src/frame.ts",
+    "./host": "./src/host.ts",
+    "./runtime": {
+      "types": "./dist/runtime.d.mts",
+      "default": "./dist/runtime.mjs"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build-runtime.mjs",
+    "typecheck": "node scripts/build-runtime.mjs && tsc --noEmit",
+    "test": "node scripts/build-runtime.mjs && vitest run"
+  },
+  "dependencies": {
+    "@bodash/core": "workspace:*",
+    "@bodash/ui": "workspace:*",
+    "acorn": "^8.19.0",
+    "esbuild": "^0.28.2",
+    "magic-string": "^0.30.21",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "3.8.0",
+    "tailwindcss": "^4"
+  },
+  "devDependencies": {
+    "@bodash/typescript-config": "workspace:*",
+    "@tailwindcss/node": "^4",
+    "@tailwindcss/oxide": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.59.0",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}

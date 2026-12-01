@@ -1,0 +1,9 @@
+{
+  "extends": "@bodash/typescript-config/library.json",
+  "compilerOptions": {
+    "paths": {
+      "@bodash/ui/*": ["../ui/src/*"]
+    }
+  },
+  "include": ["src", "runtime", "e2e"]
+}
