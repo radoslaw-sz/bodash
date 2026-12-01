@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [scans, state] = await Promise.all([store.listScans(), store.getState()])
+  const [scans, state] = await Promise.all([store.scans.list(), store.state.get()])
   // First run until a repository is scanned — unless the user skipped it.
   const firstRun = scans.length === 0 && !state.onboardingSkipped
   return (

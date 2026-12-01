@@ -15,8 +15,7 @@ import {
   type ViewSpec,
   type Widget,
 } from "@bodash/core"
-import { createFileSandboxBlockStore, DemoReadOnlyError, listViews } from "@bodash/core/server"
-import { isDemo } from "./demo"
+import { store } from "./store"
 import { compileSandboxBlock } from "@bodash/sandbox/compile"
 import { blockCssInput, runtimeHash } from "@bodash/sandbox/runtime"
 import { z } from "zod"
@@ -25,27 +24,11 @@ import { connectors } from "./plugins"
 /**
  * Sandbox blocks on the Portal side: saving (validate → compile → store),
  * checking widgets that use them, who uses which version. Storage goes only
- * through `SandboxBlockStore` — this file is the one place that picks the
- * implementation (files in `.bodash/blocks` today).
+ * through `SandboxBlockStore`, part of the Portal's store (lib/store.ts).
  */
 
-/** No saved blocks on the public demo, and no way to compile one. */
-function readOnlySandboxStore(): SandboxBlockStore {
-  const deny = async (): Promise<never> => {
-    throw new DemoReadOnlyError()
-  }
-  return {
-    save: deny,
-    get: async () => undefined,
-    list: async () => [],
-    versions: async () => [],
-    removeVersion: deny,
-    remove: deny,
-  }
-}
-
-let blockStore: SandboxBlockStore | undefined
-export const getSandboxBlockStore = (): SandboxBlockStore => (blockStore ??= isDemo() ? readOnlySandboxStore() : createFileSandboxBlockStore())
+/** Sandbox blocks live in the Portal's store (files, memory on the demo, Postgres). */
+export const getSandboxBlockStore = (): SandboxBlockStore => store.sandboxBlocks
 
 /** What widgets need to render sandbox frames (passed to blocks as `env.sandbox`). */
 export const sandboxEnv = () => ({ runtimeHash, origin: process.env.BODASH_SANDBOX_ORIGIN || undefined })
@@ -124,7 +107,7 @@ export function checkSandboxWidget(w: Widget, lookup: SandboxLookup): string[] {
 /** Every widget of saved views (and their cards) that uses a sandbox block, by `id@version`. */
 export async function sandboxUsage(views?: ViewSpec[]): Promise<Map<string, { viewId: string; widgetId: string }[]>> {
   const usage = new Map<string, { viewId: string; widgetId: string }[]>()
-  for (const view of views ?? (await listViews())) {
+  for (const view of views ?? (await store.views.list())) {
     const widgets = [...view.widgets.map((w) => ({ w, id: w.id })), ...(view.cards ?? []).flatMap((c) => c.widgets.map((w) => ({ w, id: `card:${c.id}:${w.id}` })))]
     for (const { w, id } of widgets) {
       if (w.block !== SANDBOX_BLOCK) continue

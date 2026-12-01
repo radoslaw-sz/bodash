@@ -2,7 +2,7 @@ import { mkdtemp, readdir, stat, writeFile, chmod } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
-import { saveConnection, writeFileAtomic } from "./store"
+import { createFileStore, writeFileAtomic } from "./store"
 
 let dir: string
 beforeEach(async () => {
@@ -28,14 +28,14 @@ describe("store writes", () => {
   it("stores credentials owner-only, even over a world-readable config.json", async () => {
     await writeFile(path.join(dir, "config.json"), JSON.stringify({ version: 2, connections: [] }))
     await chmod(path.join(dir, "config.json"), 0o644)
-    await saveConnection({ id: "github:default", connector: "github", credentials: { token: "t" } })
+    await createFileStore().connections.save({ id: "github:default", connector: "github", credentials: { token: "t" } })
     expect(await mode(path.join(dir, "config.json"))).toBe(0o600)
   })
 })
 
 describe("views migration", () => {
   it("rewrites an older views.json once, keeping a copy", async () => {
-    const { listViews } = await import("./store")
+    const listViews = () => createFileStore().views.list()
     const old = { version: 2, views: [{ id: "v", title: "t", widgets: [{ id: "a", block: "commit-list", source: { connector: "github", resource: "commits" } }] }] }
     await writeFile(path.join(dir, "views.json"), JSON.stringify(old))
     const views = await listViews()
