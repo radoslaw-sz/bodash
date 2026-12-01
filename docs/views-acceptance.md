@@ -30,7 +30,7 @@ Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the sta
 
 Limits:
 
-- **A.** The connector fetches CI `checks` (one request per PR) for the newest PRs, capped at the widget's limit. It cannot know which PRs a later `where` keeps, so for older PRs `checks` is often empty. Fix in stage 2: fetch details after the transform, or use GraphQL `statusCheckRollup` (docs/SCOPE.md).
+- **A.** The connector fetches CI `checks` (one request per PR) for the newest PRs, capped at the widget's limit. It cannot know which PRs a later `where` keeps, so for older PRs `checks` is often empty. Fix in stage 2: fetch details after the transform, or use GraphQL `statusCheckRollup` (docs/SCOPE.md). Paging itself is fixed: `where` bounds on the range field narrow the fetch and set its order (`fetchPlan`), so the oldest PRs come first.
 - **B.** Vercel does not page yet (one page of 50, `truncated` shown). Paging and `range` for Vercel are part of stage 2.
 
 ## Example specs

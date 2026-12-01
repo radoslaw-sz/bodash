@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
-import { RangeSchema, TransformSchema } from "@bodash/core"
+import { RangeSchema, TransformSchema, validateSource } from "@bodash/core"
 import { listRepositories, readSource } from "@/lib/gateway"
+import { connectors } from "@/lib/plugins"
 
 export const dynamic = "force-dynamic"
 
@@ -27,6 +28,9 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/data/[connec
     const scope = !reposParam || reposParam === "*" ? "*" : reposParam.split(",").map((s) => s.trim()).filter(Boolean)
     const range = rangeParam ? RangeSchema.parse(parseJson(rangeParam, "range")) : undefined
     const transform = transformParam ? TransformSchema.parse(parseJson(transformParam, "transform")) : undefined
+    const entity = connectors.get(connector)?.manifest.resources.find((r) => r.id === resource)?.entity
+    const errors = entity ? validateSource(entity, { range, transform }) : []
+    if (errors.length) return Response.json({ errors }, { status: 400 })
     const out = await readSource({ connector, resource, params, range, transform }, { repo: scope.length ? scope : "*" }, await listRepositories())
     return Response.json({
       shape: out.shape,

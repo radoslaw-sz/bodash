@@ -156,11 +156,13 @@ export interface FetchContext {
    */
   http?: (url: string | URL, init?: RequestInit) => Promise<Response>
   /**
-   * Time window (ISO bounds) of the source, on the entity's time field. Fetch
+   * Time window (ISO bounds) of the source, on date field `field` (default: the entity's time field). Fetch
    * every page inside it (stop paging once past `since`); the Portal also
    * filters by it after fetching, so ignoring it is never wrong, only wasteful.
    */
-  range?: { since?: string; until?: string }
+  range?: { field?: string; since?: string; until?: string }
+  /** Page oldest-first ("asc") when the widget wants the oldest rows (e.g. PRs open longer than 3 days); default newest-first. */
+  order?: "asc" | "desc"
   /**
    * What the widget shows — fetch per-item details (N+1) only for the first `limit` items.
    * `pages: "all"`: the widget aggregates or filters the data, so one page is not enough —
