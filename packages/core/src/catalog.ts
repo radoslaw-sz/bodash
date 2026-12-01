@@ -33,6 +33,8 @@ export interface CatalogBlock {
   shapes: Shape[]
   defaultWidth?: number
   propsSchema: unknown
+  /** Props of the block's first example — how a widget typically configures it. */
+  example?: Record<string, unknown>
 }
 
 export interface Catalog {
@@ -90,6 +92,7 @@ export function buildCatalog(
       shapes: blockShapes(b),
       defaultWidth: b.defaultWidth,
       propsSchema: toJsonSchema(b.props),
+      example: b.examples[0]?.props,
     })),
     fields: allFields(),
     schemas: {
