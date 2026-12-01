@@ -1,107 +1,72 @@
 import { AsyncLocalStorage } from "node:async_hooks"
-import * as fileStore from "@bodash/core/server"
-import { createMemoryStore, DemoReadOnlyError, type MemoryStore } from "@bodash/core/server"
+import type { PortalStore } from "@bodash/core"
+import { DemoReadOnlyError, type MemoryStore } from "@bodash/core/server"
 
 export { DemoReadOnlyError }
 
-/** Set once on the public demo deployment. Local `pnpm dev` leaves it unset and keeps the file store. */
+/** Set once on the public demo deployment. Local `pnpm dev` leaves it unset. */
 export const isDemo = () => process.env.BODASH_DEMO === "1"
 
-const memory = isDemo() ? createMemoryStore() : null
+/** What the demo says instead of a connection form. */
+export const DEMO_READ_ONLY = "This public demo uses sample data and does not accept tokens."
 
 /** True while the seed that called `startDemoSeed` is on the stack, including across its awaits. */
 const seeding = new AsyncLocalStorage<true>()
 let ready: Promise<void> | undefined
+let seeded: MemoryStore | undefined
 
-type StoreFns = Pick<
-  typeof fileStore,
-  | "listViews"
-  | "getView"
-  | "saveView"
-  | "deleteView"
-  | "getDashboard"
-  | "saveDashboard"
-  | "listScans"
-  | "getScan"
-  | "saveScan"
-  | "deleteScan"
-  | "getProgress"
-  | "listProgress"
-  | "appendProgress"
-  | "finishProgress"
-  | "deleteProgress"
-  | "getState"
-  | "setRepoConnection"
-  | "setOnboardingSkipped"
-  | "setDismissed"
-  | "listConnections"
-  | "getConnection"
-  | "saveConnection"
-  | "deleteConnection"
-  | "getCredentials"
-  | "setCredentials"
-  | "configuredConnectorIds"
->
+/** Methods that only read; everything else writes. */
+const READS = new Set(["list", "get", "versions", "configuredConnectorIds"])
+
+type AnyFn = (...args: unknown[]) => Promise<unknown>
+
+function guardPart<T extends object>(part: T): T {
+  return Object.fromEntries(
+    Object.entries(part).map(([name, value]) => {
+      if (typeof value !== "function") return [name, value]
+      const fn = value as AnyFn
+      const wrapped: AnyFn = READS.has(name)
+        ? async (...args) => {
+            if (!seeding.getStore() && ready) await ready
+            return fn(...args)
+          }
+        : async (...args) => {
+            if (seeding.getStore()) return fn(...args)
+            if (ready) await ready
+            throw new DemoReadOnlyError()
+          }
+      return [name, wrapped]
+    }),
+  ) as T
+}
 
 /**
- * Reads wait until the seed finishes. Writes run only on the seed's call
- * stack; every later write is refused, so a new action that calls the store
- * is closed on the demo without its own check.
+ * The demo's memory store: reads wait until the seed finishes; writes run only
+ * on the seed's call stack and every later write is refused — a new action
+ * that writes is closed on the demo without a check of its own.
  */
-function guard(mem: MemoryStore): StoreFns {
-  const read = <T extends (...args: never[]) => Promise<unknown>>(fn: T): T =>
-    (async (...args: Parameters<T>) => {
-      if (!seeding.getStore() && ready) await ready
-      return fn(...args)
-    }) as T
-
-  const write = <T extends (...args: never[]) => Promise<unknown>>(fn: T): T =>
-    (async (...args: Parameters<T>) => {
-      if (seeding.getStore()) return fn(...args)
-      if (ready) await ready
-      throw new DemoReadOnlyError()
-    }) as T
-
+export function guardSeeded(mem: MemoryStore): PortalStore {
+  seeded = mem
   return {
-    listViews: read(mem.listViews),
-    getView: read(mem.getView),
-    saveView: write(mem.saveView),
-    deleteView: write(mem.deleteView),
-    getDashboard: read(mem.getDashboard),
-    saveDashboard: write(mem.saveDashboard),
-    listScans: read(mem.listScans),
-    getScan: read(mem.getScan),
-    saveScan: write(mem.saveScan),
-    deleteScan: write(mem.deleteScan),
-    getProgress: read(mem.getProgress),
-    listProgress: read(mem.listProgress),
-    appendProgress: write(mem.appendProgress),
-    finishProgress: write(mem.finishProgress),
-    deleteProgress: write(mem.deleteProgress),
-    getState: read(mem.getState),
-    setRepoConnection: write(mem.setRepoConnection),
-    setOnboardingSkipped: write(mem.setOnboardingSkipped),
-    setDismissed: write(mem.setDismissed),
-    listConnections: read(mem.listConnections),
-    getConnection: read(mem.getConnection),
-    saveConnection: write(mem.saveConnection),
-    deleteConnection: write(mem.deleteConnection),
-    getCredentials: read(mem.getCredentials),
-    setCredentials: write(mem.setCredentials),
-    configuredConnectorIds: read(mem.configuredConnectorIds),
+    views: guardPart(mem.views),
+    dashboard: guardPart(mem.dashboard),
+    scans: guardPart(mem.scans),
+    progress: guardPart(mem.progress),
+    state: guardPart(mem.state),
+    connections: Object.assign(guardPart(mem.connections), { readOnly: DEMO_READ_ONLY }),
+    sandboxBlocks: guardPart(mem.sandboxBlocks),
   }
 }
 
-export const store: StoreFns = memory ? guard(memory) : fileStore
-
-/** Runs `seed` once, with writes allowed, then locks the memory store. No-op unless `BODASH_DEMO=1`. */
+/** Runs `seed` once, with writes allowed, then locks the memory store. No-op unless the demo store is in use. */
 export function startDemoSeed(seed: () => Promise<void>) {
-  if (!memory || ready) return
+  if (!seeded || ready) return
+  const mem = seeded
   ready = seeding.run(true, async () => {
     try {
       await seed()
     } finally {
-      memory.lock()
+      mem.lock()
     }
   })
 }

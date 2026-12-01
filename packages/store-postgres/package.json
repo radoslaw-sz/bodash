@@ -1,0 +1,27 @@
+{
+  "name": "@bodash/store-postgres",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "description": "PortalStore on Postgres (node-postgres): every data area and sandbox blocks; connections stay out of the database.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bodash/core": "workspace:*",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@bodash/typescript-config": "workspace:*",
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/node": "^20",
+    "@types/pg": "^8",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}

@@ -26,7 +26,7 @@ export default async function AddRepositoryPage(props: PageProps<"/repositories/
   const since = one(query.since)
   if (!repoParam && !since) redirect(`/repositories/add?since=${encodeURIComponent(new Date().toISOString())}`)
 
-  const [repos, progress] = await Promise.all([listRepositories(), store.listProgress()])
+  const [repos, progress] = await Promise.all([listRepositories(), store.progress.list()])
   const runs = since ? progress.filter((p) => p.startedAt >= since && progressState(p) !== "done") : []
   const landed = since ? repos.filter((r) => (r.scannedAt ?? "") >= since) : []
   const repo = repos.find((r) => r.id === (repoParam ?? landed[0]?.id))

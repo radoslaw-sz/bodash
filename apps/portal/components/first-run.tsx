@@ -8,7 +8,7 @@ import { store } from "@/lib/gateway"
 
 /** Shown instead of the whole Portal until the first repository scan arrives. */
 export async function FirstRun() {
-  const progress = await store.listProgress()
+  const progress = await store.progress.list()
   return (
     <main className="flex min-h-svh justify-center px-6 py-16 sm:py-24">
       <div className="w-full max-w-4xl space-y-12">
