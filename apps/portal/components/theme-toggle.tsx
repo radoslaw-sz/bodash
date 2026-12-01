@@ -3,11 +3,14 @@
 import { useTheme } from "next-themes"
 
 import { Button } from "@bodash/ui/components/button"
+import { useMounted } from "@bodash/ui/hooks/use-mounted"
 
 /** The mode icon from the shadcn docs header: a circle split into day and night. */
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
-  const dark = resolvedTheme === "dark"
+  const mounted = useMounted()
+  // resolvedTheme comes from localStorage and is unknown on the server.
+  const dark = mounted && resolvedTheme === "dark"
 
   return (
     <Button
@@ -16,7 +19,7 @@ export function ThemeToggle() {
       size="icon"
       className="text-muted-foreground"
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      onClick={() => setTheme(dark ? "light" : "dark")}
+      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

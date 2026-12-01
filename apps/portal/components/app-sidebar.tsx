@@ -6,11 +6,11 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
 } from "@bodash/ui/components/sidebar"
 import { Logo } from "@bodash/ui/components/logo"
+import { CollapsibleSidebarGroup } from "@/components/collapsible-sidebar-group"
 import { NavItem } from "@/components/nav-item"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { getCatalog, listViews, viewRequirements } from "@/lib/gateway"
@@ -36,45 +36,36 @@ export async function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Views</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {views.map((v) => {
-                const needs = missing(v)
-                return <NavItem key={v.id} href={`/views/${v.id}`} label={v.title} hint={needs.length ? `Needs ${needs.join(", ")} — sample data` : undefined} />
-              })}
-              {!views.length && (
-                <p className="px-2 text-xs text-muted-foreground">
-                  Empty — <Link className="underline" href="/views">add a suggested view</Link>
-                </p>
-              )}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Configuration</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <NavItem href="/setup" icon={<Settings2 />} label="Setup" />
-              <NavItem href="/repositories" icon={<FolderGit2 />} label="Repositories" />
-              <NavItem href="/integrations" icon={<Puzzle />} label="Integrations" />
-              <NavItem href="/views" icon={<LayoutGrid />} label="Manage views" exact />
-              <NavItem href="/connectors" icon={<Plug />} label="Connections" />
-              <NavItem href="/catalog" icon={<Blocks />} label="Catalog" />
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <CollapsibleSidebarGroup label="Views">
+          <SidebarMenu>
+            {views.map((v) => {
+              const needs = missing(v)
+              return <NavItem key={v.id} href={`/views/${v.id}`} label={v.title} hint={needs.length ? `Needs ${needs.join(", ")} — sample data` : undefined} />
+            })}
+            {!views.length && (
+              <p className="px-2 text-xs text-muted-foreground">
+                Empty — <Link className="underline" href="/views">add a suggested view</Link>
+              </p>
+            )}
+          </SidebarMenu>
+        </CollapsibleSidebarGroup>
+        <CollapsibleSidebarGroup label="Configuration">
+          <SidebarMenu>
+            <NavItem href="/setup" icon={<Settings2 />} label="Setup" />
+            <NavItem href="/repositories" icon={<FolderGit2 />} label="Repositories" />
+            <NavItem href="/integrations" icon={<Puzzle />} label="Integrations" />
+            <NavItem href="/views" icon={<LayoutGrid />} label="Manage views" exact />
+            <NavItem href="/connectors" icon={<Plug />} label="Connections" />
+            <NavItem href="/catalog" icon={<Blocks />} label="Catalog" />
+          </SidebarMenu>
+        </CollapsibleSidebarGroup>
         {/* Everything the Portal can offer — not only what is connected or suggested for your repositories. */}
-        <SidebarGroup>
-          <SidebarGroupLabel>Templates</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              <NavItem href="/templates/integrations" icon={<Shapes />} label="Browse integrations" />
-              <NavItem href="/templates/views" icon={<LayoutTemplate />} label="Browse views" />
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        <CollapsibleSidebarGroup label="Library">
+          <SidebarMenu>
+            <NavItem href="/templates/integrations" icon={<Shapes />} label="Browse integrations" />
+            <NavItem href="/templates/views" icon={<LayoutTemplate />} label="Browse views" />
+          </SidebarMenu>
+        </CollapsibleSidebarGroup>
       </SidebarContent>
       <SidebarFooter>
         <p className="px-2 text-xs text-muted-foreground">

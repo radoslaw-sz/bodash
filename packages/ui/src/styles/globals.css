@@ -46,3 +46,24 @@
 .dashboard-grid .react-grid-item > .react-resizable-handle:hover::after {
   background-color: var(--foreground);
 }
+
+/* Sidebar scrollbar: thin, in the sidebar ink, square when --radius is 0. */
+[data-slot="sidebar-content"] {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--sidebar-foreground) 32%, transparent) transparent;
+}
+[data-slot="sidebar-content"]::-webkit-scrollbar {
+  width: 10px;
+}
+[data-slot="sidebar-content"]::-webkit-scrollbar-track {
+  background: transparent;
+}
+[data-slot="sidebar-content"]::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--sidebar-foreground) 32%, transparent);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--radius);
+}
+[data-slot="sidebar-content"]::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--sidebar-foreground) 55%, transparent);
+}

@@ -77,7 +77,7 @@ function Group({ group: { integration: i, views } }: { group: BrowseViewGroup })
 
 /**
  * `relevant` (Views): templates suggested by your
- * repositories or connected integrations. `all` (Templates › Browse views):
+ * repositories or connected integrations. `all` (Library › Browse views):
  * every template, grouped by integration.
  */
 export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
