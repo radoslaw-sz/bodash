@@ -1,7 +1,7 @@
 import { blockShapes, type Entity, type Shape, type Widget } from "@bodash/core"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { cn } from "@bodash/ui/lib/utils"
-import type { BlockDefinition } from "./define"
+import type { BlockDefinition, BlockEnv, BlockInput } from "./define"
 
 export interface WidgetFrameProps {
   widget: Widget
@@ -19,6 +19,9 @@ export interface WidgetFrameProps {
   meta?: React.ReactNode
   /** "compact": no card chrome — inside a dashboard card, which has its own frame. */
   variant?: "full" | "compact"
+  /** Sandbox widgets: data per input. */
+  inputs?: Record<string, BlockInput>
+  env?: BlockEnv
 }
 
 const span: Record<number, string> = {
@@ -39,7 +42,7 @@ function Problem({ children }: { children: React.ReactNode }) {
 }
 
 /** Renders one ViewSpec widget: card chrome + block, with validation of props and data. */
-export function WidgetFrame({ widget, block, data, shape = "list", rows, error, needsUpdate, truncated, meta, variant = "full" }: WidgetFrameProps) {
+export function WidgetFrame({ widget, block, data, shape = "list", rows, error, needsUpdate, truncated, meta, variant = "full", inputs, env }: WidgetFrameProps) {
   const w = widget.layout?.w ?? block?.manifest.defaultWidth ?? 6
   let body: React.ReactNode
 
@@ -73,7 +76,16 @@ export function WidgetFrame({ widget, block, data, shape = "list", rows, error, 
       const partial = truncated && !kpi && shape !== "series" && !widget.source?.range && !!widget.source?.transform?.where?.length
       body = (
         <>
-          <block.Component widget={widget} data={data} shape={shape} rows={(rows ?? data) as Record<string, unknown>[]} props={parsed.data} truncated={truncated} />
+          <block.Component
+            widget={widget}
+            data={data}
+            shape={shape}
+            rows={(rows ?? data) as Record<string, unknown>[]}
+            props={parsed.data}
+            truncated={truncated}
+            inputs={inputs}
+            env={env}
+          />
           {partial && (
             <p className="mt-2 text-xs text-muted-foreground">Filtered from the newest items only — there are more. Add a time range to the source for complete results.</p>
           )}

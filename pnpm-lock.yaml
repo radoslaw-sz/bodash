@@ -88,6 +88,9 @@ importers:
       '@bodash/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@bodash/sandbox':
+        specifier: workspace:*
+        version: link:../../packages/sandbox
       '@bodash/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -366,6 +369,9 @@ importers:
       '@bodash/core':
         specifier: workspace:*
         version: link:../core
+      '@bodash/sandbox':
+        specifier: workspace:*
+        version: link:../sandbox
       '@bodash/ui':
         specifier: workspace:*
         version: link:../ui

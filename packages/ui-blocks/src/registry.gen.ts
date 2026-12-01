@@ -4,10 +4,11 @@ import chartBlock from "./blocks/chart.block"
 import groupedListBlock from "./blocks/grouped-list.block"
 import listBlock from "./blocks/list.block"
 import noteBlock from "./blocks/note.block"
+import sandboxBlock from "./blocks/sandbox.block"
 import statRowBlock from "./blocks/stat-row.block"
 import statBlock from "./blocks/stat.block"
 import tableBlock from "./blocks/table.block"
 import timelineBlock from "./blocks/timeline.block"
 
 /** All built-in blocks, one per src/blocks/*.block.tsx. The app registers them in its block registry. */
-export const builtinBlocks: BlockDefinition[] = [chartBlock, groupedListBlock, listBlock, noteBlock, statRowBlock, statBlock, tableBlock, timelineBlock]
+export const builtinBlocks: BlockDefinition[] = [chartBlock, groupedListBlock, listBlock, noteBlock, sandboxBlock, statRowBlock, statBlock, tableBlock, timelineBlock]

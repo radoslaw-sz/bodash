@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@bodash/core": "workspace:*",
+    "@bodash/sandbox": "workspace:*",
     "@bodash/ui": "workspace:*",
     "lucide-react": "^1.82.0",
     "recharts": "3.8.0",

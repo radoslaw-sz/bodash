@@ -66,10 +66,16 @@ import {
   rangeField,
   cachePolicy,
   stableKey,
+  authorizeSandboxQuery,
+  SANDBOX_BLOCK,
+  summarizeSandboxBlock,
+  widgetSources,
+  type Range,
 } from "@bodash/core"
 import * as store from "@bodash/core/server"
 import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
+import { checkSandboxWidget, getSandboxBlockStore, sandboxLookup, type SandboxLookup } from "./sandbox"
 import { fetchCache, invalidate, widgetCache } from "./source-cache"
 import { blocks, connectors } from "./plugins"
 
@@ -81,11 +87,12 @@ import { blocks, connectors } from "./plugins"
 export const portalUrl = () => process.env.BODASH_URL ?? "http://localhost:3000"
 
 export async function getCatalog() {
-  const configured = await store.configuredConnectorIds()
+  const [configured, sandboxBlocks] = await Promise.all([store.configuredConnectorIds(), getSandboxBlockStore().list()])
   return buildCatalog(
     connectors.list(),
     blocks.list().map((b) => b.manifest),
     (id) => (configured.has(id) ? "connected" : "not-connected"),
+    sandboxBlocks.map(summarizeSandboxBlock),
   )
 }
 
@@ -435,11 +442,11 @@ export async function setViewScope(viewId: string, patch: Scope) {
 /** Repositories a view reads from, across all widgets ('*' entries resolve to the repos that use the widget's connector). */
 export function viewRepositories(view: Pick<ViewSpec, "widgets" | "scope">, repos: Repository[]): Repository[] {
   const ids = new Set<string>()
-  for (const w of view.widgets) {
-    if (!w.source) continue
-    const scope = dimensionOf(effectiveScope(w.source.scope, view.scope), "repo")
-    for (const r of repos) if (scope === "*" ? r.integrations.includes(w.source.connector) : scope.includes(r.id)) ids.add(r.id)
-  }
+  for (const w of view.widgets)
+    for (const [, source] of widgetSources(w)) {
+      const scope = dimensionOf(effectiveScope(source.scope, view.scope), "repo")
+      for (const r of repos) if (scope === "*" ? r.integrations.includes(source.connector) : scope.includes(r.id)) ids.add(r.id)
+    }
   return repos.filter((r) => ids.has(r.id))
 }
 
@@ -450,7 +457,9 @@ export function viewRepositories(view: Pick<ViewSpec, "widgets" | "scope">, repo
  * view is saved and again when a saved widget is opened — a widget that no
  * longer fits (a field or block changed) says so instead of failing later.
  */
-export function checkWidget(w: Widget): string[] {
+export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): string[] {
+  if (w.block === SANDBOX_BLOCK) return checkSandboxWidget(w, sandbox)
+  if (w.sources && Object.keys(w.sources).length) return [`sources: only sandbox blocks take more than one source (block "${w.block}" reads \`source\`)`]
   const errors: string[] = []
   const block = blocks.get(w.block)
   const props = block?.manifest.props.safeParse(w.props ?? {})
@@ -516,9 +525,10 @@ export async function validateView(input: unknown): Promise<{ view: ViewSpec } |
     ...parsed.data.widgets.map((w) => ({ w, at: `widget ${w.id}` })),
     ...(parsed.data.cards ?? []).flatMap((c) => c.widgets.map((w) => ({ w, at: `card ${c.id} widget ${w.id}` }))),
   ]
+  const sandbox = await sandboxLookup(all.map(({ w }) => w))
   for (const { w, at } of all) {
-    errors.push(...checkWidget(w).map((e) => `${at}: ${e}`))
-    if (w.source) checkScope(`${at}: source.scope`, w.source.scope)
+    errors.push(...checkWidget(w, sandbox).map((e) => `${at}: ${e}`))
+    for (const [name, source] of widgetSources(w)) checkScope(`${at}: ${name === "main" ? "source" : `sources.${name}`}.scope`, source.scope)
     for (const cap of w.requires ?? [])
       if (!known.has(cap)) errors.push(`${at}: no connector provides capability "${cap}" (known: ${[...known].join(", ")})`)
   }
@@ -903,6 +913,52 @@ export interface ResolvedWidget {
   needsUpdate?: string[]
   /** Capabilities the widget requires that nothing connected provides — the widget is hidden. */
   missing?: string[]
+  /** Sandbox widgets: every input's data, by input name (main = `source`). Only these reach the frame. */
+  inputs?: Record<string, SandboxInputData>
+}
+
+/** One input of a sandbox block as the frame receives it — rows and shape, no credentials or connector state. */
+export interface SandboxInputData {
+  rows: unknown[]
+  shape: Exclude<Shape, "table">
+  truncated?: boolean
+  warnings?: string[]
+}
+
+/** Rows for a frame: entities lose their `origin` (which connection read them). */
+const frameRows = (rows: unknown[]) => rows.map((r) => (r && typeof r === "object" && "origin" in r ? (({ origin: _o, ...rest }) => rest)(r as Record<string, unknown>) : r))
+const frameInput = (d: SourceData): SandboxInputData => ({ rows: frameRows(d.rows), shape: d.shape, truncated: d.truncated || undefined, warnings: d.warnings?.length ? d.warnings.map((w) => w.message) : undefined })
+
+async function resolveSandboxWidget(
+  widget: Widget,
+  view: { id?: string; scope?: Scope },
+  repos: Repository[],
+  sandbox: SandboxLookup,
+  sample?: boolean,
+): Promise<ResolvedWidget> {
+  const scope = widget.source ? effectiveScope(widget.source.scope, view.scope) : undefined
+  const needsUpdate = checkWidget(widget, sandbox)
+  if (needsUpdate.length) return { widget, scope, data: [], needsUpdate }
+  try {
+    const tags = view.id ? [`view:${view.id}`] : []
+    const read = await Promise.all(widgetSources(widget).map(async ([name, source]) => [name, await readSource(source, effectiveScope(source.scope, view.scope), repos, { sample, tags })] as const))
+    const main = read.find(([n]) => n === "main")?.[1] ?? read[0]?.[1]
+    return {
+      widget,
+      scope,
+      data: [],
+      inputs: Object.fromEntries(read.map(([n, d]) => [n, frameInput(d)])),
+      mode: read.some(([, d]) => d.mode === "mock") ? "mock" : main?.mode,
+      repos: main?.repos,
+      fetchedAt: read.length ? Math.min(...read.map(([, d]) => d.fetchedAt)) : undefined,
+      stale: read.some(([, d]) => d.stale),
+      truncated: read.some(([, d]) => d.truncated),
+      warnings: read.flatMap(([, d]) => d.warnings ?? []),
+      recordCount: main?.recordCount,
+    }
+  } catch (err) {
+    return { widget, scope, data: [], error: (err as Error).message }
+  }
 }
 
 /** `sample: true` renders every widget with mock data and no repositories (previews of templates not on the dashboard). */
@@ -913,10 +969,12 @@ export async function resolveWidgets(
 ): Promise<ResolvedWidget[]> {
   const [granted, repos] = await Promise.all([(opts.catalog ? Promise.resolve(opts.catalog) : getCatalog()).then(grantedCapabilities), opts.sample ? [] : listRepositories()])
   const viewScope = opts.scope ?? view.scope
+  const sandbox = await sandboxLookup(view.widgets)
   return Promise.all(
     view.widgets.map(async (widget): Promise<ResolvedWidget> => {
       const missing = (widget.requires ?? []).filter((c) => !granted.has(c))
       if (missing.length) return { widget, data: [], missing }
+      if (widget.block === SANDBOX_BLOCK) return resolveSandboxWidget(widget, { id: view.id, scope: viewScope }, repos, sandbox, opts.sample)
       if (!widget.source) return { widget, data: [] }
       const scope = effectiveScope(widget.source.scope, viewScope)
       const needsUpdate = checkWidget(widget)
@@ -932,6 +990,22 @@ export async function resolveWidgets(
       }
     }),
   )
+}
+
+/**
+ * `portal.query` from a sandbox frame: only an input the widget declares a
+ * source for, only with another range (≤ 90 days) — checked here, on the
+ * server, whatever the frame sends. Widget ids of cards are `card:<card>:<widget>`.
+ */
+export async function querySandbox(q: { viewId: string; widgetId: string; input: string; range: Range }): Promise<{ data: SandboxInputData } | { status: number; errors: string[] }> {
+  const view = await store.getView(q.viewId)
+  if (!view) return { status: 404, errors: [`unknown view "${q.viewId}"`] }
+  const widget = [...view.widgets, ...viewCards(view).flatMap((c) => c.widgets)].find((w) => w.id === q.widgetId)
+  const auth = authorizeSandboxQuery(widget, q)
+  if (!("source" in auth)) return auth
+  const repos = await listRepositories()
+  const data = await readSource(auth.source, effectiveScope(auth.source.scope, view.scope), repos, { tags: [`view:${view.id}`] })
+  return { data: frameInput(data) }
 }
 
 // ---- main dashboard (cards) -----------------------------------------------------
