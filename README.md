@@ -4,9 +4,13 @@ Developer dashboard configured by AI. The Portal itself contains no AI: Claude C
 
 See [docs/VISION.md](docs/VISION.md) and [CLAUDE.md](CLAUDE.md).
 
+The application (Portal, MCP, CLI, libraries) lives in `apps/` and `packages/`. The public site is a separate package in `website/`.
+
 ```bash
 pnpm install
-pnpm dev            # http://localhost:3000
+pnpm dev            # app http://localhost:3000  ·  site http://localhost:3001
+pnpm dev:app        # Portal only
+pnpm dev:website    # site only
 ```
 
 ## Discovery: scan any repo

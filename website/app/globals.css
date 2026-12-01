@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans-loaded), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-loaded), ui-monospace, monospace;
+}
+
+@theme {
+  --color-ink: #14181f;
+  --color-paper: #f4f1ea;
+  --color-signal: #c4501a;
+}

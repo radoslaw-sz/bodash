@@ -6,6 +6,8 @@ AI-configurable developer dashboard. **The Portal never calls AI** — it is a g
 
 ## Layout (pnpm + turbo monorepo)
 
+The application is `apps/` (Portal, MCP, CLI) plus `packages/` (libraries). The public site is `website/` and does not call the Portal.
+
 | Path | Layer | Notes |
 |---|---|---|
 | `packages/core` | core | Zod schemas (entities, `ViewSpec`, `ScanResult` v2 + `checkScan`, `Repository`, `RepoScope`), field metadata (`fieldsOf` — from `x-field` annotations on entity schemas), transforms (`transform.ts`: `RangeSchema`, `TransformSchema`, `applyTransform`, `shapeOf`, `validateTransform`; vitest), scope binding (`scopeTargets`, `expandNative`), discovery aggregation, connector/block contracts, `Registry`, catalog, prompts, fetch-based Portal client (`client.ts`). `@bodash/core/server` = JSON file store in `.bodash/` (`views.json`, `dashboard.json` card layout, `scans/<repo>.json` per repo, `state.json` dismissed suggestions) + `createFileSandboxBlockStore` (`blocks/<id>/v<N>.json`, behind `SandboxBlockStore`; see [docs/STORE.md](docs/STORE.md)). Sandbox schemas, limits, bridge check: `sandbox.ts`, `sandbox-limits.ts` (no deps, used in the frame). No React. |
@@ -17,6 +19,7 @@ AI-configurable developer dashboard. **The Portal never calls AI** — it is a g
 | `apps/mcp` | MCP server | stdio, thin client over the Portal API. Registered in `.mcp.json`; bundled into the plugin by `pnpm build:plugin`. View tool schemas (`create_view`, `update_view`, `get_resource_data` range/transform, `save_sandbox_block`) are built at start-up from the Portal's `/api/catalog` JSON schemas (`z.fromJSONSchema`, loose objects — unknown fields pass through, only the Portal validates; `src/contract.ts`); built-in schemas + a warning when the Portal is unreachable or `schemaHash` differs. Sandbox tools: `save_sandbox_block`, `list_sandbox_blocks`, `get_sandbox_block`, `delete_sandbox_block` (one version or all). |
 | `apps/cli` | CLI | `pnpm bodash scan <dir>` — headless discovery via `claude -p --json-schema`. |
 | `plugins/bodash` | Claude Code plugin | Bundled MCP server + `bodash-scan` skill; marketplace in `.claude-plugin/marketplace.json`. |
+| `website` | public site | Next.js 16 mock, own package (`@bodash/website`), port 3001. No Portal API and no `@bodash/ui` — a placeholder until the real site exists. |
 
 ## Model
 - **Integration** (catalog entry, e.g. GitHub) → **Connection** = an account (`<connector>:<name>` with credentials in `config.json` v2; several per provider — Connections page: add / edit (blank secret = keep) / remove; each repository reads through its picked account (`state.json` `repoConnections`) else the primary one (`:default`, else the first) — `listRepositories`, `primaryConnection`) → **capabilities** (`<entity>:read` per resource + declared extras such as `pipeline-run:write`, extras only while connected).
@@ -37,4 +40,4 @@ AI-configurable developer dashboard. **The Portal never calls AI** — it is a g
 - Secrets only via Portal forms (`.bodash/config.json`, gitignored) — never through MCP.
 
 ## Commands
-`pnpm dev` (portal on :3000) · `pnpm typecheck` · `pnpm test` (vitest, core) · `pnpm build` · `pnpm build:plugin` · `pnpm bodash scan <dir>`
+`pnpm dev` (portal on :3000, website on :3001) · `pnpm dev:app` · `pnpm dev:website` · `pnpm typecheck` · `pnpm test` (vitest, core) · `pnpm build` · `pnpm build:plugin` · `pnpm bodash scan <dir>`
