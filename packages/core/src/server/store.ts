@@ -309,47 +309,4 @@ export function createFileStore(dirOf: () => string = dataDir): PortalStore {
   }
 }
 
-// ---- module functions (the default store) — kept until the Portal uses PortalStore everywhere --------------------------
-
-let defaultStore: PortalStore | undefined
-const fs = () => (defaultStore ??= createFileStore())
-
 export type { DismissKind } from "../store"
-import type { DismissKind } from "../store"
-export const hasViewsFile = async () => existsSync(path.join(dataDir(), "views.json"))
-export const listViews = () => fs().views.list()
-export const getView = (id: string) => fs().views.get(id)
-export const saveView = (input: Parameters<PortalStore["views"]["save"]>[0]) => fs().views.save(input)
-export async function deleteView(id: string): Promise<boolean> {
-  const removed = await fs().views.delete(id)
-  const dashboard = await fs().dashboard.get()
-  if (dashboard?.items.some((i) => i.viewId === id)) await fs().dashboard.save({ items: dashboard.items.filter((i) => i.viewId !== id) })
-  return removed
-}
-export const getDashboard = () => fs().dashboard.get()
-export const saveDashboard = (input: Dashboard) => fs().dashboard.save(input)
-export const listScans = () => fs().scans.list()
-export const getScan = (repoId: string) => fs().scans.get(repoId)
-export const saveScan = (input: unknown) => fs().scans.save(input)
-export const deleteScan = (repoId: string) => fs().scans.delete(repoId)
-export const getProgress = (repoId: string) => fs().progress.get(repoId)
-export const listProgress = () => fs().progress.list()
-export const appendProgress = (event: Parameters<PortalStore["progress"]["append"]>[0]) => fs().progress.append(event)
-export const finishProgress = (repoId: string, repoName: string, message: string) => fs().progress.finish(repoId, repoName, message)
-export const deleteProgress = (repoId: string) => fs().progress.delete(repoId)
-export const getState = () => fs().state.get()
-export const setRepoConnection = (repoId: string, connectorId: string, connectionId: string | undefined) => fs().state.setRepoConnection(repoId, connectorId, connectionId)
-export const setOnboardingSkipped = (skipped: boolean) => fs().state.setOnboardingSkipped(skipped)
-export const setDismissed = (kind: DismissKind, id: string, dismissed: boolean) => fs().state.setDismissed(kind, id, dismissed)
-export const listConnections = (connectorId?: string) => fs().connections.list(connectorId)
-export const getConnection = (id: string) => fs().connections.get(id)
-export const saveConnection = (input: Connection) => fs().connections.save(input)
-export async function deleteConnection(id: string): Promise<void> {
-  await fs().connections.delete(id)
-  await fs().state.forgetConnection(id)
-}
-export const getCredentials = async (connectorId: string) => (await getConnection(defaultConnectionId(connectorId)))?.credentials
-export const setCredentials = async (connectorId: string, credentials: Record<string, string>) => {
-  await saveConnection({ id: defaultConnectionId(connectorId), connector: connectorId, credentials })
-}
-export const configuredConnectorIds = () => fs().connections.configuredConnectorIds()

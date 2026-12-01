@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic"
 
 /** Progress of the last scan run per repo. */
 export async function GET() {
-  return Response.json({ progress: await store.listProgress() })
+  return Response.json({ progress: await store.progress.list() })
 }
 
 /** Report a progress event (ScanProgressEvent) while scanning. 422 with fixable errors when invalid. */
