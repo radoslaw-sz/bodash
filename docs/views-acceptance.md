@@ -2,7 +2,7 @@
 
 Real views that the old model (block + fixed props) could not express. Each one is written as a recipe: a source with a range, a transform, the derived shape, and a block with props. The list is the acceptance test for the flexible-views plan: once a stage is done, its rows must work **from a spec alone, with no new code**.
 
-Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the stage named. After stage 3 every view except the sandbox one (12) works from a spec alone; 9–11 were created through MCP as the acceptance check.
+Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the stage named. After stage 3 every view except the sandbox one (12) worked from a spec alone; 9–11 were created through MCP as the acceptance check. Stage 4 adds sandbox blocks: 12–14 work from a spec plus a block saved through MCP (`save_sandbox_block`), with no change to the Portal's code; all three were created through a fresh MCP process as the acceptance check.
 
 ## Model in one paragraph
 
@@ -26,12 +26,16 @@ Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the sta
 | 9 | Commits grouped by day (feed) | github/commits, `last: 7d` | groupBy timestamp/day, sort -key | grouped | `grouped-list` (item: message, author, sha) | ✅ |
 | 10 | What is live per environment | vercel/deployments, `last: 30d` | where status eq ready; groupBy environment | grouped | `grouped-list`, `itemsPerGroup: 1` (newest per group) | ✅ |
 | 11 | PRs waiting for requested review | github/pull-requests `state=open` | where requestedReviewers gt 0 | list | `table` title, author, requestedReviewers, createdAt | ✅ (see C) |
-| 12 | JIRA issues ↔ commits ↔ deployments graph | several | joins across sources | — | sandbox block | ⏳ stage 4 |
+| 12 | JIRA issues ↔ commits ↔ deployments graph | github/commits `last: 14d` (input `main`) + vercel/deployments `last: 14d` (`sources.deploys`) | — (the block joins by JIRA keys and commit SHAs in `refs`) | list + list | `sandbox` → `ref-graph` | 🔶 (see D) |
+| 13 | Commits by weekday × hour (heatmap) | github/commits, `last: 30d` | — | list | `sandbox` → `commit-heatmap` | ✅ |
+| 14 | The same heatmap with a 7d / 30d / 90d picker inside the block | as 13 | — | list | `sandbox` → `commit-heatmap`, re-reads `main` through `portal.query` | ✅ (see E) |
 
 Limits:
 
 - **A.** Fixed in stage 2. `where` bounds on the range field narrow the fetch and set its order (`fetchPlan`), so the oldest PRs come first. CI `checks` (one request per PR) are fetched after the transform, only for the rows shown (`Connector.enrich`). Old PRs often have no check runs at all, so the column stays empty for them.
 - **B.** Fixed in stage 2: Vercel deployments page through the range (`since`, then `until` = `pagination.next`, up to `MAX_PAGES` × 100). This is tested against a fake API only, because no Vercel account was connected. Projects still read one page of 100.
+- **D.** The block works, the data is thin: this repository's commit messages carry no JIRA keys, and Vercel is not connected (sample deployments, whose SHAs do not match real commits). The graph therefore shows only the dashed key → deployment links from the sample data. With a Jira-style workflow and Vercel connected, the commit column and the solid key → commit → deployment edges fill in from the same spec.
+- **E.** `portal.query` re-reads only an input the widget declares, with another range of at most 90 days (`authorizeSandboxQuery`, checked on the server). Larger ranges, other inputs and other widgets get 403 / 422.
 - **C.** `requestedReviewers` counts pending review requests. GitHub removes a reviewer from the request once they review, so 0 does not mean "reviewed" — nobody may have been asked. "PRs without any review" needs `reviewDecision` from the GraphQL API and is out of scope for now.
 
 ## Example specs
@@ -122,6 +126,59 @@ Chart series and badges take semantic tones that map onto theme variables (`--su
 | `note` | — | static text |
 
 Every block lives in `packages/ui-blocks/src/blocks/<id>.block.tsx` with examples. These drive its snapshot test, its catalog preview and the example in the AI prompt. A block that the catalog cannot express is added with the `build-block` prompt.
+
+## Sandbox blocks (stage 4)
+
+For what no catalog block can show. Claude Code writes the block's React code (`get_prompt('build-sandbox-block')`) and saves it with `save_sandbox_block`. The Portal compiles it at save time (esbuild; imports only from a fixed list; a time guard goes into every loop; the Tailwind classes the code uses are compiled against the theme tokens) and stores an immutable version. The block renders in `<iframe sandbox="allow-scripts">` (opaque origin) and gets its rows through a MessagePort, never credentials.
+
+```json
+{ "id": "graph", "block": "sandbox",
+  "source":  { "connector": "github", "resource": "commits", "range": { "last": "14d" } },
+  "sources": { "deploys": { "connector": "vercel", "resource": "deployments", "range": { "last": "14d" } } },
+  "props": { "blockId": "ref-graph", "version": 2, "props": { "maxCommits": 20 } } }
+```
+
+- **Inputs.** A block declares inputs with the shapes each accepts. `source` feeds `main`, and `sources[name]` feeds every other input. Each input is a normal source (range, transform, scope) and goes through the same caches.
+- **Validation.** On save and on open, `checkWidget` checks the pinned version: it must exist, `props.props` must match the block's props JSON Schema, every declared input needs a source (and there must be no undeclared ones), each input's shape must fit, and its `fieldRefs` (paths into props such as `series[].field`) must point at output fields.
+- **Versions.** Versions are append-only and the widget always pins one. A version that a widget uses cannot be deleted. A deleted version's number is never handed out again.
+- **Order of choice** (`create-view`): catalog block → `chart` → sandbox block → promotion to the catalog through `build-block` (stage 5).
+
+### Limits
+
+| What | Limit |
+|---|---|
+| Source code / compiled JS / compiled CSS | 64 KB / 256 KB / 64 KB |
+| Data sent to one frame (all inputs) | 2 MB, refused before the frame is created |
+| First render | 3 s |
+| Loop in one task | 1 s (compiled-in guard) |
+| No heartbeat | 2.5 s → the frame is removed |
+| `portal.query` range | ≤ 90 days |
+| Versions per block / blocks | 50 existing (delete unused ones) / 100 |
+| Memory | not measurable from an opaque origin (no `measureUserAgentSpecificMemory`); bounded indirectly by the data, code and time limits |
+
+Every failure shows its reason in the widget ("Sandbox block … stopped: …").
+
+### Security (automated: `packages/sandbox/e2e`, Chromium 151)
+
+Hostile blocks go through the real compiler, frame document and host code. A server on another origin records every request.
+
+| Attempt | Result |
+|---|---|
+| fetch, XHR, WebSocket, image, beacon, stylesheet, `<script src>` to another host **and** to another file on the Portal, inline `<script>`, worker, nested frame, CSS `url()` | no request; the in-frame calls fail (CSP `default-src 'none'`, runtime allowed by its exact URL, block script by hash) |
+| `eval`, `new Function` | EvalError (no `unsafe-eval`) |
+| `document.cookie`, `localStorage`, `parent.document`, `parent.document.cookie`, `top.location` (read and write) | SecurityError; the parent's cookie is never visible |
+| `parent.postMessage` with a fake query, port or error | ignored: the host listens only on its MessagePort |
+| `portal.query` for another input, `last: 365d`, `since: -200d` | refused (403 / 422) |
+| navigation: `location.href` / `replace` / `reload`, link click, `<meta refresh>`, `navigation.navigate` | **zero requests** (the Portal sends `frame-src 'none'` on every page); the frame is removed |
+| `window.open`, form submit | blocked without a request (no `allow-popups`; `form-action 'none'`) |
+| `while (true)` in render or in an effect | stopped by the guard after 1 s; parent's longest frame gap 33 ms |
+| busy 800 ms chunks (dodges the guard) | the parent stays responsive (longest gap 33 ms) |
+| ReDoS, ~8 s in one regex call (no loop in the block's code) | no heartbeat, so the frame is removed after 2.8 s; the parent never stalled (longest gap 33 ms) |
+
+**What the tests showed and what remains:**
+
+- **Navigation.** An opaque-origin document gets no Navigation API `navigate` events, so a frame cannot cancel its own navigation. What stops it is the parent's `frame-src 'none'`: srcdoc frames are not URLs, and every URL the frame tries to load is refused before a request. As a second layer, the host removes a frame that loads a second document and never sends it the port again. **Residual risk:** without that header (a proxy that strips it, or a page that is not the Portal's), one navigation request leaves with whatever the block encoded in the URL, which is at most its own widget's rows. The test "without the Portal's frame-src" pins this down. On a deployment, keep the header and prefer a separate origin.
+- **Long synchronous work.** Chromium runs sandboxed frames in their own process, so even a long regex never froze the parent, and the heartbeat watchdog removed the frame. Browsers without that isolation would freeze the parent until the task ends. For production, set **`BODASH_SANDBOX_ORIGIN`**: frames then load from `<origin>/sandbox/frame/<id>/<version>` (still sandboxed, with the CSP also as a header), which puts them on another site and therefore in another process everywhere. The Portal's `frame-src` then allows only that path.
 
 ## Backlog
 
