@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { checkQueryRange, resolvePropsPath, SandboxBlockInputSchema, sandboxFieldRefs, widgetSources } from "./sandbox"
+import { authorizeSandboxQuery, checkQueryRange, resolvePropsPath, SandboxBlockInputSchema, sandboxFieldRefs, widgetSources } from "./sandbox"
 
 const NOW = Date.parse("2026-12-01T12:00:00Z")
 
@@ -35,5 +35,27 @@ describe("sandbox blocks", () => {
     expect(checkQueryRange({ since: "-30d", until: "-10d" }, NOW)).toEqual([])
     expect(checkQueryRange({ since: "2026-01-01", until: "2026-06-01" }, NOW)).not.toEqual([])
     expect(checkQueryRange({ until: "-3d" }, NOW)).not.toEqual([])
+  })
+})
+
+describe("authorizeSandboxQuery", () => {
+  const src = { connector: "github", resource: "commits", range: { last: "30d" } }
+  const widget = { id: "w", block: "sandbox", source: src, sources: { deploys: { connector: "vercel", resource: "deployments" } }, props: {} }
+  it("lets a widget re-read its own inputs with another range", () => {
+    const r = authorizeSandboxQuery(widget, { input: "main", range: { last: "7d" } }, NOW)
+    expect(r).toEqual({ source: { ...src, range: { last: "7d" } } })
+    expect("source" in authorizeSandboxQuery(widget, { input: "deploys", range: { last: "90d" } }, NOW)).toBe(true)
+  })
+  it("refuses other inputs, other blocks and ranges over 90 days", () => {
+    expect(authorizeSandboxQuery(widget, { input: "secret", range: { last: "7d" } }, NOW)).toMatchObject({ status: 403 })
+    expect(authorizeSandboxQuery({ ...widget, block: "table" }, { input: "main", range: { last: "7d" } }, NOW)).toMatchObject({ status: 403 })
+    expect(authorizeSandboxQuery(undefined, { input: "main", range: { last: "7d" } }, NOW)).toMatchObject({ status: 403 })
+    expect(authorizeSandboxQuery(widget, { input: "main", range: { last: "91d" } }, NOW)).toMatchObject({ status: 422 })
+    expect(authorizeSandboxQuery(widget, { input: "main", range: { since: "-120d" } }, NOW)).toMatchObject({ status: 422 })
+  })
+  it("keeps the widget's range field", () => {
+    const w = { ...widget, source: { ...src, range: { last: "30d", field: "updatedAt" } } }
+    const r = authorizeSandboxQuery(w, { input: "main", range: { last: "7d", field: "createdAt" } }, NOW)
+    expect(r).toMatchObject({ source: { range: { last: "7d", field: "updatedAt" } } })
   })
 })

@@ -27,7 +27,6 @@ import * as sdk from "./sdk"
 type Message = { type: string; [k: string]: unknown }
 
 // Captured before any block code runs: a block cannot patch these to escape.
-const preventDefault = Event.prototype.preventDefault
 const postToPort = MessagePort.prototype.postMessage
 const now = performance.now.bind(performance)
 const setTimer = setTimeout
@@ -44,15 +43,10 @@ const fail = (message: string) => {
   post({ type: "error", message: failed })
 }
 
-// ── Navigation: the frame never leaves its document ────────────────────────
-// Navigation API (Chromium 102+): cancels location changes, link clicks and
-// meta refresh before any request. The host also removes a frame that loads
-// a second document, for browsers without it.
-const navigation = (window as unknown as { navigation?: EventTarget }).navigation
-navigation?.addEventListener("navigate", (e) => {
-  preventDefault.call(e)
-  fail("Block attempted navigation")
-})
+// Navigation of the frame is stopped outside it: the Portal's pages send
+// `frame-src 'none'`, so the browser refuses any URL the frame tries to load
+// (an opaque-origin document gets no Navigation API events to cancel), and the
+// host removes a frame that loads a second document.
 
 // ── Loop guard ─────────────────────────────────────────────────────────────
 let taskStart = 0

@@ -116,7 +116,7 @@ export function mountSandbox(opts: SandboxHostOptions): SandboxHandle {
   iframe.addEventListener("load", () => {
     if (done) return
     loads++
-    if (loads > 1) return fail("Block attempted navigation")
+    if (loads > 1) return fail("Block attempted navigation (the frame left its document)")
     const channel = new MessageChannel()
     port = channel.port1
     port.onmessage = onMessage
