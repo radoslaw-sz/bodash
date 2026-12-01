@@ -21,7 +21,7 @@ import type { DataSource, Widget } from "./view"
  */
 
 export * from "./sandbox-limits"
-import { MAIN_INPUT, SANDBOX_LIMITS } from "./sandbox-limits"
+import { MAIN_INPUT, SANDBOX_BLOCK, SANDBOX_LIMITS } from "./sandbox-limits"
 
 const KEBAB = /^[a-z0-9][a-z0-9-]*$/
 const INPUT_NAME = /^[a-z][a-zA-Z0-9]*$/
@@ -251,3 +251,25 @@ export const SandboxQuerySchema = z.object({
   range: RangeSchema,
 })
 export type SandboxQuery = z.infer<typeof SandboxQuerySchema>
+
+/**
+ * Whether a frame may run this query: the widget is a sandbox widget of the
+ * view, the input is one it declares a source for, and only the range is
+ * replaced (at most `queryRangeDays`). Returns the source to read, with the
+ * new range, or the reasons it is refused (`status` 403: not this widget's
+ * data; 422: a range out of bounds).
+ */
+export function authorizeSandboxQuery(
+  widget: Widget | undefined,
+  query: Pick<SandboxQuery, "input" | "range">,
+  now: number = Date.now(),
+): { source: DataSource } | { status: 403 | 422; errors: string[] } {
+  if (!widget || widget.block !== SANDBOX_BLOCK) return { status: 403, errors: ["not a sandbox widget of this view"] }
+  const source = widgetSources(widget).find(([name]) => name === query.input)?.[1]
+  if (!source) return { status: 403, errors: [`input "${query.input}" is not one of this widget's sources (${widgetSources(widget).map(([n]) => n).join(", ") || "none"})`] }
+  const errors = checkQueryRange(query.range, now)
+  if (errors.length) return { status: 422, errors }
+  // Only the window changes; the range field stays the widget's own.
+  const { field: _field, ...range } = query.range
+  return { source: { ...source, range: { ...range, ...(source.range?.field ? { field: source.range.field } : {}) } } }
+}
