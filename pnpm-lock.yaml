@@ -32,6 +32,9 @@ importers:
       '@bodash/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@bodash/store-postgres':
+        specifier: workspace:*
+        version: link:../../packages/store-postgres
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -91,6 +94,9 @@ importers:
       '@bodash/sandbox':
         specifier: workspace:*
         version: link:../../packages/sandbox
+      '@bodash/store-postgres':
+        specifier: workspace:*
+        version: link:../../packages/store-postgres
       '@bodash/ui':
         specifier: workspace:*
         version: link:../../packages/ui
