@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { EntityKind } from "./entities"
-import { fieldOf, fieldsOf, type FieldMeta } from "./fields"
+import { fieldOf, fieldsOf, TIME_FIELD, type FieldMeta } from "./fields"
 
 /**
  * Transforms: a closed set of operations the Portal runs on a source's data
@@ -36,6 +36,10 @@ export function resolveTime(value: string, now: number): number {
 
 export const RangeSchema = z
   .object({
+    field: z
+      .string()
+      .optional()
+      .describe("Date field the window applies to; default: the entity's time field (marked 'range default' in the field list), e.g. updatedAt instead of createdAt"),
     last: z
       .string()
       .regex(DURATION, "e.g. '30d', '24h', '4w'")
@@ -46,7 +50,7 @@ export const RangeSchema = z
   })
   .refine((r) => !(r.last && r.since), "Use either 'last' or 'since', not both")
   .describe(
-    "Time window of the data, on the entity's time field (commits: timestamp, PRs: createdAt, runs: startedAt, deployments: createdAt). The connector fetches every page inside it; without a range only the newest page is fetched.",
+    "Time window of the data on one date field (`field`, default: the entity's time field). The connector fetches every page inside it; without a range (or transform) only the newest page is fetched.",
   )
 
 export type Range = z.infer<typeof RangeSchema>
@@ -228,6 +232,51 @@ export function validateTransform(kind: EntityKind, transform: Transform | undef
       errors.push(`transform.sort: '${name}' is not an output field (${outputFields(kind, transform).map((f) => f.name).join(", ")})`)
   }
   return errors
+}
+
+/** Problems with a source's range and transform; empty = valid. */
+export function validateSource(kind: EntityKind, source: { range?: Range; transform?: Transform }): string[] {
+  const errors: string[] = []
+  if (source.range?.field) {
+    const f = fieldOf(kind, source.range.field)
+    if (!f) errors.push(`range.field: unknown field '${source.range.field}' on ${kind}`)
+    else if (f.type !== "date") errors.push(`range.field: '${f.name}' is ${f.type}, not a date`)
+  }
+  return [...errors, ...validateTransform(kind, source.transform)]
+}
+
+/** The date field a source's range (and fetch plan) applies to. */
+export const rangeField = (kind: EntityKind, range: Range | undefined) => range?.field ?? TIME_FIELD[kind]
+
+/**
+ * What a connector should fetch for a source: the time window — the range
+ * narrowed by `where` conditions on the same field (createdAt lt '-3d' →
+ * until = now − 3d) — and the order to page in. Oldest first when only an
+ * upper bound exists or the list is sorted ascending by that field (and no
+ * lower bound): with a page cap, paging newest-first would drop exactly the
+ * rows the widget wants. Connectors push into the API what it supports; the
+ * Portal filters afterwards anyway.
+ */
+export interface FetchPlan {
+  range: { field: string; since?: string; until?: string }
+  order: "asc" | "desc"
+}
+
+export function fetchPlan(kind: EntityKind, source: { range?: Range; transform?: Transform }, now: number): FetchPlan {
+  const field = rangeField(kind, source.range)
+  const resolved = resolveRange(source.range, now)
+  let since = resolved?.since ? Date.parse(resolved.since) : undefined
+  let until = resolved?.until ? Date.parse(resolved.until) : undefined
+  for (const w of source.transform?.where ?? []) {
+    if (w.field !== field || typeof w.value !== "string") continue
+    const t = resolveTime(w.value, now)
+    if (w.op === "gt" || w.op === "gte" || w.op === "eq") since = since === undefined ? t : Math.max(since, t)
+    if (w.op === "lt" || w.op === "lte" || w.op === "eq") until = until === undefined ? t : Math.min(until, t)
+  }
+  const ascending = source.transform?.sort === field && !source.transform.groupBy
+  const order = since === undefined && (until !== undefined || ascending) ? "asc" : "desc"
+  const iso = (t: number | undefined) => (t === undefined ? undefined : new Date(t).toISOString())
+  return { range: { field, since: iso(since), until: iso(until) }, order }
 }
 
 // ── Execution ──────────────────────────────────────────────────────────────

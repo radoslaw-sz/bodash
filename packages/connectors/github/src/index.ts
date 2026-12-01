@@ -175,7 +175,7 @@ export const githubConnector = defineConnector({
     },
   },
 
-  async fetch(resource, params, { credentials, mode, http, hint, range }) {
+  async fetch(resource, params, { credentials, mode, http, hint, range, order }) {
     if (mode === "live" && credentials?.token) {
       const repo = (params.repo ?? "").trim().replace(/^(https?:\/\/)?github\.com\//, "").replace(/\.git$/, "")
       if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
@@ -186,8 +186,8 @@ export const githubConnector = defineConnector({
         http: http ?? fetch,
         limit: hint?.limit,
         all: hint?.pages === "all",
-        since: range?.since,
-        until: range?.until,
+        range,
+        order,
       }
       switch (resource) {
         case "commits":

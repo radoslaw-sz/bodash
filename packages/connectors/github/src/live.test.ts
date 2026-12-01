@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest"
+import { fetchPullRequests, ghList, type GithubCtx } from "./live"
+
+/** Fake GitHub: `pages` served in order, each with a Link to the next; records the URLs requested. */
+function fakeHttp(pages: unknown[][]) {
+  const urls: string[] = []
+  const http = async (input: string | URL) => {
+    const url = new URL(String(input))
+    urls.push(url.toString())
+    const n = Number(url.searchParams.get("page") ?? 1)
+    const next = n < pages.length ? new URL(url) : undefined
+    next?.searchParams.set("page", String(n + 1))
+    return new Response(JSON.stringify(pages[n - 1] ?? []), { status: 200, headers: next ? { link: `<${next}>; rel="next"` } : {} })
+  }
+  return { http, urls }
+}
+
+const ctx = (http: GithubCtx["http"], extra: Partial<GithubCtx> = {}): GithubCtx => ({ token: "t", repo: "o/r", http, ...extra })
+
+describe("ghList", () => {
+  it("reads one page unless asked for all", async () => {
+    const { http, urls } = fakeHttp([[1, 2], [3]])
+    expect(await ghList<number[], number>(ctx(http), "/x", {}, (b) => b)).toEqual({ items: [1, 2], more: true })
+    expect(urls).toHaveLength(1)
+    expect(new URL(urls[0]!).searchParams.get("per_page")).toBe("30")
+  })
+  it("follows Link pages and stops at the range edge", async () => {
+    const { http, urls } = fakeHttp([[1, 2], [3, 4], [5, 6]])
+    const out = await ghList<number[], number>(ctx(http, { all: true }), "/x", {}, (b) => b, (n) => n >= 3)
+    expect(out).toEqual({ items: [1, 2, 3, 4], more: false })
+    expect(urls).toHaveLength(2)
+  })
+  it("reports more when the page cap is hit", async () => {
+    const { http } = fakeHttp(Array.from({ length: 12 }, (_, i) => [i]))
+    const out = await ghList<number[], number>(ctx(http, { all: true }), "/x", {}, (b) => b)
+    expect(out.items).toHaveLength(10)
+    expect(out.more).toBe(true)
+  })
+})
+
+describe("fetchPullRequests", () => {
+  const pr = (n: number, created: string) => ({
+    number: n, title: `PR ${n}`, html_url: "", state: "open", merged_at: null, user: { login: "a" },
+    head: { ref: "b", sha: "abcdef1234" }, created_at: created, updated_at: created,
+  })
+  it("pages oldest-first and stops past `until`", async () => {
+    const { http, urls } = fakeHttp([[pr(1, "2026-01-01T00:00:00Z"), pr(2, "2026-02-01T00:00:00Z")], [pr(3, "2026-12-01T00:00:00Z")], [pr(4, "2026-12-02T00:00:00Z")]])
+    const out = await fetchPullRequests(ctx(http, { all: true, order: "asc", range: { field: "createdAt", until: "2026-11-27T00:00:00Z" }, limit: 0 }), "open")
+    const first = new URL(urls[0]!).searchParams
+    expect([first.get("sort"), first.get("direction")]).toEqual(["created", "asc"])
+    expect(urls).toHaveLength(2)
+    expect(out.data.map((p) => (p as { number: number }).number)).toEqual([1, 2, 3])
+    expect(out.truncated).toBe(false)
+  })
+})

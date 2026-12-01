@@ -52,7 +52,6 @@ import {
   type ViewSpec,
   type Widget,
   type DataSource,
-  type ResolvedRange,
   type Shape,
   type EntityKind,
   applyTransform,
@@ -62,7 +61,9 @@ import {
   resolveRange,
   shapeOf,
   TIME_FIELD,
-  validateTransform,
+  validateSource,
+  fetchPlan,
+  rangeField,
   cachePolicy,
   stableKey,
 } from "@bodash/core"
@@ -494,7 +495,7 @@ export async function validateView(input: unknown): Promise<{ view: ViewSpec } |
       if (!c) errors.push(`${at}: unknown connector "${w.source.connector}"`)
       else if (!r) errors.push(`${at}: connector "${c.manifest.id}" has no resource "${w.source.resource}"`)
       else {
-        const transformErrors = validateTransform(r.entity, w.source.transform)
+        const transformErrors = validateSource(r.entity, w.source)
         errors.push(...transformErrors.map((e) => `${at}: source.${e}`))
         const shape = shapeOf(w.source.transform)
         if (block && !blockShapes(block.manifest).includes(shape))
@@ -530,18 +531,19 @@ export async function fetchResource(
   connectorId: string,
   resource: string,
   params: Record<string, string> = {},
-  opts: { connection?: string; sample?: boolean; budget?: Budget; hint?: FetchHint; range?: ResolvedRange } = {},
+  opts: { connection?: string; sample?: boolean; budget?: Budget; hint?: FetchHint; range?: FetchRange; order?: "asc" | "desc" } = {},
 ) {
   const connector = connectors.require(connectorId)
   const connection = opts.connection ?? defaultConnectionId(connectorId)
   const credentials = opts.sample ? undefined : (await store.getConnection(connection))?.credentials
   const mode: "mock" | "live" = credentials ? "live" : "mock"
   const http = connectionHttp(connection, credentials, opts.budget ?? newBudget())
-  const { data, truncated = false } = toFetchResult(await connector.fetch(resource, params, { credentials, mode, connection, http, hint: opts.hint, range: opts.range }))
+  const { data, truncated = false } = toFetchResult(await connector.fetch(resource, params, { credentials, mode, connection, http, hint: opts.hint, range: opts.range, order: opts.order }))
   return { data, truncated, mode, connection, connected: !!credentials }
 }
 
 type FetchHint = { limit?: number; pages?: "first" | "all" }
+type FetchRange = { field?: string; since?: string; until?: string }
 
 const TIME_FIELDS = ["timestamp", "createdAt", "startedAt", "updatedAt"] as const
 const timeOf = (e: Entity) => {
@@ -581,7 +583,7 @@ export async function fetchScoped(
   source: { connector: string; resource: string; params?: Record<string, string> },
   scope: Scope,
   repos: Repository[],
-  opts: { sample?: boolean; hint?: FetchHint; range?: ResolvedRange } = {},
+  opts: { sample?: boolean; hint?: FetchHint; range?: FetchRange; order?: "asc" | "desc" } = {},
 ): Promise<ScopedFetch> {
   const connector = connectors.require(source.connector)
   const name = connector.manifest.name
@@ -653,7 +655,7 @@ export async function fetchScoped(
 
 
   const results = await Promise.allSettled(
-    bindable.map((t) => fetchResource(source.connector, source.resource, { ...t.query.params, ...params }, { connection: t.query.connection, budget, hint: opts.hint, range: opts.range })),
+    bindable.map((t) => fetchResource(source.connector, source.resource, { ...t.query.params, ...params }, { connection: t.query.connection, budget, hint: opts.hint, range: opts.range, order: opts.order })),
   )
   const data: Entity[] = []
   const ok: Repository[] = []
@@ -731,11 +733,21 @@ export const invalidateView = (viewId: string) => invalidate(`view:${viewId}`)
 async function computeSource(source: DataSource, scope: Scope, repos: Repository[], opts: { sample?: boolean; limit?: number }): Promise<Omit<SourceData, "fetchedAt" | "stale">> {
   const now = Date.now()
   const kind = connectors.require(source.connector).manifest.resources.find((r) => r.id === source.resource)?.entity
+  if (!kind) {
+    const fetched = await fetchScoped(source, scope, repos, { sample: opts.sample })
+    return { ...fetched, shape: "list", rows: fetched.data, recordCount: fetched.data.length }
+  }
   const range = resolveRange(source.range, now)
+  // The window and paging order follow from range + where, so a page cap drops the rows the widget needs least.
+  const plan = fetchPlan(kind, source, now)
   const all = !!(source.range || source.transform)
-  const fetched = await fetchScoped(source, scope, repos, { sample: opts.sample, range, hint: { limit: source.transform?.limit ?? opts.limit, pages: all ? "all" : "first" } })
-  if (!kind) return { ...fetched, shape: "list", rows: fetched.data, recordCount: fetched.data.length }
-  const inRange = filterRange(fetched.data, TIME_FIELD[kind], range)
+  const fetched = await fetchScoped(source, scope, repos, {
+    sample: opts.sample,
+    range: plan.range,
+    order: plan.order,
+    hint: { limit: source.transform?.limit ?? opts.limit, pages: all ? "all" : "first" },
+  })
+  const inRange = filterRange(fetched.data, rangeField(kind, source.range), range)
   if (!source.transform) return { ...fetched, data: inRange, shape: "list", rows: inRange, recordCount: inRange.length }
   const out = applyTransform(inRange as unknown as Record<string, unknown>[], source.transform, { kind: kind as EntityKind, now, range, defaultSort: `-${TIME_FIELD[kind]}` })
   return { ...fetched, data: out.shape === "list" ? (out.rows as unknown as Entity[]) : [], shape: out.shape, rows: out.rows, recordCount: inRange.length }

@@ -14,10 +14,14 @@ export interface GithubCtx {
   limit?: number
   /** Follow pagination (up to MAX_PAGES) — the widget filters or aggregates the data. */
   all?: boolean
-  /** ISO bounds of the widget's range; paging stops once past `since`. */
-  since?: string
-  until?: string
+  /** The widget's window: date field + ISO bounds. Pushed into the API where it filters by that field. */
+  range?: { field?: string; since?: string; until?: string }
+  /** Page oldest-first where the API allows it (pull requests). */
+  order?: "asc" | "desc"
 }
+
+/** Bounds of the range when it applies to `field` (the API can only filter by its own date field). */
+const boundsFor = (ctx: GithubCtx, field: string) => (ctx.range && (ctx.range.field ?? field) === field ? ctx.range : undefined)
 
 async function gh<T>(ctx: GithubCtx, path: string, query: Record<string, string | undefined> = {}): Promise<T> {
   return (await ghPage<T>(ctx, path, query)).body
@@ -48,7 +52,7 @@ async function ghPage<T>(ctx: GithubCtx, path: string | URL, query: Record<strin
  * results must be sorted so that `done` marks the end of the range.
  * `more` = items left behind (page cap or request budget hit).
  */
-async function ghList<T, I>(
+export async function ghList<T, I>(
   ctx: GithubCtx,
   path: string,
   query: Record<string, string | undefined>,
@@ -81,7 +85,8 @@ interface ApiCommit {
 }
 
 export async function fetchCommits(ctx: GithubCtx, branch?: string): Promise<FetchResult & { data: Commit[] }> {
-  const { items: data, more } = await ghList<ApiCommit[], ApiCommit>(ctx, `/repos/${ctx.repo}/commits`, { sha: branch, since: ctx.since, until: ctx.until }, (b) => b)
+  const b = boundsFor(ctx, "timestamp")
+  const { items: data, more } = await ghList<ApiCommit[], ApiCommit>(ctx, `/repos/${ctx.repo}/commits`, { sha: branch, since: b?.since, until: b?.until }, (x) => x)
   return { truncated: more, data: data.map((c) => ({
     kind: "commit",
     id: c.sha,
@@ -127,15 +132,19 @@ async function checksFor(ctx: GithubCtx, sha: string): Promise<PullRequest["chec
 
 export async function fetchPullRequests(ctx: GithubCtx, state?: string): Promise<FetchResult & { data: PullRequest[] }> {
   const apiState = state === "open" || state === "draft" ? "open" : state === "merged" || state === "closed" ? "closed" : "all"
-  // Paging through everything goes newest-created first, so it can stop at the range start; one page = most recently updated.
-  const sort = ctx.all ? "created" : "updated"
-  const since = ctx.since ? Date.parse(ctx.since) : undefined
+  // One page = most recently updated. Paging everything follows the range's field (created / updated) in the planned
+  // order, so it stops at the window's edge: newest-first past `since`, oldest-first past `until`.
+  const byUpdated = ctx.range?.field === "updatedAt"
+  const b = boundsFor(ctx, byUpdated ? "updatedAt" : "createdAt")
+  const at = (p: ApiPull) => Date.parse(byUpdated ? p.updated_at : p.created_at)
+  const asc = ctx.order === "asc"
+  const edge = asc ? (b?.until ? Date.parse(b.until) : undefined) : b?.since ? Date.parse(b.since) : undefined
   const { items: data, more } = await ghList<ApiPull[], ApiPull>(
     ctx,
     `/repos/${ctx.repo}/pulls`,
-    { state: apiState, sort, direction: "desc" },
-    (b) => b,
-    since !== undefined ? (p) => Date.parse(p.created_at) < since : undefined,
+    { state: apiState, sort: ctx.all ? (byUpdated ? "updated" : "created") : "updated", direction: ctx.all && asc ? "asc" : "desc" },
+    (x) => x,
+    ctx.all && edge !== undefined ? (p) => (asc ? at(p) > edge : at(p) < edge) : undefined,
   )
   const prs = await Promise.all(
     data.map(async (p): Promise<PullRequest> => {
@@ -206,7 +215,8 @@ export async function fetchWorkflows(ctx: GithubCtx): Promise<{ file: string; na
 export async function fetchWorkflowRuns(ctx: GithubCtx, branch?: string, workflow?: string): Promise<FetchResult & { data: PipelineRun[] }> {
   const path = workflow ? `/repos/${ctx.repo}/actions/workflows/${encodeURIComponent(workflow)}/runs` : `/repos/${ctx.repo}/actions/runs`
   const day = (iso?: string) => iso?.slice(0, 10)
-  const created = ctx.since || ctx.until ? `${day(ctx.since) ?? "*"}..${day(ctx.until) ?? "*"}` : undefined
+  const b = boundsFor(ctx, "startedAt")
+  const created = b?.since || b?.until ? `${day(b.since) ?? "*"}..${day(b.until) ?? "*"}` : undefined
   const { items: workflow_runs, more } = await ghList<ApiRuns, ApiRuns["workflow_runs"][number]>(ctx, path, { branch, created }, (b) => b.workflow_runs)
   return { truncated: more, data: workflow_runs.map((r) => {
     const status = runStatus(r.status, r.conclusion)

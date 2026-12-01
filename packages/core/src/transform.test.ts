@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { fieldOf, fieldsOf } from "./fields"
-import { applyTransform, filterRange, resolveRange, resolveTime, shapeOf, validateTransform, type Transform } from "./transform"
+import { applyTransform, fetchPlan, filterRange, resolveRange, resolveTime, shapeOf, validateSource, validateTransform, type Transform } from "./transform"
 
 const NOW = Date.parse("2026-11-30T12:00:00Z")
 const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString()
@@ -140,5 +140,34 @@ describe("cache policy", () => {
   })
   it("builds keys independent of key order", () => {
     expect(stableKey({ b: 1, a: { d: 2, c: [1, { f: 1, e: 2 }] } })).toBe(stableKey({ a: { c: [1, { e: 2, f: 1 }], d: 2 }, b: 1 }))
+  })
+})
+
+describe("fetchPlan", () => {
+  const iso = (n: number) => new Date(NOW - n * 86_400_000).toISOString()
+  it("pages oldest-first up to the where bound (PRs open longer than 3 days)", () => {
+    const plan = fetchPlan("pull-request", { transform: { where: [{ field: "createdAt", op: "lt", value: "-3d" }] } }, NOW)
+    expect(plan).toEqual({ range: { field: "createdAt", since: undefined, until: iso(3) }, order: "asc" })
+  })
+  it("pages newest-first inside a range and narrows it with where", () => {
+    const plan = fetchPlan("pull-request", { range: { last: "30d" }, transform: { where: [{ field: "createdAt", op: "lt", value: "-3d" }] } }, NOW)
+    expect(plan.order).toBe("desc")
+    expect(plan.range).toEqual({ field: "createdAt", since: "2026-11-01T00:00:00.000Z", until: iso(3) })
+  })
+  it("pages oldest-first for an ascending list without a lower bound", () => {
+    expect(fetchPlan("pull-request", { transform: { sort: "createdAt" } }, NOW).order).toBe("asc")
+    expect(fetchPlan("pull-request", { transform: { sort: "-createdAt" } }, NOW).order).toBe("desc")
+  })
+  it("follows range.field and ignores where on other fields", () => {
+    const plan = fetchPlan("pull-request", { range: { field: "updatedAt", last: "24h" }, transform: { where: [{ field: "createdAt", op: "lt", value: "-3d" }] } }, NOW)
+    expect(plan).toEqual({ range: { field: "updatedAt", since: iso(1) }, order: "desc" })
+  })
+})
+
+describe("validateSource", () => {
+  it("checks range.field", () => {
+    expect(validateSource("pull-request", { range: { field: "updatedAt", last: "7d" } })).toEqual([])
+    expect(validateSource("pull-request", { range: { field: "title", last: "7d" } }).join()).toMatch(/not a date/)
+    expect(validateSource("pull-request", { range: { field: "nope", last: "7d" } }).join()).toMatch(/unknown field/)
   })
 })

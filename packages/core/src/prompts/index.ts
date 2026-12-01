@@ -1,6 +1,7 @@
 import type { Catalog } from "../catalog"
 import type { Discovery } from "../discovery"
-import { ENTITY_KINDS } from "../entities"
+import { ENTITY_KINDS, type EntityKind } from "../entities"
+import { TIME_FIELD } from "../fields"
 import type { Repository } from "../repository"
 import { INTEGRATION_CATEGORIES, type ScanResult } from "../scan"
 
@@ -42,7 +43,10 @@ const fieldList = (catalog: Catalog) =>
     Object.fromEntries(
       Object.entries(catalog.fields).map(([kind, fields]) => [
         kind,
-        fields.map((f) => `${f.name}${f.optional ? "?" : ""}: ${f.type === "enum" && f.values ? `enum(${f.values.join("|")})` : f.type}${f.description ? ` — ${f.description}` : ""}`),
+        fields.map(
+          (f) =>
+            `${f.name}${f.optional ? "?" : ""}: ${f.type === "enum" && f.values ? `enum(${f.values.join("|")})` : f.type}${f.description ? ` — ${f.description}` : ""}${f.name === TIME_FIELD[kind as EntityKind] ? " (range default)" : ""}`,
+        ),
       ]),
     ),
   )
@@ -52,7 +56,7 @@ const blockList = (catalog: Catalog) =>
 
 const DATA_RULES = `## Shaping data (range, transform)
 A widget's \`source\` can narrow and reshape its data before the block renders it — the Portal runs this server side on every open, so the view stays live. Never put data into a spec, only the recipe.
-- \`range\`: time window on the entity's time field — \`{ "last": "30d" }\` (whole days incl. today) or \`{ "since": "-7d", "until": "now" }\`. With a range (or a transform) connectors page through everything inside it (capped; the widget then warns "truncated"); without one only the newest page (~30 items) is read. Prefer short ranges — every page costs API quota.
+- \`range\`: time window on one date field — \`{ "last": "30d" }\` (whole days incl. today) or \`{ "since": "-7d", "until": "now" }\`; \`field\` picks the date field (default: the one marked "range default" below, e.g. \`{ "field": "updatedAt", "last": "7d" }\` = PRs active this week). \`where\` bounds on that field narrow what is fetched too (createdAt lt '-3d' → only PRs older than 3 days are paged, oldest first). With a range (or a transform) connectors page through everything inside it (capped; the widget then warns "truncated"); without one only the newest page (~30 items) is read. Prefer short ranges — every page costs API quota.
 - \`transform\` (closed set, all optional): \`where\` (all must hold; ops eq, ne, in, nin, lt, lte, gt, gte, contains; date values ISO or relative '-3d'), \`groupBy\` ({ field, bucket: hour|day|week|month for date fields }), \`aggregate\` ([{ op: count|sum|avg|min|max, field (not for count), where (optional, per metric), as }]), \`sort\` ('-field' = descending), \`limit\`.
 - The data **shape** follows from the transform: no groupBy → **list** (entities); groupBy + aggregate → **series** (rows \`{ bucket, <as>: number }\`; empty time buckets inside the range are 0); groupBy alone → grouped (no block renders it yet). A block's \`shapes\` must include it.
 - Field names must exist (fields below); props that reference fields (table columns, chart series) must name fields of the output — for series that is \`bucket\` and the aggregates' \`as\`.
