@@ -4,7 +4,7 @@ import type { Dashboard } from "./dashboard"
 import type { ScanProgress, ScanProgressEvent } from "./progress"
 import type { SandboxBlockStore } from "./sandbox"
 import type { ScanResult } from "./scan"
-import type { ViewSpec, ViewSpecInput } from "./view"
+import type { BlockMigrations, ViewSpec, ViewSpecInput } from "./view"
 
 /**
  * Where the Portal keeps its data, as an interface: files in `.bodash/`
@@ -98,6 +98,12 @@ export interface ConnectionStore {
   delete(id: string): Promise<void>
   /** Connectors with at least one connection. */
   configuredConnectorIds(): Promise<Set<string>>
+}
+
+/** Options every store implementation takes. */
+export interface StoreOptions {
+  /** Promoted sandbox blocks (from the block catalog): views migrate on every read and save — `migratePromoted`. */
+  blocks?: BlockMigrations
 }
 
 export interface PortalStore {

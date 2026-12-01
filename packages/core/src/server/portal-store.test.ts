@@ -6,11 +6,11 @@ import { createMemoryStore, DemoReadOnlyError } from "./memory-store"
 import { createFileStore } from "./store"
 import { describeStoreContract } from "./store-contract"
 
-describeStoreContract("files", async () => {
+describeStoreContract("files", async (opts) => {
   const dir = await mkdtemp(path.join(tmpdir(), "bodash-store-"))
-  return createFileStore(() => dir)
+  return createFileStore(() => dir, opts)
 })
-describeStoreContract("memory", async () => createMemoryStore())
+describeStoreContract("memory", async (opts) => createMemoryStore(opts))
 
 describe("memory store lock (public demo)", () => {
   it("serves what was seeded and refuses every write after lock", async () => {

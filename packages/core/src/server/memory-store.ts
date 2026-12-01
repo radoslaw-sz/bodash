@@ -14,6 +14,7 @@ import {
   withRepoConnection,
   type PortalState,
   type PortalStore,
+  type StoreOptions,
 } from "../store"
 import { migrateViewInput, ViewSpecSchema, type ViewSpec } from "../view"
 import type { Connection } from "../connection"
@@ -67,7 +68,7 @@ export function createMemorySandboxBlockStore(refuse: () => void = () => {}): Sa
  * The whole PortalStore in memory: the public demo (seeded, then `lock()`ed so
  * every write throws `DemoReadOnlyError`) and tests.
  */
-export function createMemoryStore(): PortalStore & { lock(): void } {
+export function createMemoryStore(opts: StoreOptions = {}): PortalStore & { lock(): void } {
   let locked = false
   const refuse = () => {
     if (locked) throw new DemoReadOnlyError()
@@ -82,12 +83,13 @@ export function createMemoryStore(): PortalStore & { lock(): void } {
   const dashboardLock = createMutex()
 
   const upsertView = (input: Parameters<PortalStore["views"]["save"]>[0]) => {
-    const view = ViewSpecSchema.parse(migrateViewInput({ ...input, updatedAt: new Date().toISOString() }))
+    const view = ViewSpecSchema.parse(migrateViewInput({ ...input, updatedAt: new Date().toISOString() }, opts.blocks))
     const idx = views.findIndex((v) => v.id === view.id)
     if (idx >= 0) views[idx] = view
     else views.push(view)
     return clone(view)
   }
+  const readView = (v: ViewSpec) => ViewSpecSchema.parse(migrateViewInput(clone(v), opts.blocks))
   const setDashboard = (input: Dashboard) => {
     dashboard = DashboardSchema.parse(input)
     return clone(dashboard)
@@ -102,8 +104,12 @@ export function createMemoryStore(): PortalStore & { lock(): void } {
       locked = true
     },
     views: {
-      list: async () => clone(views),
-      get: async (id) => clone(views.find((v) => v.id === id)),
+      // migrated on read too, like the other stores: the catalog may have changed since the save
+      list: async () => views.map(readView),
+      get: async (id) => {
+        const v = views.find((v) => v.id === id)
+        return v && readView(v)
+      },
       async create(input) {
         refuse()
         if (views.some((v) => v.id === input.id)) return undefined

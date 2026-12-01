@@ -116,7 +116,7 @@ export const DEFAULT_CARD_ID = "summary"
  * - `scope.repos` / `source.repos` → `scope.repo` / `source.scope.repo`;
  * - a single `card` → `cards: [{ id: "summary", ...card }]`.
  */
-export function migrateViewInput(raw: unknown): unknown {
+export function migrateViewInput(raw: unknown, blocks?: BlockMigrations): unknown {
   if (!raw || typeof raw !== "object") return raw
   let view = raw as Record<string, unknown> & { binding?: { repo?: string }; scope?: unknown; card?: object; cards?: unknown; widgets?: unknown }
   if ("binding" in view) {
@@ -128,14 +128,15 @@ export function migrateViewInput(raw: unknown): unknown {
     view = card && !rest.cards ? { ...rest, cards: [{ id: DEFAULT_CARD_ID, ...card }] } : rest
   }
   if (view.scope) view = { ...view, scope: migrateScope(view.scope) }
-  const widgets = (list: unknown) => (Array.isArray(list) ? list.map(migrateWidget) : list)
+  const widgets = (list: unknown) => (Array.isArray(list) ? list.map((w) => migrateWidget(w, blocks)) : list)
   if ("widgets" in view) view = { ...view, widgets: widgets(view.widgets) }
   if (Array.isArray(view.cards)) view = { ...view, cards: view.cards.map((c) => (c && typeof c === "object" ? { ...c, widgets: widgets((c as { widgets?: unknown }).widgets) } : c)) }
   return view
 }
 
-function migrateWidget(raw: unknown): unknown {
-  return migrateBlock(migrateWidgetSource(raw))
+function migrateWidget(raw: unknown, blocks?: BlockMigrations): unknown {
+  const w = migrateBlock(migrateWidgetSource(raw))
+  return blocks ? migratePromoted(w, blocks) : w
 }
 
 function migrateWidgetSource(raw: unknown): unknown {
@@ -240,6 +241,89 @@ export function migrateBlock(raw: unknown): unknown {
   const w = raw as RawWidget
   const to = typeof w.block === "string" ? LEGACY_BLOCKS[w.block] : undefined
   return to ? to(w) : raw
+}
+
+// ── Promoted sandbox blocks ────────────────────────────────────────────────
+
+/** A catalog block that replaces versions of a sandbox block (its manifest's `promotedFrom`). */
+export interface BlockPromotion {
+  /** Catalog block id. */
+  to: string
+  blockId: string
+  versions: number[]
+  /** Whether the catalog block takes these sandbox props as they are — see `strictAccepts`. */
+  accepts(props: unknown): boolean
+}
+
+/**
+ * What the Portal's block catalog says about promotions, consulted on every
+ * read and save of a view (by every store and by `validateView`).
+ */
+export interface BlockMigrations {
+  promotions: readonly BlockPromotion[]
+  /** Whether a block id exists in this build's catalog. */
+  known(block: string): boolean
+}
+
+const SANDBOX = "sandbox"
+
+/**
+ * Sandbox widget ⇄ catalog widget, idempotent:
+ * - forward: `{ block: "sandbox", props: { blockId, version, props } }` pinned
+ *   to a promoted version, with props the catalog block accepts as they are →
+ *   `{ block: <to>, props, origin: { blockId, version } }`;
+ * - back: a widget whose block this build does not know but that carries
+ *   `origin` (the promotion was reverted, or an older instance during a
+ *   rolling deploy) → the sandbox widget it came from;
+ * - anything else passes unchanged (other versions, props the catalog block
+ *   would drop or refuse, unknown blocks without origin).
+ * Data sources (`source`, `sources`) never change.
+ */
+export function migratePromoted(raw: unknown, blocks: BlockMigrations): unknown {
+  if (!raw || typeof raw !== "object") return raw
+  const w = raw as Record<string, unknown> & { block?: unknown; props?: unknown; origin?: unknown }
+  if (w.block === SANDBOX) {
+    const p = (w.props ?? {}) as { blockId?: unknown; version?: unknown; props?: unknown }
+    const props = p.props ?? {}
+    const to = blocks.promotions.find(
+      (b) => b.blockId === p.blockId && typeof p.version === "number" && b.versions.includes(p.version) && blocks.known(b.to) && b.accepts(props),
+    )
+    if (!to) return raw
+    return { ...w, block: to.to, props, origin: { blockId: p.blockId, version: p.version } }
+  }
+  const origin = w.origin as { blockId?: unknown; version?: unknown } | undefined
+  if (typeof w.block === "string" && !blocks.known(w.block) && origin && typeof origin.blockId === "string" && typeof origin.version === "number") {
+    const { origin: _origin, ...rest } = w
+    return { ...rest, block: SANDBOX, props: { blockId: origin.blockId, version: origin.version, props: w.props ?? {} } }
+  }
+  return raw
+}
+
+/**
+ * Paths of keys present in `input` but missing from `parsed` (deep: objects
+ * and arrays by index) — what a schema would drop silently.
+ */
+export function droppedKeys(input: unknown, parsed: unknown, at = ""): string[] {
+  if (Array.isArray(input)) return Array.isArray(parsed) ? input.flatMap((v, i) => droppedKeys(v, parsed[i], `${at}[${i}]`)) : []
+  if (!input || typeof input !== "object" || !parsed || typeof parsed !== "object" || Array.isArray(parsed)) return []
+  const out = parsed as Record<string, unknown>
+  return Object.entries(input as Record<string, unknown>).flatMap(([k, v]) => {
+    const path = at ? `${at}.${k}` : k
+    if (v === undefined) return []
+    return k in out ? droppedKeys(v, out[k], path) : [path]
+  })
+}
+
+/**
+ * Strict "takes these props as they are": the schema parses them and keeps
+ * every key (defaults may be added) — so a promoted widget never loses a
+ * prop silently, and a revert gets the same props back.
+ */
+export function strictAccepts(schema: { safeParse(v: unknown): { success: true; data: unknown } | { success: false } }) {
+  return (props: unknown): boolean => {
+    const r = schema.safeParse(props)
+    return r.success && droppedKeys(props, r.data).length === 0
+  }
 }
 
 export const DEFAULT_CARD_SIZE: CardSize = { w: 4, h: 4 }
