@@ -13,7 +13,7 @@ export interface BlockRenderProps<P, E extends Entity = Entity> {
   props: P
   /** The source had more than was fetched: `data` is incomplete, counts over it are lower bounds. */
   truncated?: boolean
-  /** Sandbox blocks: the data of every input by name (main = `source`, others = `sources[name]`). */
+  /** Blocks with inputs (sandbox blocks, catalog blocks with `inputs`): the data of every input by name (main = `source`, others = `sources[name]`). */
   inputs?: Record<string, BlockInput>
   /** Where the widget is rendered (sandbox frames need it). */
   env?: BlockEnv
@@ -27,7 +27,7 @@ export interface BlockInput {
 }
 
 export interface BlockEnv {
-  /** Saved view the widget belongs to — sandbox frames query its inputs through it. */
+  /** Saved view the widget belongs to — sandbox frames and `useInputQuery` query its inputs through it. */
   viewId?: string
   /** How sandbox frames load: the runtime build and, optionally, a separate origin. Absent = frames are not rendered (previews, tests). */
   sandbox?: { runtimeHash: string; origin?: string }

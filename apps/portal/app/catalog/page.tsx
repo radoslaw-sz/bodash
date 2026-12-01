@@ -129,6 +129,7 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
                             shape={example.resolved.shape}
                             rows={example.resolved.rows}
                             truncated={example.resolved.truncated}
+                            inputs={example.resolved.inputs}
                             error={example.resolved.error}
                           />
                         </div>

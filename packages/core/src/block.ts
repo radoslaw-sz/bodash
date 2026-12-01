@@ -86,3 +86,12 @@ export interface BlockExample {
   /** For blocks with `inputs`: rows per input other than main (main = `rows`). */
   inputs?: Record<string, { shape?: Shape; rows: Record<string, unknown>[] }>
 }
+
+/** An example's data per input, as a block receives it: main = `rows` (+ `shape`), others from `inputs`. */
+export function exampleInputs(e: BlockExample): Record<string, { rows: Record<string, unknown>[]; shape: Exclude<Shape, "table"> }> {
+  const shape = (s?: Shape) => (s && s !== "table" ? s : "list")
+  return {
+    [MAIN_INPUT]: { rows: e.rows, shape: shape(e.shape) },
+    ...Object.fromEntries(Object.entries(e.inputs ?? {}).map(([name, i]) => [name, { rows: i.rows, shape: shape(i.shape) }])),
+  }
+}
