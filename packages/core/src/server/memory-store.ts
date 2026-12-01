@@ -55,7 +55,10 @@ export function createMemorySandboxBlockStore(refuse: () => void = () => {}): Sa
     },
     async remove(id) {
       refuse()
-      return blocks.delete(id)
+      const entry = blocks.get(id)
+      if (!entry?.versions.size) return false
+      entry.versions.clear() // `last` stays: numbers are never reused
+      return true
     },
   }
 }

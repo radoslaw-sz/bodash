@@ -1,4 +1,4 @@
-import { link, mkdir, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { link, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
 import { checkSandboxLimits, SandboxBlockVersionSchema, sandboxVersion, type SandboxBlockInput, type SandboxBlockStore, type SandboxBlockVersion, type SandboxCompiled } from "../sandbox"
@@ -101,9 +101,10 @@ export function createFileSandboxBlockStore(dir: () => string = () => path.join(
       return true
     },
     async remove(id) {
-      if (!(await numbers(id)).length) return false
-      await rm(blockDir(id), { recursive: true, force: true })
-      return true
+      // Tombstones, not `rm -r`: numbers stay taken, so a recreated block never reuses a cached `id/version`.
+      const live = await versions(id)
+      for (const v of live) await writeFileAtomic(file(id, v.version), JSON.stringify({ deleted: true, deletedAt: new Date().toISOString() }) + "\n")
+      return live.length > 0
     },
   }
 }

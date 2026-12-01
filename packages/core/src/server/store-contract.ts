@@ -204,6 +204,8 @@ export function describeSandboxBlockStoreContract(make: () => Promise<SandboxBlo
       expect(await store.get("heatmap")).toBeUndefined()
       expect(await store.list()).toEqual([])
       expect(await store.remove("heatmap")).toBe(false)
+      // numbers are not reused: a cached bundle of v1 must never mean another block
+      expect((await store.save(block(), compiled, {})).version).toBe(2)
     })
   })
 }
