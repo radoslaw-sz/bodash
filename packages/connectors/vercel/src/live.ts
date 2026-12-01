@@ -1,4 +1,4 @@
-import type { Deployment, FetchResult, Project } from "@bodash/core"
+import { isQueryBudgetError, MAX_PAGES, type Deployment, type FetchResult, type Project } from "@bodash/core"
 
 /** Live Vercel REST API client. Maps responses onto core entities. */
 
@@ -15,6 +15,10 @@ export interface VercelCtx {
   teamId?: string
   /** The Portal's per-connection HTTP (shared cache + ETag, rate limit, budget); global fetch outside the Portal. */
   http: (url: string | URL, init?: RequestInit) => Promise<Response>
+  /** Follow pagination (up to MAX_PAGES) — the widget filters or aggregates the data. */
+  all?: boolean
+  /** The widget's window: date field + ISO bounds (pushed into the API for deployments' createdAt). */
+  range?: { field?: string; since?: string; until?: string }
 }
 
 async function api<T>(ctx: VercelCtx, path: string, query: Record<string, string | undefined> = {}): Promise<T> {
@@ -80,7 +84,7 @@ export async function fetchProjects(ctx: VercelCtx): Promise<FetchResult & { dat
   }) }
 }
 
-interface ApiDeployment {
+export interface ApiDeployment {
   uid: string
   name: string
   url?: string
@@ -104,10 +108,36 @@ const STATE: Record<string, Deployment["status"]> = {
   CANCELED: "canceled",
 }
 
+/**
+ * Deployments newest-first: one page of 50, or with `ctx.all` pages of 100
+ * (`until` = the previous page's `pagination.next`) up to MAX_PAGES, inside
+ * the range when it is on `createdAt` (`since` / `until`, ms).
+ */
+export async function listDeployments(ctx: VercelCtx, query: Record<string, string | undefined>): Promise<{ items: ApiDeployment[]; more: boolean }> {
+  const b = ctx.range && (ctx.range.field ?? "createdAt") === "createdAt" ? ctx.range : undefined
+  const ms = (iso?: string) => (iso ? String(Date.parse(iso)) : undefined)
+  const base = { ...query, limit: ctx.all ? "100" : "50", since: ms(b?.since) }
+  type Page = { deployments: ApiDeployment[]; pagination?: Pagination }
+  const first = await api<Page>(ctx, "/v6/deployments", { ...base, until: ms(b?.until) })
+  const items = [...first.deployments]
+  let next = first.pagination?.next
+  for (let page = 1; ctx.all && next != null && page < MAX_PAGES; page++) {
+    try {
+      const res = await api<Page>(ctx, "/v6/deployments", { ...base, until: String(next) })
+      items.push(...res.deployments)
+      next = res.pagination?.next
+    } catch (err) {
+      if (isQueryBudgetError(err)) return { items, more: true }
+      throw err
+    }
+  }
+  return { items, more: next != null }
+}
+
 export async function fetchDeployments(ctx: VercelCtx, project?: string, environment?: string): Promise<FetchResult & { data: Deployment[] }> {
   const target = environment === "production" || environment === "preview" ? environment : undefined
-  const { deployments, pagination } = await api<{ deployments: ApiDeployment[]; pagination?: Pagination }>(ctx, "/v6/deployments", { limit: "50", projectId: project, target })
-  return { truncated: pagination?.next != null, data: deployments.map((d) => {
+  const { items: deployments, more } = await listDeployments(ctx, { projectId: project, target })
+  return { truncated: more, data: deployments.map((d) => {
     const meta = d.meta ?? {}
     const sha = meta.githubCommitSha ?? meta.gitlabCommitSha ?? meta.bitbucketCommitSha
     const message = meta.githubCommitMessage ?? meta.gitlabCommitMessage ?? meta.bitbucketCommitMessage
