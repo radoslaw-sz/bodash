@@ -41,6 +41,7 @@ describe("catalog block lint rules", () => {
     ["the server side of core", `import { createFileStore } from "@bodash/core/server"`, "bodash/block-imports"],
     ["values from core", `import { SANDBOX_LIMITS } from "@bodash/core"`, "bodash/block-imports"],
     ["a re-export from elsewhere", `export * from "../../../apps/portal/lib/store"`, "bodash/block-imports"],
+    ["a value from a \"use client\" view", `import { HeatmapView, RANGES } from "./heatmap-view"`, "bodash/block-imports"],
     ["fetch", `export const f = () => fetch("https://example.com")`, "no-restricted-globals"],
     ["process.env", `export const t = process.env.GITHUB_TOKEN`, "no-restricted-globals"],
     ["globalThis", `export const g = globalThis`, "no-restricted-globals"],
