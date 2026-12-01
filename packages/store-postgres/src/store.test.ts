@@ -17,7 +17,7 @@ afterAll(async () => {
   await Promise.all(opened.map((db) => db.close()))
 })
 
-describeStoreContract("postgres (PGlite)", async () => createPostgresStore(await freshDb(), { connections: createMemoryStore().connections }))
+describeStoreContract("postgres (PGlite)", async (opts) => createPostgresStore(await freshDb(), { connections: createMemoryStore().connections, ...opts }))
 
 describe("migrations", () => {
   it("apply once, also when several instances start together", async () => {

@@ -17,12 +17,12 @@ let n = 0
 if (url) {
   const admin = new pg.Pool({ connectionString: url, max: 1 })
   pools.push(admin)
-  describeStoreContract("postgres server", async () => {
+  describeStoreContract("postgres server", async (opts) => {
     const schema = `contract_${process.pid}_${Date.now()}_${n++}`
     await admin.query(`create schema ${schema}`)
     const pool = new pg.Pool({ connectionString: url, max: 8, options: `-c search_path=${schema}` })
     pools.push(pool)
-    return createPostgresStore(pgDb(pool), { connections: createMemoryStore().connections })
+    return createPostgresStore(pgDb(pool), { connections: createMemoryStore().connections, ...opts })
   })
   afterAll(async () => {
     const { rows } = await admin.query<{ nspname: string }>(`select nspname from pg_namespace where nspname like 'contract_${process.pid}_%'`)

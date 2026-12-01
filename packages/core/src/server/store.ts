@@ -5,7 +5,7 @@ import { z } from "zod"
 import { ScanProgressSchema, type ScanProgress } from "../progress"
 import { repoSlug, SCAN_SCHEMA_VERSION, ScanResultSchema, type ScanResult } from "../scan"
 import { DashboardSchema, type Dashboard } from "../dashboard"
-import { migrateViewInput, ViewSpecSchema, type ViewSpec } from "../view"
+import { migrateViewInput, ViewSpecSchema, type BlockMigrations, type ViewSpec } from "../view"
 import { ConnectionSchema, defaultConnectionId, type Connection } from "../connection"
 import {
   createMutex,
@@ -18,6 +18,7 @@ import {
   withRepoConnection,
   type PortalState,
   type PortalStore,
+  type StoreOptions,
 } from "../store"
 import { createFileSandboxBlockStore } from "./sandbox-store"
 
@@ -101,7 +102,8 @@ async function readRaw(dir: string, file: string): Promise<unknown> {
 export const VIEWS_VERSION = 3
 export const CONFIG_VERSION = 2
 
-const ViewsFileSchema = z.object({ version: z.number().optional(), views: z.array(z.preprocess(migrateViewInput, ViewSpecSchema)) })
+const viewsFileSchema = (blocks?: BlockMigrations) =>
+  z.object({ version: z.number().optional(), views: z.array(z.preprocess((v) => migrateViewInput(v, blocks), ViewSpecSchema)) })
 const ConfigSchema = z.object({ version: z.literal(CONFIG_VERSION), connections: z.array(ConnectionSchema) })
 type Config = z.infer<typeof ConfigSchema>
 /** v1: `{ connectors: { <id>: { credentials } } }` — one connection per provider. */
@@ -111,7 +113,8 @@ const SCANS_DIR = "scans"
 const PROGRESS_DIR = "progress"
 
 /** The file store on a directory (default: `BODASH_DATA_DIR` or `<workspace>/.bodash`, read on every call). */
-export function createFileStore(dirOf: () => string = dataDir): PortalStore {
+export function createFileStore(dirOf: () => string = dataDir, opts: StoreOptions = {}): PortalStore {
+  const ViewsFileSchema = viewsFileSchema(opts.blocks)
   const lock = { views: createMutex(), dashboard: createMutex(), state: createMutex(), config: createMutex(), progress: createMutex() }
   const json = <T>(file: string, schema: z.ZodType<T>, fallback: T) => readJson(dirOf(), file, schema, fallback)
   const write = (file: string, value: unknown, mode?: number) => writeJson(dirOf(), file, value, mode)
@@ -212,14 +215,14 @@ export function createFileStore(dirOf: () => string = dataDir): PortalStore {
       create: (input) =>
         lock.views(async () => {
           const views = await readViews()
-          const view = ViewSpecSchema.parse(migrateViewInput({ ...input, updatedAt: new Date().toISOString() }))
+          const view = ViewSpecSchema.parse(migrateViewInput({ ...input, updatedAt: new Date().toISOString() }, opts.blocks))
           if (views.some((v) => v.id === view.id)) return undefined
           await writeViews([...views, view])
           return view
         }),
       save: (input) =>
         lock.views(async () => {
-          const view = ViewSpecSchema.parse(migrateViewInput({ ...input, updatedAt: new Date().toISOString() }))
+          const view = ViewSpecSchema.parse(migrateViewInput({ ...input, updatedAt: new Date().toISOString() }, opts.blocks))
           const views = await readViews()
           const idx = views.findIndex((v) => v.id === view.id)
           if (idx >= 0) views[idx] = view
