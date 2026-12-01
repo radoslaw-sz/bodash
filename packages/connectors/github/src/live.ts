@@ -130,6 +130,20 @@ async function checksFor(ctx: GithubCtx, sha: string): Promise<PullRequest["chec
   return "passing"
 }
 
+/** Fills `checks` of open / draft PRs (one request each) — the Portal calls it for the rows a widget shows. */
+export async function enrichPullRequests(ctx: Omit<GithubCtx, "repo">, prs: PullRequest[]): Promise<PullRequest[]> {
+  return Promise.all(
+    prs.map(async (p) => {
+      if ((p.state !== "open" && p.state !== "draft") || !p.headSha) return p
+      const checks = await checksFor({ ...ctx, repo: p.repo }, p.headSha).catch((err) => {
+        if (isQueryBudgetError(err)) throw err
+        return undefined
+      })
+      return { ...p, checks }
+    }),
+  )
+}
+
 export async function fetchPullRequests(ctx: GithubCtx, state?: string): Promise<FetchResult & { data: PullRequest[] }> {
   const apiState = state === "open" || state === "draft" ? "open" : state === "merged" || state === "closed" ? "closed" : "all"
   // One page = most recently updated. Paging everything follows the range's field (created / updated) in the planned
@@ -146,38 +160,26 @@ export async function fetchPullRequests(ctx: GithubCtx, state?: string): Promise
     (x) => x,
     ctx.all && edge !== undefined ? (p) => (asc ? at(p) > edge : at(p) < edge) : undefined,
   )
-  const prs = await Promise.all(
-    data.map(async (p): Promise<PullRequest> => {
-      const prState: PullRequest["state"] = p.merged_at ? "merged" : p.state === "closed" ? "closed" : p.draft ? "draft" : "open"
-      return {
-        kind: "pull-request",
-        id: String(p.number),
-        provider: "github",
-        number: p.number,
-        title: p.title,
-        author: p.user?.login ?? "unknown",
-        state: prState,
-        repo: ctx.repo,
-        branch: p.head.ref,
-        createdAt: p.created_at,
-        updatedAt: p.updated_at,
-        url: p.html_url,
-        refs: [p.head.sha.slice(0, 7), ...jiraKeys(`${p.title} ${p.head.ref}`)],
-      }
-    }),
-  )
+  const prs = data.map((p): PullRequest => {
+    const prState: PullRequest["state"] = p.merged_at ? "merged" : p.state === "closed" ? "closed" : p.draft ? "draft" : "open"
+    return {
+      kind: "pull-request",
+      id: String(p.number),
+      provider: "github",
+      number: p.number,
+      title: p.title,
+      author: p.user?.login ?? "unknown",
+      state: prState,
+      repo: ctx.repo,
+      branch: p.head.ref,
+      createdAt: p.created_at,
+      updatedAt: p.updated_at,
+      headSha: p.head.sha,
+      url: p.html_url,
+      refs: [p.head.sha.slice(0, 7), ...jiraKeys(`${p.title} ${p.head.ref}`)],
+    }
+  })
   const shown = state ? prs.filter((p) => p.state === state) : prs
-  // Check status costs one request per PR (N+1) — only for PRs still in flight that the widget actually shows.
-  const sha = new Map(data.map((p) => [String(p.number), p.head.sha]))
-  const detailed = shown.filter((p) => p.state === "open" || p.state === "draft").slice(0, ctx.limit ?? 10)
-  await Promise.all(
-    detailed.map(async (p) => {
-      p.checks = await checksFor(ctx, sha.get(p.id)!).catch((err) => {
-        if (isQueryBudgetError(err)) throw err
-        return undefined
-      })
-    }),
-  )
   return { truncated: more, data: shown }
 }
 

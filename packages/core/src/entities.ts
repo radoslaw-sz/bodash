@@ -48,7 +48,8 @@ export const PullRequestSchema = z.object({
   state: z.enum(["open", "draft", "merged", "closed"]).describe("PR state"),
   repo: text("Repository, owner/name"),
   branch: text("Head branch"),
-  checks: z.enum(["passing", "failing", "pending"]).optional().describe("Combined CI check status of the head commit (open PRs only)"),
+  checks: z.enum(["passing", "failing", "pending"]).optional().describe("Combined CI check status of the head commit (open PRs only; fetched per shown row)"),
+  headSha: text("Full SHA of the head commit").optional(),
   createdAt: date("When the PR was opened"),
   updatedAt: date("Last activity on the PR"),
 })

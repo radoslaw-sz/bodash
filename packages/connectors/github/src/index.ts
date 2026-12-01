@@ -1,5 +1,5 @@
-import { defineConnector, perValue, type DimensionValue, type Entity } from "@bodash/core"
-import { fetchCommits, fetchPullRequests, fetchWorkflowRuns, fetchWorkflows, type GithubCtx } from "./live"
+import { defineConnector, perValue, type DimensionValue, type Entity, type PullRequest } from "@bodash/core"
+import { enrichPullRequests, fetchCommits, fetchPullRequests, fetchWorkflowRuns, fetchWorkflows, type GithubCtx } from "./live"
 import { commits, pullRequests, workflowRuns } from "./mock"
 
 const repoParam = { key: "repo", label: "Repository (owner/name) — filled from the scope's repositories", example: "acme/storefront" }
@@ -36,7 +36,7 @@ export const githubConnector = defineConnector({
     },
     resources: [
       { id: "commits", title: "Commits", description: "Recent commits; JIRA-style keys in messages land in refs.", entity: "commit", params: [repoParam, branchParam] },
-      { id: "pull-requests", title: "Pull requests", description: "Pull requests with state and check status.", entity: "pull-request", params: [repoParam, { key: "state", label: "State (open|draft|merged|closed)" }] },
+      { id: "pull-requests", title: "Pull requests", description: "Pull requests with state and check status.", entity: "pull-request", params: [repoParam, { key: "state", label: "State (open|draft|merged|closed)" }], enriched: ["checks"] },
       {
         id: "workflow-runs",
         title: "Workflow runs",
@@ -173,6 +173,11 @@ export const githubConnector = defineConnector({
       )
       return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
     },
+  },
+
+  async enrich(resource, items, { credentials, mode, http }) {
+    if (resource !== "pull-requests" || mode !== "live" || !credentials?.token) return items
+    return enrichPullRequests({ token: credentials.token, http: http ?? fetch }, items as PullRequest[])
   },
 
   async fetch(resource, params, { credentials, mode, http, hint, range, order }) {

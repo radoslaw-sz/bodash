@@ -28,6 +28,8 @@ export interface ConnectorResource {
   description: string
   entity: EntityKind
   params?: ResourceParam[]
+  /** Fields only `Connector.enrich` fills (one request per item, e.g. CI checks) — the Portal asks for them for the rows a widget shows. */
+  enriched?: string[]
 }
 
 export interface ConnectorManifest {
@@ -197,6 +199,13 @@ export interface Connector {
   /** Loaders for native dimensions whose values come from the provider (by dimension name). */
   dimensionValues?: Record<string, DimensionValuesLoader>
   fetch(resource: string, params: Record<string, string>, ctx: FetchContext): Promise<Entity[] | FetchResult>
+  /**
+   * Fills the resource's `enriched` fields for these items (all read through
+   * `ctx.connection`), after the Portal filtered and sorted them — so per-item
+   * requests are spent on rows that are shown. Returns the items, updated.
+   * Let `QueryBudgetError` propagate.
+   */
+  enrich?(resource: string, items: Entity[], ctx: FetchContext): Promise<Entity[]>
 }
 
 export const toFetchResult = (r: Entity[] | FetchResult): FetchResult => (Array.isArray(r) ? { data: r } : r)
