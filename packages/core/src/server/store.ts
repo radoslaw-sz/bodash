@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs"
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
 import type { Credentials } from "../connector"
@@ -46,10 +46,32 @@ async function readJson<T>(file: string, schema: z.ZodType<T>, fallback: T): Pro
   }
 }
 
-async function writeJson(file: string, value: unknown): Promise<void> {
-  const target = path.join(dataDir(), file)
+let tmpCounter = 0
+
+/** Files holding credentials: owner-only, whatever mode they had before. */
+const SECRET_MODE = 0o600
+
+/**
+ * Atomic write: a temporary file in the same directory, then `rename` over
+ * the target — a crash or a second Portal process never leaves a half-written
+ * file. Keeps the target's mode (default 0644); `mode` forces one.
+ */
+export async function writeFileAtomic(target: string, content: string, mode?: number): Promise<void> {
   await mkdir(path.dirname(target), { recursive: true })
-  await writeFile(target, JSON.stringify(value, null, 2) + "\n")
+  const prev = await stat(target).then((s) => s.mode & 0o777, () => undefined)
+  const tmp = `${target}.${process.pid}.${++tmpCounter}.tmp`
+  try {
+    await writeFile(tmp, content, { mode: mode ?? prev ?? 0o644 })
+    await chmod(tmp, mode ?? prev ?? 0o644) // writeFile's mode is masked by the umask
+    await rename(tmp, target)
+  } catch (err) {
+    await rm(tmp, { force: true })
+    throw err
+  }
+}
+
+async function writeJson(file: string, value: unknown, mode?: number): Promise<void> {
+  await writeFileAtomic(path.join(dataDir(), file), JSON.stringify(value, null, 2) + "\n", mode)
 }
 
 // ---- views ---------------------------------------------------------------
@@ -293,8 +315,8 @@ async function readConfig(): Promise<Config> {
     connections: Object.entries(v1.connectors).map(([connector, { credentials }]) => ({ id: defaultConnectionId(connector), connector, credentials })),
   }
   const backup = path.join(dataDir(), "config.v1.json")
-  if (!existsSync(backup)) await writeFile(backup, JSON.stringify(raw, null, 2) + "\n", { mode: 0o600 })
-  await writeJson("config.json", config)
+  if (!existsSync(backup)) await writeFileAtomic(backup, JSON.stringify(raw, null, 2) + "\n", SECRET_MODE)
+  await writeJson("config.json", config, SECRET_MODE)
   return config
 }
 
@@ -314,7 +336,7 @@ export async function saveConnection(input: Connection): Promise<Connection> {
   const idx = config.connections.findIndex((c) => c.id === connection.id)
   if (idx >= 0) config.connections[idx] = connection
   else config.connections.push(connection)
-  await writeJson("config.json", config)
+  await writeJson("config.json", config, SECRET_MODE)
   return connection
 }
 
@@ -322,7 +344,7 @@ export async function saveConnection(input: Connection): Promise<Connection> {
 export async function deleteConnection(id: string): Promise<void> {
   const config = await readConfig()
   config.connections = config.connections.filter((c) => c.id !== id)
-  await writeJson("config.json", config)
+  await writeJson("config.json", config, SECRET_MODE)
   const state = await getState()
   let changed = false
   for (const [repoId, picks] of Object.entries(state.repoConnections))
