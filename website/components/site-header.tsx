@@ -11,7 +11,13 @@ export function SiteHeader() {
   return (
     <header className="border-ink/15 border-b">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-4">
-        <Link href="/" className="font-mono text-sm tracking-wide">
+        <Link href="/" className="flex items-center gap-2 font-mono text-sm tracking-wide">
+          <svg viewBox="0 0 26 26" aria-hidden="true" className="size-5 shrink-0">
+            <rect width="26" height="26" className="fill-ink" />
+            <rect x="4" y="4" width="9" height="18" className="fill-paper" />
+            <rect x="15" y="4" width="7" height="8" className="fill-signal" />
+            <rect x="15" y="14" width="7" height="8" className="fill-paper" />
+          </svg>
           BoDash
         </Link>
         <nav className="flex items-center gap-4 text-sm sm:gap-5">
