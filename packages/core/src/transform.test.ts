@@ -118,7 +118,6 @@ describe("shapeOf / validateTransform", () => {
     expect(errs({ groupBy: { field: "createdAt" }, aggregate: [{ op: "count", as: "n" }] })).toMatch(/set bucket/)
     expect(errs({ groupBy: { field: "author", bucket: "day" }, aggregate: [{ op: "count", as: "n" }] })).toMatch(/only applies to date/)
     expect(errs({ groupBy: { field: "author" }, aggregate: [{ op: "sum", field: "title", as: "n" }] })).toMatch(/number or duration/)
-    expect(errs({ aggregate: [{ op: "count", as: "n" }] })).toMatch(/needs transform.groupBy/)
     expect(errs({ groupBy: { field: "author" }, aggregate: [{ op: "count", as: "n" }], sort: "-title" })).toMatch(/not an output field/)
   })
 })
@@ -182,5 +181,34 @@ describe("create-view prompt", () => {
     expect(text).toContain("## ViewSpec (outline")
     expect(text).not.toContain('"$schema"')
     expect(text.length).toBeLessThan(15_000)
+  })
+})
+
+describe("totals (aggregate without groupBy)", () => {
+  it("returns one row with bucket 'all'", () => {
+    const t: Transform = {
+      aggregate: [
+        { op: "count", as: "open", where: [{ field: "state", op: "eq", value: "open" }] },
+        { op: "count", as: "drafts", where: [{ field: "state", op: "eq", value: "draft" }] },
+        { op: "count", as: "all" },
+      ],
+    }
+    expect(validateTransform("pull-request", t)).toEqual([])
+    expect(shapeOf(t)).toBe("series")
+    expect(applyTransform(prs, t, { kind: "pull-request", now: NOW })).toEqual({ shape: "series", rows: [{ bucket: "all", open: 2, drafts: 1, all: 4 }] })
+  })
+  it("exposes key + item fields for grouped output", async () => {
+    const { outputFields } = await import("./transform")
+    const names = outputFields("commit", { groupBy: { field: "timestamp", bucket: "day" } }).map((f) => f.name)
+    expect(names.slice(0, 2)).toEqual(["key", "id"])
+    expect(names).toContain("message")
+  })
+})
+
+describe("grouped by time", () => {
+  it("does not add empty groups (only series fill empty buckets)", () => {
+    const out = applyTransform(commits, { groupBy: { field: "timestamp", bucket: "day" }, sort: "-key" }, { kind: "commit", now: NOW, range: resolveRange({ last: "7d" }, NOW) })
+    expect(out.shape).toBe("grouped")
+    expect((out.rows as { key: string; items: unknown[] }[]).map((g) => [g.key, g.items.length])).toEqual([["2026-11-30", 2], ["2026-11-27", 1]])
   })
 })

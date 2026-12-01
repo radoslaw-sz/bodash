@@ -132,7 +132,9 @@ export const TransformSchema = z
       .describe("Output field to sort by, '-' prefix = descending, e.g. '-count'. Default: lists newest first, time series by bucket, other series by the first metric descending."),
     limit: z.number().int().min(1).max(1000).optional().describe("Keep the first N rows after sorting"),
   })
-  .describe("Server-side transform of the source's data (closed set of operations). Output shape: list (no groupBy) or series (groupBy + aggregate).")
+  .describe(
+    "Server-side transform of the source's data (closed set of operations). Output shape: list (no groupBy, no aggregate); series (groupBy + aggregate: one row per group; aggregate alone: one row of totals, bucket 'all'); grouped (groupBy alone: { key, items }).",
+  )
 
 export type Where = z.infer<typeof WhereSchema>
 export type Transform = z.infer<typeof TransformSchema>
@@ -155,16 +157,21 @@ export interface GroupedRow {
 }
 
 export function shapeOf(transform: Transform | undefined): Exclude<Shape, "table"> {
-  if (!transform?.groupBy) return "list"
-  return transform.aggregate?.length ? "series" : "grouped"
+  if (transform?.aggregate?.length) return "series" // without groupBy: one row, bucket "all"
+  return transform?.groupBy ? "grouped" : "list"
 }
 
-/** Fields of the transform's output that props may reference — entity fields for list/grouped, bucket + metrics for series. */
+/** Fields of the transform's output that props may reference — entity fields for list, key + item fields for grouped, bucket + metrics for series. */
 export function outputFields(kind: EntityKind, transform: Transform | undefined): FieldMeta[] {
-  if (shapeOf(transform) !== "series") return fieldsOf(kind)
+  const shape = shapeOf(transform)
+  if (shape === "list") return fieldsOf(kind)
   const t = transform!
-  const key = fieldOf(kind, t.groupBy!.field)
-  const bucket: FieldMeta = { name: "bucket", type: t.groupBy!.bucket ? "date" : (key?.type ?? "string"), description: `Group key (${t.groupBy!.field})`, values: key?.values }
+  const key = t.groupBy ? fieldOf(kind, t.groupBy.field) : undefined
+  const keyType: FieldMeta["type"] = t.groupBy?.bucket ? "date" : (key?.type ?? "string")
+  if (shape === "grouped") return [{ name: "key", type: keyType, description: `Group key (${t.groupBy!.field})`, values: key?.values }, ...fieldsOf(kind)]
+  const bucket: FieldMeta = t.groupBy
+    ? { name: "bucket", type: keyType, description: `Group key (${t.groupBy.field})`, values: key?.values }
+    : { name: "bucket", type: "string", description: "Always 'all' (no groupBy: one row of totals)" }
   return [
     bucket,
     ...t.aggregate!.map((a): FieldMeta => {
@@ -206,7 +213,6 @@ export function validateTransform(kind: EntityKind, transform: Transform | undef
     }
   }
   checkWhere(transform.where, "transform.where")
-  if (transform.aggregate && !transform.groupBy) errors.push("transform.aggregate needs transform.groupBy")
   if (transform.groupBy) {
     const f = field(transform.groupBy.field, "transform.groupBy")
     if (f?.type === "date" && !transform.groupBy.bucket) errors.push(`transform.groupBy: '${f.name}' is a date — set bucket (${BUCKETS.join(" | ")})`)
@@ -392,6 +398,13 @@ export function applyTransform(data: Row[], transform: Transform | undefined, ct
   if (transform?.where?.length) rows = rows.filter((r) => transform.where!.every((w) => matches(r, w, fieldOf(kind, w.field), now)))
   const shape = shapeOf(transform)
 
+  if (shape === "series" && !transform?.groupBy) {
+    // Totals: one row over every record (e.g. KPIs for stat-row).
+    const row: SeriesRow = { bucket: "all" }
+    for (const a of transform!.aggregate!) row[a.as] = aggregate(rows, a, kind, now)
+    return { shape: "series", rows: [row] }
+  }
+
   if (shape === "list" || !transform?.groupBy) {
     const sort = transform?.sort ?? ctx.defaultSort
     if (sort) rows = sortRows(rows, sort)
@@ -414,8 +427,8 @@ export function applyTransform(data: Row[], transform: Transform | undefined, ct
     if (list) list.push(r)
     else groups.set(k, [r])
   }
-  if (bucket) {
-    // Fill empty buckets across the range (or the data's span) so charts don't skip days.
+  if (bucket && shape === "series") {
+    // Fill empty buckets across the range (or the data's span) so charts don't skip days — series only; a grouped list shows groups that have items.
     const times = rows.map((r) => Date.parse(String(r[field]))).filter((t) => !Number.isNaN(t))
     const from = ctx.range?.since ? Date.parse(ctx.range.since) : times.length ? Math.min(...times) : undefined
     const to = ctx.range?.until ? Date.parse(ctx.range.until) : ctx.range?.since ? now : times.length ? Math.max(...times) : undefined

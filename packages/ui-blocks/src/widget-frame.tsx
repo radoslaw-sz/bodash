@@ -72,7 +72,9 @@ export function WidgetFrame({ widget, block, data, shape = "list", rows, error, 
       )
   }
 
-  const isStat = block?.manifest.id === "stat-card"
+  // KPIs carry their own caption: no card header (stat-row keeps one when the widget has a title).
+  const id = block?.manifest.id
+  const isStat = id === "stat-card" || id === "stat" || (id === "stat-row" && !widget.title)
   if (variant === "compact")
     return (
       <div className={cn("col-span-12 min-w-0", cardSpan[w])}>

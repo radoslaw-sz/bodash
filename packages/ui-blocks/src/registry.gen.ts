@@ -3,12 +3,17 @@ import type { BlockDefinition } from "./define"
 import chartBlock from "./blocks/chart.block"
 import commitListBlock from "./blocks/commit-list.block"
 import deploymentListBlock from "./blocks/deployment-list.block"
+import groupedListBlock from "./blocks/grouped-list.block"
+import listBlock from "./blocks/list.block"
 import noteBlock from "./blocks/note.block"
 import pipelineRunsBlock from "./blocks/pipeline-runs.block"
 import projectGridBlock from "./blocks/project-grid.block"
 import pullRequestTableBlock from "./blocks/pull-request-table.block"
 import statCardBlock from "./blocks/stat-card.block"
+import statRowBlock from "./blocks/stat-row.block"
+import statBlock from "./blocks/stat.block"
 import tableBlock from "./blocks/table.block"
+import timelineBlock from "./blocks/timeline.block"
 
 /** All built-in blocks, one per src/blocks/*.block.tsx. The app registers them in its block registry. */
-export const builtinBlocks: BlockDefinition[] = [chartBlock, commitListBlock, deploymentListBlock, noteBlock, pipelineRunsBlock, projectGridBlock, pullRequestTableBlock, statCardBlock, tableBlock]
+export const builtinBlocks: BlockDefinition[] = [chartBlock, commitListBlock, deploymentListBlock, groupedListBlock, listBlock, noteBlock, pipelineRunsBlock, projectGridBlock, pullRequestTableBlock, statCardBlock, statRowBlock, statBlock, tableBlock, timelineBlock]

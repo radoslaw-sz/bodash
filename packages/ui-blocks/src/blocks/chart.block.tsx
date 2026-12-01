@@ -16,11 +16,18 @@ const TONE_COLOR = {
 const PALETTE = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]
 
 const props = z.object({
-  type: z.enum(["bar", "line", "area"]).default("bar").describe("bar: counts per bucket; line / area: trends over time"),
+  type: z
+    .enum(["bar", "line", "area", "pie", "radial"])
+    .default("bar")
+    .describe("bar: counts per bucket; line / area: trends over time; pie / radial: shares of a few categories (one slice per row, sized by the first series) — e.g. deployments per environment"),
   x: z
     .object({
       field: z.string().default("bucket"),
       format: FormatSchema.optional().describe("Axis labels; default 'date' for time buckets, else 'text'"),
+      tones: z
+        .record(z.string(), ToneSchema)
+        .optional()
+        .describe("pie / radial: category value → tone, e.g. { production: 'success', preview: 'info' }; others take the chart palette"),
     })
     .default({ field: "bucket" })
     .describe("Category axis — normally the series' 'bucket'"),
@@ -52,7 +59,18 @@ export default defineBlock({
     accepts: "any",
     shapes: ["series"],
     props,
-    examples: [{ name: "Commits per day", props: { type: "bar", series: [{ field: "commits", label: "Commits" }] }, shape: "series", rows: perDay }],
+    examples: [
+      { name: "Commits per day", props: { type: "bar", series: [{ field: "commits", label: "Commits" }] }, shape: "series", rows: perDay },
+      {
+        name: "Deployments per environment (pie)",
+        props: { type: "pie", x: { field: "bucket", tones: { production: "success", preview: "info" } }, series: [{ field: "deployments" }] },
+        shape: "series",
+        rows: [
+          { bucket: "production", deployments: 6 },
+          { bucket: "preview", deployments: 14 },
+        ],
+      },
+    ],
     fieldRefs: (p) => [p.x.field, ...p.series.map((s) => s.field)],
     defaultWidth: 12,
   },
@@ -73,6 +91,10 @@ export default defineBlock({
         valueFormat={p.valueFormat ?? "number"}
         stacked={p.stacked}
         height={p.height}
+        categoryColors={rows.map((r, i) => {
+          const tone = p.x.tones?.[String(r[p.x.field])]
+          return tone ? TONE_COLOR[tone] : PALETTE[i % PALETTE.length]!
+        })}
       />
     )
   },
