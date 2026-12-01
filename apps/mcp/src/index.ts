@@ -41,6 +41,7 @@ const server = new McpServer(
       "Connectors the Portal does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the bodash repo. " +
       "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; leave repo/project params out, the Portal fills them per repository. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
+      "What no catalog block can show (heatmaps, graphs, joins of sources): a sandbox block — get_prompt('build-sandbox-block') → save_sandbox_block → a widget with block 'sandbox'. " +
       "Every view has one or more short versions (`cards[]`, each 1–3 compact widgets) shown on the main dashboard at / — put one there with update_dashboard (pin + card), arrange cards with update_dashboard (layout). " +
       `Views are visible at ${PORTAL}/views/<id>.` +
       (contract.warning ? ` Note: ${contract.warning}` : ""),
@@ -259,6 +260,50 @@ server.registerTool(
     if (unpin) return call(() => portal.post("/api/dashboard", { viewId: unpin, cardId: card, action: "unpin" }))
     return text("Pass one of: pin, unpin, layout.", true)
   },
+)
+
+// ---- sandbox blocks (AI-written blocks, rendered in an isolated frame) -------
+
+server.registerTool(
+  "save_sandbox_block",
+  {
+    title: "Save a sandbox block",
+    description:
+      "Compile and save a block written as React/TSX code (get_prompt('build-sandbox-block') first: allowed imports, inputs, limits). " +
+      "Each save is a new, immutable version of `id`. Compile errors come back with block.tsx:line:column — fix and save again. " +
+      "Use it in a widget: { block: 'sandbox', source (input main), sources (other inputs), props: { blockId, version, props } }.",
+    inputSchema: { block: contract.sandboxBlock },
+  },
+  async ({ block }) => viewCall(() => portal.post("/api/sandbox-blocks", { ...(block as object), author: { name: server.server.getClientVersion()?.name } })),
+)
+
+server.registerTool(
+  "list_sandbox_blocks",
+  { title: "List sandbox blocks", description: "Saved sandbox blocks (newest version of each: inputs, props schema, examples) and the widgets that use them.", inputSchema: {} },
+  async () => call(() => portal.get("/api/sandbox-blocks")),
+)
+
+server.registerTool(
+  "get_sandbox_block",
+  {
+    title: "Get a sandbox block",
+    description: "One sandbox block with its source code: the newest version and the list of versions, or one version when `version` is given.",
+    inputSchema: { id: z.string(), version: z.number().int().min(1).optional() },
+  },
+  async ({ id, version }) => call(() => portal.get(`/api/sandbox-blocks/${encodeURIComponent(id)}${version ? `/${version}` : ""}`)),
+)
+
+server.registerTool(
+  "delete_sandbox_block",
+  {
+    title: "Delete a sandbox block or one version",
+    description:
+      "With `version`: delete that version (refused while a widget uses it; its number is never reused). " +
+      "Without: delete the block with all versions (refused while widgets use it unless `force`).",
+    inputSchema: { id: z.string(), version: z.number().int().min(1).optional(), force: z.boolean().optional() },
+  },
+  async ({ id, version, force }) =>
+    call(() => portal.del(`/api/sandbox-blocks/${encodeURIComponent(id)}${version ? `/${version}` : force ? "?force=1" : ""}`)),
 )
 
 // ---- MCP prompts (show up as slash commands in Claude Code) -----------------

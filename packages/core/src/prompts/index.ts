@@ -1,4 +1,5 @@
 import type { Catalog } from "../catalog"
+import { buildSandboxBlock, sandboxBlockList } from "./build-sandbox-block"
 import type { Discovery } from "../discovery"
 import { ENTITY_KINDS, type EntityKind } from "../entities"
 import { TIME_FIELD } from "../fields"
@@ -146,7 +147,7 @@ A widget's \`source\` can narrow and reshape its data before the block renders i
 - Field names must exist (fields below); props that reference fields (table columns, chart series) must name fields of the output — for series that is \`bucket\` and the aggregates' \`as\`.
 - Try a source before saving: \`get_resource_data\` with the same \`range\` / \`transform\` returns the shape and rows.
 
-Choosing a block: (1) a catalog block that fits — \`list\` for a feed (commits, runs), \`table\` for columns to compare or a ranking, \`timeline\` for a history, \`grouped-list\` for items under headings (per day, per environment), \`stat\` / \`stat-row\` for KPIs; (2) \`chart\` for anything over time or per category (series; pie / radial for shares of a few categories); (3) if nothing can express it, say so and offer to build a block with \`get_prompt('build-block', { id, purpose })\` (run inside the bodash repository) — do not invent block ids. Each block below has an \`example\` of its props.
+Choosing a block: (1) a catalog block that fits — \`list\` for a feed (commits, runs), \`table\` for columns to compare or a ranking, \`timeline\` for a history, \`grouped-list\` for items under headings (per day, per environment), \`stat\` / \`stat-row\` for KPIs; (2) \`chart\` for anything over time or per category (series; pie / radial for shares of a few categories); (3) a **sandbox block** (block \`sandbox\`) when nothing above can express it — heatmaps, graphs, joins of several sources: reuse a saved one (list below) or write one with \`get_prompt('build-sandbox-block', { id, purpose })\`; (4) if it is useful for everyone, offer to promote it to the catalog with \`get_prompt('build-block', { id, purpose })\` (a PR in the bodash repository). Never invent block ids. Each block below has an \`example\` of its props.
 
 Examples:
 - PRs open longer than 3 days: \`{ "connector": "github", "resource": "pull-requests", "params": { "state": "open" }, "transform": { "where": [{ "field": "createdAt", "op": "lt", "value": "-3d" }], "sort": "createdAt" } }\` + block \`table\` with columns title (link), author, createdAt (relative), checks (badge).
@@ -278,6 +279,10 @@ ${json(catalog.connectors.map((c) => ({ id: c.id, status: c.status, capabilities
 ## Blocks
 ${blockList(catalog)}
 
+## Saved sandbox blocks
+Use with \`{ "block": "sandbox", "source": <input main>, "sources": { "<input>": … }, "props": { "blockId", "version", "props": { … } } }\` (version pinned).
+${sandboxBlockList(catalog, 10)}
+
 ## Entity fields
 ${fieldList(catalog)}
 
@@ -322,6 +327,10 @@ ${VIEW_OUTLINE}
 
 ## Blocks
 ${blockList(catalog)}
+
+## Saved sandbox blocks
+Use with \`{ "block": "sandbox", "source": <input main>, "sources": { "<input>": … }, "props": { "blockId", "version", "props": { … } } }\` (version pinned).
+${sandboxBlockList(catalog, 10)}
 
 ## Entity fields
 ${fieldList(catalog)}
@@ -387,6 +396,8 @@ const buildBlock: PromptDefinition = {
 Purpose: ${args.purpose ?? "(ask the user what it should show)"}
 
 ## 1. Check first
+If this block exists as a sandbox block (\`get_sandbox_block\` { id }), start from its code, props schema, inputs and examples: the catalog block is its reviewed, tested version (a sandbox widget then switches to the new block id).
+
 A new block is code that every user runs. Before writing one, check that no existing block plus a \`source.transform\` (where, groupBy with time buckets, aggregate, sort, limit) can express it — the catalog is below. Formatting differences (columns, labels, tones) are props, not new blocks. If something close exists, propose that instead and stop.
 
 ## 2. Write the block
@@ -414,7 +425,7 @@ ${json(catalog.blocks.map((b) => ({ id: b.id, shapes: b.shapes, description: b.d
   },
 }
 
-export const PROMPTS: PromptDefinition[] = [scanRepo, suggestViews, createView, buildConnector, buildBlock]
+export const PROMPTS: PromptDefinition[] = [scanRepo, suggestViews, createView, buildConnector, buildBlock, buildSandboxBlock]
 
 export function getPrompt(name: string): PromptDefinition | undefined {
   return PROMPTS.find((p) => p.name === name)
