@@ -1,7 +1,9 @@
 import { z } from "zod"
-import type { BlockManifest } from "./block"
+import { blockShapes, type BlockManifest } from "./block"
+import type { Shape } from "./transform"
 import { connectorCapabilities, type Connector, type ConnectorManifest } from "./connector"
-import { EntitySchema } from "./entities"
+import { EntitySchema, type EntityKind } from "./entities"
+import { allFields, type FieldMeta } from "./fields"
 import { ViewSpecSchema } from "./view"
 import { ScanResultSchema } from "./scan"
 
@@ -26,6 +28,7 @@ export interface CatalogBlock {
   title: string
   description: string
   accepts: BlockManifest["accepts"]
+  shapes: Shape[]
   defaultWidth?: number
   propsSchema: unknown
 }
@@ -33,6 +36,8 @@ export interface CatalogBlock {
 export interface Catalog {
   connectors: CatalogConnector[]
   blocks: CatalogBlock[]
+  /** Fields per entity kind — what transforms and block props may reference. */
+  fields: Record<EntityKind, FieldMeta[]>
   schemas: {
     viewSpec: unknown
     scanResult: unknown
@@ -59,9 +64,11 @@ export function buildCatalog(
       title: b.title,
       description: b.description,
       accepts: b.accepts,
+      shapes: blockShapes(b),
       defaultWidth: b.defaultWidth,
       propsSchema: toJsonSchema(b.props),
     })),
+    fields: allFields(),
     schemas: {
       viewSpec: toJsonSchema(ViewSpecSchema),
       scanResult: toJsonSchema(ScanResultSchema),

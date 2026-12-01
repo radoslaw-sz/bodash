@@ -1,4 +1,4 @@
-import type { Entity, Widget } from "@bodash/core"
+import { blockShapes, type Entity, type Shape, type Widget } from "@bodash/core"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { cn } from "@bodash/ui/lib/utils"
 import type { BlockDefinition } from "./define"
@@ -7,6 +7,9 @@ export interface WidgetFrameProps {
   widget: Widget
   block?: BlockDefinition
   data: Entity[]
+  /** Shape of the transformed data (list without a transform) and the transform's output rows. */
+  shape?: Shape
+  rows?: unknown[]
   error?: string
   /** The source had more than one page — passed to the block (stat cards show "30+"). */
   truncated?: boolean
@@ -34,7 +37,7 @@ function Problem({ children }: { children: React.ReactNode }) {
 }
 
 /** Renders one ViewSpec widget: card chrome + block, with validation of props and data. */
-export function WidgetFrame({ widget, block, data, error, truncated, meta, variant = "full" }: WidgetFrameProps) {
+export function WidgetFrame({ widget, block, data, shape = "list", rows, error, truncated, meta, variant = "full" }: WidgetFrameProps) {
   const w = widget.layout?.w ?? block?.manifest.defaultWidth ?? 6
   let body: React.ReactNode
 
@@ -46,9 +49,14 @@ export function WidgetFrame({ widget, block, data, error, truncated, meta, varia
     const parsed = block.manifest.props.safeParse(widget.props ?? {})
     const accepts = block.manifest.accepts
     const wrongKind = accepts !== "any" && data.find((e) => !accepts.includes(e.kind))
-    if (!parsed.success) body = <Problem>Invalid props: {parsed.error.message}</Problem>
+    if (!parsed.success) body = <Problem>Widget needs updating — invalid props: {parsed.error.message}</Problem>
+    else if (!blockShapes(block.manifest).includes(shape))
+      body = <Problem>Widget needs updating — block “{block.manifest.id}” renders {blockShapes(block.manifest).join(" / ")} data, its source produces {shape}</Problem>
     else if (wrongKind) body = <Problem>Block “{block.manifest.id}” does not accept “{wrongKind.kind}” entities</Problem>
-    else body = <block.Component widget={widget} data={data} props={parsed.data} truncated={truncated} />
+    else
+      body = (
+        <block.Component widget={widget} data={data} shape={shape} rows={(rows ?? data) as Record<string, unknown>[]} props={parsed.data} truncated={truncated} />
+      )
   }
 
   const isStat = block?.manifest.id === "stat-card"

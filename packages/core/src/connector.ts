@@ -153,8 +153,18 @@ export interface FetchContext {
    * (exceeding it throws a `QueryBudgetError`; let it propagate).
    */
   http?: (url: string | URL, init?: RequestInit) => Promise<Response>
-  /** What the widget shows — fetch per-item details (N+1) only for the first `limit` items. */
-  hint?: { limit?: number }
+  /**
+   * Time window (ISO bounds) of the source, on the entity's time field. Fetch
+   * every page inside it (stop paging once past `since`); the Portal also
+   * filters by it after fetching, so ignoring it is never wrong, only wasteful.
+   */
+  range?: { since?: string; until?: string }
+  /**
+   * What the widget shows — fetch per-item details (N+1) only for the first `limit` items.
+   * `pages: "all"`: the widget aggregates or filters the data, so one page is not enough —
+   * follow pagination (within a sane page cap) and set `truncated` when the cap is hit.
+   */
+  hint?: { limit?: number; pages?: "first" | "all" }
 }
 
 /** Thrown by `ctx.http` once a widget used up its request budget; connectors must not swallow it. */
@@ -173,6 +183,9 @@ export interface FetchResult {
   data: Entity[]
   truncated?: boolean
 }
+
+/** Cap on pages a connector follows for `pages: "all"`; past it the result is `truncated`. */
+export const MAX_PAGES = 10
 
 export interface Connector {
   manifest: ConnectorManifest

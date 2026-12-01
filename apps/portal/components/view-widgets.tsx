@@ -16,7 +16,7 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
       <div className="grid grid-cols-12 gap-4">
         {resolved
           .filter((r) => !r.missing?.length)
-          .map(({ widget, data, error, truncated, mode, repos, warnings }) => {
+          .map(({ widget, data, shape, rows, recordCount, error, truncated, mode, repos, warnings }) => {
             const connector = widget.source && connectors.get(widget.source.connector)
             const from = repos?.map((r) => r.name).join(", ")
             return (
@@ -25,6 +25,8 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
                 widget={widget}
                 block={blocks.get(widget.block)}
                 data={data}
+                shape={shape}
+                rows={rows}
                 error={error}
                 truncated={truncated}
                 meta={
@@ -33,6 +35,12 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
                       {connector.manifest.name}
                       {repos && repos.length > 1 && <Badge variant="outline" className="text-[10px] font-normal">{repos.length} repos</Badge>}
                       {repos?.length === 1 && <span className="font-mono text-[10px]">{repos[0]!.name}</span>}
+                      {widget.source?.transform && recordCount !== undefined && (
+                        <span className="text-[10px] tabular-nums" title="Records the transform was computed over">
+                          {recordCount}
+                          {truncated ? "+" : ""} records
+                        </span>
+                      )}
                       {warnings && warnings.length > 0 && (
                         <span title={warnings.map((w) => w.message).join("\n")} aria-label={warnings.map((w) => w.message).join("; ")}>
                           <TriangleAlert className="size-3.5 text-warning" />

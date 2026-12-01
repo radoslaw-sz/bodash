@@ -90,8 +90,18 @@ export function ViewCard({
       </div>
       <div className="@container min-h-0 flex-1 overflow-auto p-3">
         <div className="grid grid-cols-12 gap-3">
-          {shown.map(({ widget, data, error, truncated }) => (
-            <WidgetFrame key={widget.id} widget={widget} block={blocks.get(widget.block)} data={data} error={error} truncated={truncated} variant="compact" />
+          {shown.map(({ widget, data, shape, rows, error, truncated }) => (
+            <WidgetFrame
+              key={widget.id}
+              widget={widget}
+              block={blocks.get(widget.block)}
+              data={data}
+              shape={shape}
+              rows={rows}
+              error={error}
+              truncated={truncated}
+              variant="compact"
+            />
           ))}
         </div>
         {shown.length < widgets.length && (

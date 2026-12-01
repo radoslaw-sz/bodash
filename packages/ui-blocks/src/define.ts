@@ -1,12 +1,17 @@
-import type { BlockManifest, Entity, EntityKind, Widget } from "@bodash/core"
+import type { BlockManifest, Entity, EntityKind, Shape, Widget } from "@bodash/core"
 import type { ReactNode } from "react"
 import type { z } from "zod"
 
 export interface BlockRenderProps<P, E extends Entity = Entity> {
   widget: Widget
+  /** Entities (shape list); empty for other shapes. */
   data: E[]
+  /** Data shape the source's transform produced. */
+  shape: Shape
+  /** The transform's output: entities for list, `{ bucket, [metric] }` for series, `{ key, items }` for grouped. */
+  rows: Record<string, unknown>[]
   props: P
-  /** The source had more than one page: `data` is incomplete, counts over it are lower bounds. */
+  /** The source had more than was fetched: `data` is incomplete, counts over it are lower bounds. */
   truncated?: boolean
 }
 

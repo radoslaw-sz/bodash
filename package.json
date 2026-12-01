@@ -8,6 +8,7 @@
     "lint": "turbo lint",
     "format": "turbo format",
     "typecheck": "turbo typecheck",
+    "test": "turbo test",
     "bodash": "node apps/cli/bin/bodash.mjs",
     "build:plugin": "pnpm --filter @bodash/mcp bundle"
   },

@@ -1,4 +1,6 @@
 export * from "./entities"
+export * from "./fields"
+export * from "./transform"
 export * from "./view"
 export * from "./dashboard"
 export * from "./scope"

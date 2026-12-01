@@ -51,6 +51,18 @@ import {
   type ViewSpecInput,
   type ViewSpec,
   type Widget,
+  type DataSource,
+  type ResolvedRange,
+  type Shape,
+  type EntityKind,
+  applyTransform,
+  blockShapes,
+  filterRange,
+  outputFields,
+  resolveRange,
+  shapeOf,
+  TIME_FIELD,
+  validateTransform,
 } from "@bodash/core"
 import * as store from "@bodash/core/server"
 import { connectionHttp, newBudget, type Budget } from "./http"
@@ -477,8 +489,22 @@ export async function validateView(input: unknown): Promise<{ view: ViewSpec } |
       const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
       if (!c) errors.push(`${at}: unknown connector "${w.source.connector}"`)
       else if (!r) errors.push(`${at}: connector "${c.manifest.id}" has no resource "${w.source.resource}"`)
-      else if (block && block.manifest.accepts !== "any" && !block.manifest.accepts.includes(r.entity))
-        errors.push(`${at}: block "${w.block}" does not accept "${r.entity}"`)
+      else {
+        const transformErrors = validateTransform(r.entity, w.source.transform)
+        errors.push(...transformErrors.map((e) => `${at}: source.${e}`))
+        const shape = shapeOf(w.source.transform)
+        if (block && !blockShapes(block.manifest).includes(shape))
+          errors.push(`${at}: block "${w.block}" renders ${blockShapes(block.manifest).join(" / ")} data, but the source's transform produces ${shape}`)
+        else if (block && shape !== "series" && block.manifest.accepts !== "any" && !block.manifest.accepts.includes(r.entity))
+          errors.push(`${at}: block "${w.block}" does not accept "${r.entity}"`)
+        else if (block?.manifest.fieldRefs && !transformErrors.length) {
+          const props = block.manifest.props.safeParse(w.props ?? {})
+          const fields = outputFields(r.entity, w.source.transform).map((f) => f.name)
+          if (props.success)
+            for (const ref of new Set(block.manifest.fieldRefs(props.data)))
+              if (!fields.includes(ref)) errors.push(`${at}: props refer to field "${ref}", which the data does not have (fields: ${fields.join(", ")})`)
+        }
+      }
       checkScope(`${at}: source.scope`, w.source.scope)
     }
     for (const cap of w.requires ?? [])
@@ -500,16 +526,18 @@ export async function fetchResource(
   connectorId: string,
   resource: string,
   params: Record<string, string> = {},
-  opts: { connection?: string; sample?: boolean; budget?: Budget; hint?: { limit?: number } } = {},
+  opts: { connection?: string; sample?: boolean; budget?: Budget; hint?: FetchHint; range?: ResolvedRange } = {},
 ) {
   const connector = connectors.require(connectorId)
   const connection = opts.connection ?? defaultConnectionId(connectorId)
   const credentials = opts.sample ? undefined : (await store.getConnection(connection))?.credentials
   const mode: "mock" | "live" = credentials ? "live" : "mock"
   const http = connectionHttp(connection, credentials, opts.budget ?? newBudget())
-  const { data, truncated = false } = toFetchResult(await connector.fetch(resource, params, { credentials, mode, connection, http, hint: opts.hint }))
+  const { data, truncated = false } = toFetchResult(await connector.fetch(resource, params, { credentials, mode, connection, http, hint: opts.hint, range: opts.range }))
   return { data, truncated, mode, connection, connected: !!credentials }
 }
+
+type FetchHint = { limit?: number; pages?: "first" | "all" }
 
 const TIME_FIELDS = ["timestamp", "createdAt", "startedAt", "updatedAt"] as const
 const timeOf = (e: Entity) => {
@@ -533,7 +561,7 @@ const truncatedWarning = (connector: string, name: string, repo?: Repository): D
   kind: "truncated",
   connector,
   ...(repo ? { dimension: "repo", value: repo.id } : {}),
-  message: `${repo ? `${repo.name}: ` : ""}${name} has more items than one page — counts are lower bounds`,
+  message: `${repo ? `${repo.name}: ` : ""}${name} has more items than were fetched — counts are lower bounds`,
 })
 
 /** Marks where each entity came from (connection + scope values), so the UI can tell rows of different repositories apart. */
@@ -549,7 +577,7 @@ export async function fetchScoped(
   source: { connector: string; resource: string; params?: Record<string, string> },
   scope: Scope,
   repos: Repository[],
-  opts: { sample?: boolean; hint?: { limit?: number } } = {},
+  opts: { sample?: boolean; hint?: FetchHint; range?: ResolvedRange } = {},
 ): Promise<ScopedFetch> {
   const connector = connectors.require(source.connector)
   const name = connector.manifest.name
@@ -621,7 +649,7 @@ export async function fetchScoped(
 
 
   const results = await Promise.allSettled(
-    bindable.map((t) => fetchResource(source.connector, source.resource, { ...t.query.params, ...params }, { connection: t.query.connection, budget, hint: opts.hint })),
+    bindable.map((t) => fetchResource(source.connector, source.resource, { ...t.query.params, ...params }, { connection: t.query.connection, budget, hint: opts.hint, range: opts.range })),
   )
   const data: Entity[] = []
   const ok: Repository[] = []
@@ -651,9 +679,40 @@ export async function fetchScoped(
   return { data, mode: "live", repos: ok, truncated, warnings }
 }
 
+/** A source's data after range and transform: `data` = the list (shape list), `rows` = the transform's output for any shape. */
+export interface SourceData extends ScopedFetch {
+  shape: Exclude<Shape, "table">
+  rows: unknown[]
+  /** Records fetched inside the range, before the transform. */
+  recordCount: number
+}
+
+/**
+ * Fetch a source across its scope, keep its range and run its transform —
+ * what a widget renders. Range and transform make connectors page through
+ * everything (up to their page cap) instead of returning one page.
+ */
+export async function readSource(source: DataSource, scope: Scope, repos: Repository[], opts: { sample?: boolean; limit?: number } = {}): Promise<SourceData> {
+  const now = Date.now()
+  const kind = connectors.require(source.connector).manifest.resources.find((r) => r.id === source.resource)?.entity
+  const range = resolveRange(source.range, now)
+  const all = !!(source.range || source.transform)
+  const fetched = await fetchScoped(source, scope, repos, { sample: opts.sample, range, hint: { limit: source.transform?.limit ?? opts.limit, pages: all ? "all" : "first" } })
+  if (!kind) return { ...fetched, shape: "list", rows: fetched.data, recordCount: fetched.data.length }
+  const inRange = filterRange(fetched.data, TIME_FIELD[kind], range)
+  if (!source.transform) return { ...fetched, data: inRange, shape: "list", rows: inRange, recordCount: inRange.length }
+  const out = applyTransform(inRange as unknown as Record<string, unknown>[], source.transform, { kind: kind as EntityKind, now, range, defaultSort: `-${TIME_FIELD[kind]}` })
+  return { ...fetched, data: out.shape === "list" ? (out.rows as unknown as Entity[]) : [], shape: out.shape, rows: out.rows, recordCount: inRange.length }
+}
+
 export interface ResolvedWidget {
   widget: Widget
   data: Entity[]
+  /** Data shape the source's transform produces (list without one). */
+  shape?: Shape
+  /** The transform's output (= `data` for lists, series / groups otherwise). */
+  rows?: unknown[]
+  recordCount?: number
   error?: string
   mode?: "mock" | "live"
   scope?: Scope
@@ -678,8 +737,9 @@ export async function resolveWidgets(view: Pick<ViewSpec, "widgets" | "scope">, 
       if (!widget.source) return { widget, data: [] }
       const scope = effectiveScope(widget.source.scope, viewScope)
       try {
-        const limit = typeof widget.props?.limit === "number" ? widget.props.limit : undefined
-        return { widget, scope, ...(await fetchScoped(widget.source, scope, repos, { sample: opts.sample, hint: { limit } })) }
+        const p = widget.props ?? {}
+        const limit = typeof p.limit === "number" ? p.limit : typeof p.pageSize === "number" ? p.pageSize : undefined
+        return { widget, scope, ...(await readSource(widget.source, scope, repos, { sample: opts.sample, limit })) }
       } catch (err) {
         return { widget, scope, data: [], error: (err as Error).message }
       }
