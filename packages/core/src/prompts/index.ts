@@ -78,7 +78,7 @@ const VIEW_OUTLINE = `## ViewSpec (outline; the \`create_view\` tool carries the
 
 const DATA_RULES = `## Shaping data (range, transform)
 A widget's \`source\` can narrow and reshape its data before the block renders it — the Portal runs this server side on every open, so the view stays live. Never put data into a spec, only the recipe.
-- \`range\`: time window on one date field — \`{ "last": "30d" }\` (whole days incl. today) or \`{ "since": "-7d", "until": "now" }\`; \`field\` picks the date field (default: the one marked "range default" below, e.g. \`{ "field": "updatedAt", "last": "7d" }\` = PRs active this week). \`where\` bounds on that field narrow what is fetched too (createdAt lt '-3d' → only PRs older than 3 days are paged, oldest first). With a range (or a transform) connectors page through everything inside it (capped; the widget then warns "truncated"); without one only the newest page (~30 items) is read. Prefer short ranges — every page costs API quota.
+- \`range\`: time window on one date field — \`{ "last": "30d" }\` (whole days incl. today) or \`{ "since": "-7d", "until": "now" }\`; \`field\` picks the date field (default: the one marked "range default" below, e.g. \`{ "field": "updatedAt", "last": "7d" }\` = PRs active this week). \`where\` bounds on that field narrow what is fetched too (createdAt lt '-3d' → only PRs older than 3 days are paged, oldest first). Connectors page through everything (capped; the widget then warns "truncated") when the result depends on it: a range, a where bound on the range field, or groupBy / aggregate. Otherwise (no range, or only plain filters like status in [failure]) the newest page (~30 items) is read and counts show "N+". Prefer short ranges — every page costs API quota.
 - \`transform\` (closed set, all optional): \`where\` (all must hold; ops eq, ne, in, nin, lt, lte, gt, gte, contains; date values ISO or relative '-3d'), \`groupBy\` ({ field, bucket: hour|day|week|month for date fields }), \`aggregate\` ([{ op: count|sum|avg|min|max, field (not for count), where (optional, per metric), as }]), \`sort\` ('-field' = descending), \`limit\`.
 - The data **shape** follows from the transform: no groupBy → **list** (entities); groupBy + aggregate → **series** (rows \`{ bucket, <as>: number }\`; empty time buckets inside the range are 0); groupBy alone → grouped (no block renders it yet). A block's \`shapes\` must include it.
 - Field names must exist (fields below); props that reference fields (table columns, chart series) must name fields of the output — for series that is \`bucket\` and the aggregates' \`as\`.
@@ -178,10 +178,10 @@ const SCOPE_RULES = `## Scope (what a widget reads from)
 - \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.`
 
 const CARD_RULES = `## Cards (short versions on the main dashboard)
-- Every view should define \`cards\`: one or more cards, each 1–3 compact widgets that answer "is anything wrong / what's new" at a glance — stat-cards, lists or tables with a small \`limit\` (≤5). Same source rules as the view's widgets; \`layout.w\` is relative to the card (stat cards 6 or 12, lists 12).
+- Every view should define \`cards\`: one or more cards, each 1–3 compact widgets that answer "is anything wrong / what's new" at a glance — \`stat\` / \`stat-row\`, lists or tables with a small \`limit\` / \`pageSize\` (≤5). Same source rules as the view's widgets; \`layout.w\` is relative to the card (stat 6, stat-row and lists 12).
 - Each card has a kebab-case \`id\` unique within the view (the first is usually \`summary\`) and, for extra cards, a short \`title\` (e.g. "Failures") shown after the view title. The first card is the main one; add more only when they answer a different question (e.g. health vs. recent activity).
 - \`size\` is the card's initial size on the dashboard grid (12 columns, rows of ~80px), e.g. \`{ w: 4, h: 4 }\`; wide tables \`{ w: 6, h: 5 }\`.
-- Without \`cards\` the dashboard shows the view's stat-cards, or its first widget.
+- Without \`cards\` the dashboard shows the view's \`stat\` / \`stat-row\` widgets, or its first widget.
 - A view is not on the dashboard by itself: after creating it, pin its main card with \`update_dashboard\` (\`pin\` + \`card\`; without \`card\` the first one) unless the user does not want it there. Several cards of one view can be pinned.`
 
 const suggestViews: PromptDefinition = {
@@ -228,7 +228,7 @@ ${DATA_RULES}
 ## Rules
 - Only connectors present in the catalog can be used; "proposed" connectors do not exist yet — mention them as a next step instead.
 - A widget's block must accept the entity kind of its source resource and the shape its transform produces.
-- Widths are in a 12-column grid (stat cards 3, lists 6, tables 12).
+- Widths are in a 12-column grid (stat 3, lists 6, tables and stat-row 12).
 - Show the proposal to the user first; create views only after they agree, using the MCP tool \`create_view\` (ViewSpec JSON schema: see \`list_catalog\`).`,
 }
 

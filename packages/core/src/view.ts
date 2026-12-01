@@ -59,7 +59,7 @@ export const ViewCardSchema = z
     widgets: z
       .array(WidgetSchema)
       .min(1)
-      .describe("1–3 compact widgets: stat-cards, lists/tables with a small limit (≤5). Same rules as view widgets; layout.w is relative to the card."),
+      .describe("1–3 compact widgets: stat / stat-row, lists / tables with a small limit (≤5). Same rules as view widgets; layout.w is relative to the card."),
     size: CardSizeSchema.optional().describe("Initial card size on the dashboard; default 4×4"),
   })
   .describe("A short version of the view, shown as a card on the main dashboard. The full view stays at /views/<id>.")
@@ -127,6 +127,10 @@ export function migrateViewInput(raw: unknown): unknown {
 }
 
 function migrateWidget(raw: unknown): unknown {
+  return migrateBlock(migrateWidgetSource(raw))
+}
+
+function migrateWidgetSource(raw: unknown): unknown {
   if (!raw || typeof raw !== "object" || !("source" in raw)) return raw
   const w = raw as { source?: Record<string, unknown> }
   if (!w.source || typeof w.source !== "object") return raw
@@ -134,6 +138,100 @@ function migrateWidget(raw: unknown): unknown {
   const scope = source.scope ? migrateScope(source.scope) : undefined
   const next = repos !== undefined && !(scope as { repo?: unknown } | undefined)?.repo ? { ...(scope as object), repo: repos } : scope
   return { ...w, source: next ? { ...source, scope: next } : source }
+}
+
+type RawWidget = { block?: unknown; props?: Record<string, unknown>; source?: Record<string, unknown> & { transform?: Record<string, unknown> } }
+
+const limitOf = (props: Record<string, unknown> | undefined, fallback: number) => (typeof props?.limit === "number" ? props.limit : fallback)
+
+/**
+ * The per-entity blocks that the generic ones replaced (views schema 3):
+ * old block + props → new block + props (+ a `where` moved into the
+ * source's transform). Pure data — applied on read and on save, so specs
+ * from an older agent or plugin still land as the new blocks.
+ */
+const LEGACY_BLOCKS: Record<string, (w: RawWidget) => RawWidget> = {
+  "stat-card": (w) => {
+    const { label, tone, where } = (w.props ?? {}) as { label?: string; tone?: string; where?: { field?: string; in?: unknown[] } }
+    const cond = where?.field && Array.isArray(where.in) ? [{ field: where.field, op: "in", value: where.in }] : []
+    const transform = w.source?.transform ?? {}
+    const source = cond.length && w.source ? { ...w.source, transform: { ...transform, where: [...((transform.where as unknown[]) ?? []), ...cond] } } : w.source
+    return { ...w, block: "stat", props: { label: label ?? "", ...(tone ? { tone } : {}) }, ...(source ? { source } : {}) }
+  },
+  "commit-list": (w) => ({
+    ...w,
+    block: "list",
+    props: {
+      title: { field: "message" },
+      subtitle: ["author", "branch"],
+      aside: [{ field: "sha", format: "code" }, "timestamp"],
+      refs: w.props?.showRefs !== false,
+      limit: limitOf(w.props, 10),
+    },
+  }),
+  "pipeline-runs": (w) => ({
+    ...w,
+    block: "list",
+    props: {
+      title: { field: "name" },
+      status: "status",
+      subtitle: ["branch", { field: "commitSha", format: "code" }, "event"],
+      aside: ["startedAt", "durationSec"],
+      limit: limitOf(w.props, 10),
+    },
+  }),
+  "pull-request-table": (w) => ({
+    ...w,
+    block: "table",
+    props: {
+      columns: [
+        { field: "number", label: "#", format: "text" },
+        { field: "title", format: "link" },
+        { field: "state" },
+        { field: "checks" },
+        { field: "author" },
+        { field: "updatedAt", label: "Updated" },
+      ],
+      pageSize: limitOf(w.props, 20),
+    },
+  }),
+  "deployment-list": (w) => ({
+    ...w,
+    block: "table",
+    props: {
+      columns: [
+        { field: "status" },
+        ...(w.props?.showProject === false ? [] : [{ field: "project", format: "link" }]),
+        { field: "environment", format: "text" },
+        { field: "commitMessage", label: "Commit" },
+        { field: "creator", format: "text" },
+        { field: "durationSec", label: "Build" },
+        { field: "createdAt", label: "Created" },
+      ],
+      pageSize: limitOf(w.props, 20),
+    },
+  }),
+  "project-grid": (w) => ({
+    ...w,
+    block: "table",
+    props: {
+      columns: [
+        { field: "name", format: "link" },
+        { field: "framework" },
+        { field: "repo" },
+        { field: "productionUrl", label: "Production", format: "link", href: "productionUrl" },
+        { field: "updatedAt", label: "Updated" },
+      ],
+    },
+  }),
+}
+
+/** Replaces a widget of a removed per-entity block with its generic equivalent; other widgets pass unchanged. */
+export function migrateBlock(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw
+  const w = raw as RawWidget
+  const to = typeof w.block === "string" ? LEGACY_BLOCKS[w.block] : undefined
+  return to ? to(w) : raw
 }
 
 export const DEFAULT_CARD_SIZE: CardSize = { w: 4, h: 4 }
@@ -148,12 +246,12 @@ export interface CardDef {
 
 /**
  * The cards (short versions) of a view, first = main card. Without `cards`:
- * one card with the view's stat-cards, otherwise its first widget.
+ * one card with the view's stats (stat / stat-row), otherwise its first widget.
  */
 export function cardsOf(view: Pick<ViewSpec, "widgets" | "cards">): CardDef[] {
   const prefix = (card: string, widgets: Widget[]) => widgets.map((w) => ({ ...w, id: `card:${card}:${w.id}` }))
   if (view.cards?.length)
     return view.cards.map((c) => ({ id: c.id, title: c.title, widgets: prefix(c.id, c.widgets), size: c.size ?? DEFAULT_CARD_SIZE }))
-  const stats = view.widgets.filter((w) => w.block === "stat-card")
+  const stats = view.widgets.filter((w) => w.block === "stat" || w.block === "stat-row")
   return [{ id: DEFAULT_CARD_ID, widgets: prefix(DEFAULT_CARD_ID, stats.length ? stats : view.widgets.slice(0, 1)), size: DEFAULT_CARD_SIZE }]
 }

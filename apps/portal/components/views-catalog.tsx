@@ -24,7 +24,7 @@ function LayoutPreview({ template }: { template: ViewSpecInput }) {
           <div
             key={w.id}
             style={{ gridColumn: `span ${span} / span ${span}` }}
-            className={cn("rounded-sm bg-foreground/10", w.block === "stat-card" ? "h-3" : "h-7")}
+            className={cn("rounded-sm bg-foreground/10", w.block === "stat" || w.block === "stat-row" ? "h-3" : "h-7")}
           />
         )
       })}

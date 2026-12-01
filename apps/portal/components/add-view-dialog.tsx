@@ -24,7 +24,7 @@ function CardWireframe({ card }: { card: CardOption }) {
   return (
     <div className="grid grid-cols-12 content-start gap-1 rounded-md border bg-muted/40 p-1.5" style={{ aspectRatio: `${card.size.w} / ${card.size.h}` }} aria-hidden>
       {card.widgets.map((w, i) => (
-        <div key={i} style={{ gridColumn: `span ${w.w} / span ${w.w}` }} className={cn("rounded-sm bg-foreground/10", w.block === "stat-card" ? "h-3" : "h-7")} />
+        <div key={i} style={{ gridColumn: `span ${w.w} / span ${w.w}` }} className={cn("rounded-sm bg-foreground/10", w.block === "stat" || w.block === "stat-row" ? "h-3" : "h-7")} />
       ))}
     </div>
   )

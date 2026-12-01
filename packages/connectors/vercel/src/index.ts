@@ -1,6 +1,34 @@
-import { defineConnector, perValue, type Entity } from "@bodash/core"
+import { defineConnector, perValue, type Entity , type ViewSpecInput } from "@bodash/core"
 import { fetchDeployments, fetchProjects, type VercelCtx } from "./live"
 import { deployments, projects } from "./mock"
+
+// ---- template building blocks ---------------------------------------------------
+
+type Source = NonNullable<ViewSpecInput["widgets"][number]["source"]>
+const vc = (resource: string, extra: Partial<Source> = {}): Source => ({ connector: "vercel", resource, ...extra })
+/** count of rows whose `field` is one of `value` (and, optionally, in one environment). */
+const count = (as: string, field: string, value: string[], environment?: string) => ({
+  op: "count" as const,
+  as,
+  where: [{ field, op: "in" as const, value }, ...(environment ? [{ field: "environment", op: "eq" as const, value: environment }] : [])],
+})
+const deploymentColumns = [
+  { field: "status" },
+  { field: "project", format: "link" },
+  { field: "environment", format: "text" },
+  { field: "commitMessage", label: "Commit" },
+  { field: "creator", format: "text" },
+  { field: "durationSec", label: "Build" },
+  { field: "createdAt", label: "Created" },
+]
+const projectColumns = [
+  { field: "name", format: "link" },
+  { field: "framework" },
+  { field: "repo" },
+  { field: "productionUrl", label: "Production", format: "link", href: "productionUrl" },
+  { field: "updatedAt", label: "Updated" },
+]
+const releaseTimeline = { time: "createdAt", title: { field: "commitMessage" }, status: { field: "status" }, detail: ["project", "branch", "creator"] }
 
 export const vercelConnector = defineConnector({
   manifest: {
@@ -53,18 +81,27 @@ export const vercelConnector = defineConnector({
           id: "summary",
           size: { w: 4, h: 4 },
           widgets: [
-            { id: "building", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Building", where: { field: "status", in: ["building", "queued"] } }, layout: { w: 6 } },
-            { id: "errors", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Failed deploys", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
-            { id: "deployments", block: "deployment-list", source: { connector: "vercel", resource: "deployments" }, props: { limit: 3 }, layout: { w: 12 } },
+            {
+              id: "kpis",
+              block: "stat-row",
+              source: vc("deployments", { range: { last: "7d" }, transform: { aggregate: [count("building", "status", ["building", "queued"]), count("errors", "status", ["error"])] } }),
+              props: { items: [{ field: "building", label: "Building" }, { field: "errors", label: "Failed (7d)", tone: "danger" }] },
+              layout: { w: 12 },
+            },
+            { id: "deployments", block: "table", source: vc("deployments"), props: { columns: deploymentColumns, pageSize: 3 }, layout: { w: 12 } },
           ],
         }],
         widgets: [
-          { id: "prod-ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Production deploys", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 3 } },
-          { id: "building", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Building", where: { field: "status", in: ["building", "queued"] } }, layout: { w: 3 } },
-          { id: "errors", block: "stat-card", source: { connector: "vercel", resource: "deployments" }, props: { label: "Failed deploys", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 3 } },
-          { id: "projects-count", block: "stat-card", source: { connector: "vercel", resource: "projects" }, props: { label: "Projects" }, layout: { w: 3 } },
-          { id: "projects", title: "Projects", block: "project-grid", source: { connector: "vercel", resource: "projects" }, layout: { w: 12 } },
-          { id: "deployments", title: "Deployments", block: "deployment-list", source: { connector: "vercel", resource: "deployments" }, layout: { w: 12 } },
+          {
+            id: "kpis",
+            block: "stat-row",
+            source: vc("deployments", { range: { last: "7d" }, transform: { aggregate: [count("prod", "status", ["ready"], "production"), count("building", "status", ["building", "queued"]), count("errors", "status", ["error"])] } }),
+            props: { items: [{ field: "prod", label: "Production deploys (7d)", tone: "success" }, { field: "building", label: "Building" }, { field: "errors", label: "Failed (7d)", tone: "danger" }] },
+            layout: { w: 9 },
+          },
+          { id: "projects-count", block: "stat", source: vc("projects"), props: { label: "Projects" }, layout: { w: 3 } },
+          { id: "projects", title: "Projects", block: "table", source: vc("projects"), props: { columns: projectColumns }, layout: { w: 12 } },
+          { id: "deployments", title: "Deployments", block: "table", source: vc("deployments"), props: { columns: deploymentColumns }, layout: { w: 12 } },
         ],
       },
       {
@@ -76,16 +113,25 @@ export const vercelConnector = defineConnector({
           id: "summary",
           size: { w: 4, h: 4 },
           widgets: [
-            { id: "ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Shipped", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 6 } },
-            { id: "failed", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Failed", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
-            { id: "releases", block: "deployment-list", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { limit: 3 }, layout: { w: 12 } },
+            {
+              id: "kpis",
+              block: "stat-row",
+              source: vc("deployments", { params: { environment: "production" }, range: { last: "7d" }, transform: { aggregate: [count("ready", "status", ["ready"]), count("failed", "status", ["error"])] } }),
+              props: { items: [{ field: "ready", label: "Shipped (7d)", tone: "success" }, { field: "failed", label: "Failed (7d)", tone: "danger" }] },
+              layout: { w: 12 },
+            },
+            { id: "releases", block: "timeline", source: vc("deployments", { params: { environment: "production" } }), props: { ...releaseTimeline, limit: 3 }, layout: { w: 12 } },
           ],
         }],
         widgets: [
-          { id: "ready", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Shipped", where: { field: "status", in: ["ready"] }, tone: "success" }, layout: { w: 4 } },
-          { id: "failed", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "Failed", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 4 } },
-          { id: "building", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, props: { label: "In progress", where: { field: "status", in: ["queued", "building"] }, tone: "warning" }, layout: { w: 4 } },
-          { id: "releases", title: "Production deployments", block: "deployment-list", source: { connector: "vercel", resource: "deployments", params: { environment: "production" } }, layout: { w: 12 } },
+          {
+            id: "kpis",
+            block: "stat-row",
+            source: vc("deployments", { params: { environment: "production" }, range: { last: "7d" }, transform: { aggregate: [count("ready", "status", ["ready"]), count("failed", "status", ["error"]), count("building", "status", ["queued", "building"])] } }),
+            props: { items: [{ field: "ready", label: "Shipped (7d)", tone: "success" }, { field: "failed", label: "Failed (7d)", tone: "danger" }, { field: "building", label: "In progress", tone: "warning" }] },
+            layout: { w: 12 },
+          },
+          { id: "releases", title: "Production deployments", block: "timeline", source: vc("deployments", { params: { environment: "production" } }), props: { ...releaseTimeline, limit: 20 }, layout: { w: 12 } },
         ],
       },
       {
@@ -97,14 +143,24 @@ export const vercelConnector = defineConnector({
           id: "summary",
           size: { w: 4, h: 3 },
           widgets: [
-            { id: "count", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Previews" }, layout: { w: 6 } },
-            { id: "broken", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Broken previews", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
+            {
+              id: "kpis",
+              block: "stat-row",
+              source: vc("deployments", { params: { environment: "preview" }, range: { last: "7d" }, transform: { aggregate: [{ op: "count", as: "count" }, count("broken", "status", ["error"])] } }),
+              props: { items: [{ field: "count", label: "Previews (7d)" }, { field: "broken", label: "Broken (7d)", tone: "danger" }] },
+              layout: { w: 12 },
+            },
           ],
         }],
         widgets: [
-          { id: "count", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Previews" }, layout: { w: 6 } },
-          { id: "broken", block: "stat-card", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, props: { label: "Broken previews", where: { field: "status", in: ["error"] }, tone: "danger" }, layout: { w: 6 } },
-          { id: "previews", title: "Previews", block: "deployment-list", source: { connector: "vercel", resource: "deployments", params: { environment: "preview" } }, layout: { w: 12 } },
+          {
+            id: "kpis",
+            block: "stat-row",
+            source: vc("deployments", { params: { environment: "preview" }, range: { last: "7d" }, transform: { aggregate: [{ op: "count", as: "count" }, count("broken", "status", ["error"])] } }),
+            props: { items: [{ field: "count", label: "Previews (7d)" }, { field: "broken", label: "Broken (7d)", tone: "danger" }] },
+            layout: { w: 12 },
+          },
+          { id: "previews", title: "Previews", block: "table", source: vc("deployments", { params: { environment: "preview" } }), props: { columns: deploymentColumns }, layout: { w: 12 } },
         ],
       },
     ],

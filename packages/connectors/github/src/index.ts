@@ -1,4 +1,4 @@
-import { defineConnector, perValue, type DimensionValue, type Entity, type PullRequest } from "@bodash/core"
+import { defineConnector, perValue, type DimensionValue, type Entity, type PullRequest, type ViewSpecInput } from "@bodash/core"
 import { enrichPullRequests, fetchCommits, fetchPullRequests, fetchWorkflowRuns, fetchWorkflows, type GithubCtx } from "./live"
 import { commits, pullRequests, workflowRuns } from "./mock"
 
@@ -12,6 +12,23 @@ function ownerRepo(repoId: string, ids: Record<string, string> = {}): string | u
   const m = repoId.match(/^github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?$/)
   return m?.[1]
 }
+
+// ---- template building blocks ---------------------------------------------------
+
+type Source = NonNullable<ViewSpecInput["widgets"][number]["source"]>
+const gh = (resource: string, extra: Partial<Source> = {}): Source => ({ connector: "github", resource, ...extra })
+const isIn = (field: string, value: string[]) => ({ field, op: "in" as const, value })
+const count = (as: string, field: string, value: string[]) => ({ op: "count" as const, as, where: [isIn(field, value)] })
+const commitItem = { title: { field: "message" }, subtitle: ["author", "branch"], aside: [{ field: "sha", format: "code" }, "timestamp"], refs: true }
+const runItem = { title: { field: "name" }, status: "status", subtitle: ["branch", { field: "commitSha", format: "code" }, "event"], aside: ["startedAt", "durationSec"] }
+const prColumns = [
+  { field: "number", label: "#", format: "text" },
+  { field: "title", format: "link" },
+  { field: "state" },
+  { field: "checks" },
+  { field: "author" },
+  { field: "updatedAt", label: "Updated" },
+]
 
 export const githubConnector = defineConnector({
   manifest: {
@@ -64,26 +81,31 @@ export const githubConnector = defineConnector({
           id: "summary",
           size: { w: 4, h: 4 },
           widgets: [
-            { id: "open-prs", block: "stat-card", source: { connector: "github", resource: "pull-requests" }, props: { label: "Open PRs", where: { field: "state", in: ["open", "draft"] } }, layout: { w: 6 } },
-            { id: "failing-runs", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed runs", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 6 } },
-            { id: "runs", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs" }, props: { limit: 3 }, layout: { w: 12 } },
+            { id: "open-prs", block: "stat", source: gh("pull-requests", { transform: { where: [isIn("state", ["open", "draft"])] } }), props: { label: "Open PRs" }, layout: { w: 6 } },
+            { id: "failing-runs", block: "stat", source: gh("workflow-runs", { range: { last: "7d" }, transform: { where: [isIn("status", ["failure"])] } }), props: { label: "Failed runs (7d)", tone: "danger" }, layout: { w: 6 } },
+            { id: "runs", block: "list", source: gh("workflow-runs"), props: { ...runItem, limit: 3 }, layout: { w: 12 } },
           ],
         }, {
           id: "commits",
           title: "Recent commits",
           size: { w: 4, h: 4 },
           widgets: [
-            { id: "commits", block: "commit-list", source: { connector: "github", resource: "commits", params: { branch: "main" } }, props: { limit: 5 }, layout: { w: 12 } },
+            { id: "commits", block: "list", source: gh("commits", { params: { branch: "main" } }), props: { ...commitItem, limit: 5 }, layout: { w: 12 } },
           ],
         }],
         widgets: [
-          { id: "open-prs", block: "stat-card", source: { connector: "github", resource: "pull-requests" }, props: { label: "Open PRs", where: { field: "state", in: ["open", "draft"] } }, layout: { w: 3 } },
-          { id: "failing-runs", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed runs", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 3 } },
-          { id: "commits-count", block: "stat-card", source: { connector: "github", resource: "commits", params: { branch: "main" } }, props: { label: "Commits on main" }, layout: { w: 3 } },
-          { id: "running", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Running now", where: { field: "status", in: ["in_progress", "queued"] } }, layout: { w: 3 } },
-          { id: "prs", title: "Pull requests", block: "pull-request-table", source: { connector: "github", resource: "pull-requests" }, layout: { w: 12 } },
-          { id: "runs", title: "Workflow runs", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs" }, layout: { w: 6 } },
-          { id: "commits", title: "Recent commits", block: "commit-list", source: { connector: "github", resource: "commits" }, layout: { w: 6 } },
+          { id: "open-prs", block: "stat", source: gh("pull-requests", { transform: { where: [isIn("state", ["open", "draft"])] } }), props: { label: "Open PRs" }, layout: { w: 3 } },
+          { id: "commits-count", block: "stat", source: gh("commits", { params: { branch: "main" }, range: { last: "7d" } }), props: { label: "Commits on main (7d)" }, layout: { w: 3 } },
+          {
+            id: "runs-kpis",
+            block: "stat-row",
+            source: gh("workflow-runs", { range: { last: "7d" }, transform: { aggregate: [count("failed", "status", ["failure"]), count("running", "status", ["in_progress", "queued"])] } }),
+            props: { items: [{ field: "failed", label: "Failed runs (7d)", tone: "danger" }, { field: "running", label: "Running now" }] },
+            layout: { w: 6 },
+          },
+          { id: "prs", title: "Pull requests", block: "table", source: gh("pull-requests"), props: { columns: prColumns }, layout: { w: 12 } },
+          { id: "runs", title: "Workflow runs", block: "list", source: gh("workflow-runs"), props: runItem, layout: { w: 6 } },
+          { id: "commits", title: "Recent commits", block: "list", source: gh("commits"), props: commitItem, layout: { w: 6 } },
         ],
       },
       {
@@ -95,38 +117,55 @@ export const githubConnector = defineConnector({
           id: "summary",
           size: { w: 6, h: 5 },
           widgets: [
-            { id: "open", block: "stat-card", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, props: { label: "Ready for review" }, layout: { w: 6 } },
-            { id: "failing", block: "stat-card", source: { connector: "github", resource: "pull-requests" }, props: { label: "Failing checks", where: { field: "checks", in: ["failing"] }, tone: "danger" }, layout: { w: 6 } },
-            { id: "queue", block: "pull-request-table", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, props: { limit: 5 }, layout: { w: 12 } },
+            { id: "open", block: "stat", source: gh("pull-requests", { params: { state: "open" } }), props: { label: "Ready for review" }, layout: { w: 6 } },
+            { id: "failing", block: "stat", source: gh("pull-requests", { params: { state: "open" }, transform: { where: [isIn("checks", ["failing"])] } }), props: { label: "Failing checks", tone: "danger" }, layout: { w: 6 } },
+            { id: "queue", block: "table", source: gh("pull-requests", { params: { state: "open" } }), props: { columns: prColumns, pageSize: 5 }, layout: { w: 12 } },
           ],
         }],
         widgets: [
-          { id: "open", block: "stat-card", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, props: { label: "Ready for review" }, layout: { w: 4 } },
-          { id: "drafts", block: "stat-card", source: { connector: "github", resource: "pull-requests", params: { state: "draft" } }, props: { label: "Drafts" }, layout: { w: 4 } },
-          { id: "failing", block: "stat-card", source: { connector: "github", resource: "pull-requests" }, props: { label: "Failing checks", where: { field: "checks", in: ["failing"] }, tone: "danger" }, layout: { w: 4 } },
-          { id: "queue", title: "Open pull requests", block: "pull-request-table", source: { connector: "github", resource: "pull-requests", params: { state: "open" } }, layout: { w: 12 } },
-          { id: "draft-list", title: "Drafts", block: "pull-request-table", source: { connector: "github", resource: "pull-requests", params: { state: "draft" } }, layout: { w: 12 } },
+          { id: "open", block: "stat", source: gh("pull-requests", { params: { state: "open" } }), props: { label: "Ready for review" }, layout: { w: 4 } },
+          { id: "drafts", block: "stat", source: gh("pull-requests", { params: { state: "draft" } }), props: { label: "Drafts" }, layout: { w: 4 } },
+          { id: "failing", block: "stat", source: gh("pull-requests", { params: { state: "open" }, transform: { where: [isIn("checks", ["failing"])] } }), props: { label: "Failing checks", tone: "danger" }, layout: { w: 4 } },
+          { id: "queue", title: "Open pull requests", block: "table", source: gh("pull-requests", { params: { state: "open" } }), props: { columns: prColumns }, layout: { w: 12 } },
+          { id: "draft-list", title: "Drafts", block: "table", source: gh("pull-requests", { params: { state: "draft" } }), props: { columns: prColumns }, layout: { w: 12 } },
         ],
       },
       {
         id: "github-ci-health",
         title: "CI health",
-        description: "GitHub Actions runs: failures, runs in progress and the full run history.",
+        description: "GitHub Actions runs: failures, runs in progress and the run history of the last week.",
         createdBy: "template",
         cards: [{
           id: "summary",
           size: { w: 4, h: 4 },
           widgets: [
-            { id: "failed", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 6 } },
-            { id: "running", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Queued / running", where: { field: "status", in: ["queued", "in_progress"] }, tone: "warning" }, layout: { w: 6 } },
-            { id: "runs", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs" }, props: { limit: 3 }, layout: { w: 12 } },
+            {
+              id: "kpis",
+              block: "stat-row",
+              source: gh("workflow-runs", { range: { last: "7d" }, transform: { aggregate: [count("failed", "status", ["failure"]), count("running", "status", ["queued", "in_progress"])] } }),
+              props: { items: [{ field: "failed", label: "Failed (7d)", tone: "danger" }, { field: "running", label: "Queued / running", tone: "warning" }] },
+              layout: { w: 12 },
+            },
+            { id: "runs", block: "list", source: gh("workflow-runs"), props: { ...runItem, limit: 3 }, layout: { w: 12 } },
           ],
         }],
         widgets: [
-          { id: "passed", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Passed", where: { field: "status", in: ["success"] }, tone: "success" }, layout: { w: 4 } },
-          { id: "failed", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Failed", where: { field: "status", in: ["failure"] }, tone: "danger" }, layout: { w: 4 } },
-          { id: "running", block: "stat-card", source: { connector: "github", resource: "workflow-runs" }, props: { label: "Queued / running", where: { field: "status", in: ["queued", "in_progress"] }, tone: "warning" }, layout: { w: 4 } },
-          { id: "runs", title: "Workflow runs", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs" }, props: { limit: 30 }, layout: { w: 12 } },
+          {
+            id: "kpis",
+            block: "stat-row",
+            source: gh("workflow-runs", { range: { last: "7d" }, transform: { aggregate: [count("passed", "status", ["success"]), count("failed", "status", ["failure"]), count("running", "status", ["queued", "in_progress"])] } }),
+            props: { items: [{ field: "passed", label: "Passed (7d)", tone: "success" }, { field: "failed", label: "Failed (7d)", tone: "danger" }, { field: "running", label: "Queued / running", tone: "warning" }] },
+            layout: { w: 12 },
+          },
+          {
+            id: "per-day",
+            title: "Runs per day",
+            block: "chart",
+            source: gh("workflow-runs", { range: { last: "7d" }, transform: { groupBy: { field: "startedAt", bucket: "day" }, aggregate: [count("passed", "status", ["success"]), count("failed", "status", ["failure"])] } }),
+            props: { type: "bar", stacked: true, series: [{ field: "passed", label: "Passed", tone: "success" }, { field: "failed", label: "Failed", tone: "danger" }], height: 180 },
+            layout: { w: 12 },
+          },
+          { id: "runs", title: "Workflow runs", block: "list", source: gh("workflow-runs", { range: { last: "7d" } }), props: { ...runItem, limit: 30 }, layout: { w: 12 } },
         ],
       },
       {
@@ -138,12 +177,12 @@ export const githubConnector = defineConnector({
           id: "summary",
           size: { w: 4, h: 4 },
           widgets: [
-            { id: "commits", block: "commit-list", source: { connector: "github", resource: "commits", params: { branch: "main" } }, props: { limit: 5 }, layout: { w: 12 } },
+            { id: "commits", block: "list", source: gh("commits", { params: { branch: "main" } }), props: { ...commitItem, limit: 5 }, layout: { w: 12 } },
           ],
         }],
         widgets: [
-          { id: "commits", title: "Commits on main", block: "commit-list", source: { connector: "github", resource: "commits", params: { branch: "main" } }, props: { limit: 20 }, layout: { w: 7 } },
-          { id: "runs", title: "Runs on main", block: "pipeline-runs", source: { connector: "github", resource: "workflow-runs", params: { branch: "main" } }, layout: { w: 5 } },
+          { id: "commits", title: "Commits on main", block: "list", source: gh("commits", { params: { branch: "main" } }), props: { ...commitItem, limit: 20 }, layout: { w: 7 } },
+          { id: "runs", title: "Runs on main", block: "list", source: gh("workflow-runs", { params: { branch: "main" } }), props: runItem, layout: { w: 5 } },
         ],
       },
     ],
