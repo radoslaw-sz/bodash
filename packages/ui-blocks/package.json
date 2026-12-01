@@ -10,7 +10,8 @@
   "scripts": {
     "gen": "node scripts/gen-registry.mjs",
     "typecheck": "node scripts/gen-registry.mjs --check && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "eslint --max-warnings 0"
   },
   "dependencies": {
     "@bodash/core": "workspace:*",
@@ -24,9 +25,12 @@
     "react": "^19"
   },
   "devDependencies": {
+    "@bodash/eslint-config": "workspace:*",
     "@bodash/typescript-config": "workspace:*",
+    "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19.3.0",
+    "eslint": "^10",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "typescript": "^5",

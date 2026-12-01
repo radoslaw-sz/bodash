@@ -23,6 +23,7 @@ export interface ChartViewProps {
 function CategoryChart({ type, rows, x, series, valueFormat, height, categoryColors = [] }: ChartViewProps) {
   // Recharts draws polar charts only in the browser: hold the space with a placeholder until then, so the card does not jump.
   const [mounted, setMounted] = useState(false)
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- one render after mount, on purpose (see above)
   useEffect(() => setMounted(true), [])
   if (!mounted)
     return (
