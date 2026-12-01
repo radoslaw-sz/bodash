@@ -1,73 +1,107 @@
-# Store: what lives where, and the way to Postgres
+# Store: where the Portal keeps its data
 
-Status: stage 4 (2026-12-01). Sandbox blocks are behind an interface. The rest of the store is not yet (proposal below).
+Status: stage 4b (2026-12-01). All data is behind one interface (`PortalStore`), with three implementations and a shared contract test.
 
-## Sandbox blocks: `SandboxBlockStore`
+## Interface
 
-Interface in `packages/core/src/sandbox.ts`:
+`PortalStore` is defined in `packages/core/src/store.ts` and exported from `@bodash/core`. It has one part per area:
 
-| Method | Contract |
-|---|---|
-| `save(input, compiled, author)` | Stores the next version of `input.id` and returns it. Numbers grow and are never reused. Throws `SandboxLimitError` over the limits (100 blocks, 50 existing versions per block). |
-| `get(id, version?)` | One version; without `version`, the newest existing one. |
-| `list()` | The newest version of every block. |
-| `versions(id)` | Every existing version, oldest first. |
-| `removeVersion(id, version)` | Deletes one version; its number stays taken. |
-| `remove(id)` | Deletes the block and all its versions. |
+| Part | Operations | Notes |
+|---|---|---|
+| `views` | `list`, `get`, `create`, `save`, `delete` | `create` returns `undefined` when the id is taken. `save` upserts one view. Both run `migrateViewInput` on save, and every read migrates again. |
+| `dashboard` | `get`, `save`, `update(fn)` | `get` is `null` until the layout is saved once; until then every view gets its main card. `update` is an atomic read-modify-write. |
+| `scans` | `list` (newest first), `get`, `save`, `delete` | `save` validates against `ScanResultSchema`. |
+| `progress` | `get`, `list`, `append`, `finish`, `delete` | `append` is atomic per repository. The run rules (`nextProgress`, `finishedProgress`) are shared pure functions. |
+| `state` | `get`, `setRepoConnection`, `setOnboardingSkipped`, `setDismissed`, `forgetConnection` | Each operation changes one fact, so there is no read-modify-write of the whole state. |
+| `connections` | `list`, `get`, `save`, `delete`, `configuredConnectorIds`, `readOnly?` | Credentials. Never in the database (see below). |
+| `sandboxBlocks` | `SandboxBlockStore` (`packages/core/src/sandbox.ts`) | Versions are append-only. A number is never reused, also after `removeVersion` or `remove`. |
 
 Rules the rest of the Portal relies on:
 
-- **Versions are immutable.** That is why the bundle route and the separate-origin frame are cached as `immutable` per `id/version`, and why compiled props schemas are memoized per version in the process.
-- **The store knows nothing about views.** Whether a version is in use (`sandboxUsage`) is checked by the Portal (`apps/portal/lib/sandbox.ts`) before it calls `removeVersion` / `remove`.
-- **The implementation is picked in one place:** `getSandboxBlockStore()` in `apps/portal/lib/sandbox.ts`. Compiling (`@bodash/sandbox/compile`), the frame (`frame.ts`, `host.ts`), the bridge (`/api/sandbox/query`) and the routes only use the interface.
-- **Nothing else touches files.** The compiled JS is served from the store (`/api/sandbox-blocks/:id/:version/bundle`, or `/sandbox/frame/...`). The runtime is a static asset of the build (`@bodash/sandbox/runtime`, served at `/sandbox/runtime.<hash>.(js|css)`). The Tailwind input for compiling a block's CSS is inlined into that same build output.
-- **In-process caches are optimizations only.** The client keeps bundles by `id@version` and the server keeps zod schemas per version; neither is ever a source of truth. Limits are counted by the store.
+- **The store is picked in one place:** `apps/portal/lib/store.ts`. Nothing else imports an implementation. The exception is `findWorkspaceRoot` in `how-to-scan.tsx`, which is not data.
+- **Operations across areas happen in the gateway.** `removeView` deletes the view, then takes its cards off the dashboard through `dashboard.update`. `removeConnection` deletes the connection, then calls `state.forgetConnection`.
+- **A refused write throws `StoreReadOnlyError` (403).** This covers the public demo (`DemoReadOnlyError`) and connections managed by env. UI forms show `connections.readOnly` instead of inputs.
+- **In-process caches are optimizations only.** The SWR source cache, compiled props schemas and the bundles in the browser are never a source of truth. `refreshView` clears the cache of the instance that handles it; other instances refresh after the TTL.
 
-### File implementation (today)
+## Implementations
 
-`createFileSandboxBlockStore()` stores data in `.bodash/blocks/<id>/v<N>.json`, one file per version (input, compiled JS/CSS, sha256, author, createdAt).
-
-- **Allocating a version.** The file is written to a temporary name, then `link()`ed to `v<N>.json`. `link` fails with `EEXIST` when another process took the number, and the store then retries with N+1. A reader never sees a half-written file.
-- **Removing a version** replaces the file with a tombstone `{ "deleted": true, "deletedAt" }` through `writeFileAtomic`, so the number is never handed out again.
-- **Limits.** The limit checks read the directory first. Two processes saving at the same moment could both pass the check and exceed it by one. The database version closes this inside a transaction.
-
-### Postgres: what is needed
-
-1. Table:
-
-   ```sql
-   create table sandbox_block_versions (
-     id          text        not null,
-     version     integer     not null,
-     input       jsonb       not null,   -- title, description, code, props, inputs, fieldRefs, examples
-     js          text        not null,
-     css         text        not null,
-     sha256      text        not null,
-     author      jsonb       not null,
-     created_at  timestamptz not null default now(),
-     deleted_at  timestamptz,
-     primary key (id, version)
-   );
-   ```
-
-2. `save`: in one transaction, `select max(version) … where id = $1 for update` (counting deleted rows too, so numbers are never reused), check the limits (`count(*) where deleted_at is null`), then `insert`. The primary key is the guard if two instances race.
-3. `get` / `versions` / `list` filter on `deleted_at is null`. `list` is `distinct on (id) … order by id, version desc`.
-4. `removeVersion` sets `deleted_at`, and `remove` deletes all rows of the id.
-5. A `createPgSandboxBlockStore(pool)` and one line in `getSandboxBlockStore()` (chosen by env, e.g. `BODASH_DATABASE_URL`). Nothing in compile, frame, host or bridge changes.
-6. Reuse the store's contract tests (`packages/core/src/server/sandbox-store.test.ts`) against the new implementation: concurrent saves, never-reused numbers, limits.
-
-## The rest of the store: proposal for stage 4b (not done)
-
-`packages/core/src/server/store.ts` is a set of module functions over JSON files, imported by the gateway as `store.*`. Every write reads the whole file, modifies it and writes it back atomically. That is safe for one process. With several instances, the last writer wins and the others' changes are lost.
-
-Recommendation: do it as a **separate stage 4b**, not inside stage 4. Its risk is in user data (migrations of `config.json` with secrets, `views.json` v3), not in the sandbox.
-
-| Area | Interface (sketch) | Notes |
+| Store | Where | Picked when |
 |---|---|---|
-| Views | `ViewStore`: `list`, `get`, `save(view)` (upsert one), `delete` | Migration on read stays (`migrateViewInput`). The card cleanup in `deleteView` becomes a transaction across views and dashboard. |
-| Dashboard | `DashboardStore`: `get`, `save(items)` | Small, one row. |
-| Scans, progress | `ScanStore`: per repository; `ProgressStore`: append event, finish, list | Progress is append-heavy: a table of events instead of a whole file. |
-| State | `StateStore`: dismissed, repoConnections, onboardingSkipped as separate operations | Today one file; operations remove the read-modify-write races. |
-| Config (connections + secrets) | `ConnectionStore`: list, get, save, delete | Secrets need encryption at rest (a key from env) or an external secret store. Never in the same table in plain text. |
+| Files: `createFileStore(dir)` | `@bodash/core/server` | default (`.bodash/`, or `BODASH_DATA_DIR`) |
+| Memory: `createMemoryStore()` | `@bodash/core/server` | `BODASH_DEMO=1` (seeded once, then read-only: `lib/demo.ts`), tests |
+| Postgres: `connectPostgresStore(url, …)` | `@bodash/store-postgres` | `BODASH_DATABASE_URL` is set |
+| Connections from env: `createEnvConnectionStore` | `@bodash/core/server` | `BODASH_CONNECTIONS` is set (replaces `config.json` connections) |
 
-Order: interfaces with file implementations and no behaviour change (one commit per area, existing tests plus contract tests), then the Postgres implementations behind an env switch. Before any migration, take a copy of `.bodash`.
+`describeStoreContract(name, make)` (`@bodash/core/testing`) runs the same scenarios against every implementation: CRUD, legacy view migration, 20 concurrent dashboard pins, 15 concurrent view saves, concurrent progress events, the quiet-run restart, state operations, connections, and the sandbox block contract (concurrent saves, never-reused numbers, limits).
+
+- `pnpm test` runs it on files, memory and Postgres in-process (PGlite).
+- With `BODASH_TEST_DATABASE_URL`, `packages/store-postgres/src/server.test.ts` also runs it on a real server. Each test gets its own schema and the pool has 8 connections, so the locks are really contended.
+
+### Files
+
+`.bodash/` holds:
+
+- `views.json` (`views.v<N>.json` = copy before a schema migration);
+- `dashboard.json`;
+- `scans/<repo>.json`, `progress/<repo>.json`;
+- `state.json`;
+- `config.json` (connections, mode 0600; `config.v<N>.json` = copy before a migration);
+- `blocks/<id>/v<N>.json`.
+
+Writes to one file are serialized in the process, and every write is atomic on disk (temporary file + `rename`). Sandbox block versions are allocated with `link()`, which is safe across processes, and removed versions become tombstones. The file store is meant for one instance: a second Portal process on the same directory is not coordinated, except for block versions.
+
+### Postgres
+
+The schema lives in `packages/store-postgres/src/migrations.ts`. It is migrated on first use under an advisory lock, so instances may start together. Never edit a shipped migration; add the next one.
+
+| Table | Content |
+|---|---|
+| `views(id pk, spec jsonb, created_at, updated_at)` | one row per view; listed in creation order |
+| `dashboard(id = 1, items jsonb)` | no row = `null` (never saved) |
+| `scans(repo_id pk, scan jsonb, scanned_at)` | |
+| `progress(repo_id pk, doc jsonb, updated_at)` | last run per repository |
+| `dismissed(kind, id)`, `repo_connections(repo_id, connector, connection_id)`, `settings(key, value jsonb)` | state, one row per fact |
+| `sandbox_block_versions(id, version, doc jsonb, js, css, sha256, created_at, deleted_at)` | `primary key (id, version)`; removed = `deleted_at` set |
+
+**Consistency across instances:**
+
+- `dashboard.update` runs under an advisory lock in a transaction. It does not use `FOR UPDATE`, because the row may not exist yet and `null` has to stay distinguishable.
+- `progress.append` and `finish` run under a per-repository advisory lock.
+- A sandbox block save runs under one lock that covers the version number (`max(version)` over all rows, deleted ones included) and the limits. The primary key is the last guard.
+- `views.create` is `INSERT … ON CONFLICT DO NOTHING`.
+- A view is saved as a whole: when two instances save the same view, the last write wins.
+
+**Connections stay out of the database.** On a deployment, set `BODASH_CONNECTIONS` to a JSON list `[{ "id": "github:default", "connector": "github", "name": "…", "credentials": { "token": "…" } }]`. It is read-only in the Portal. Parse errors name the entry, never a value. Without it, connections come from the local `config.json`, which only makes sense on one machine.
+
+**Pooling.** Each process has one `pg` pool (`BODASH_DATABASE_POOL_MAX`, default 5). On serverless every instance has its own pool: keep `max` low and put a pooler in front (Neon, Supabase, PgBouncer).
+
+### Moving local data into Postgres
+
+```bash
+cp -a .bodash ../bodash-backup                      # it only reads, but keep a copy
+BODASH_DATABASE_URL=postgres://… pnpm bodash store import [--from DIR] [--force]
+```
+
+`importStore` copies views, the dashboard, scans, state and sandbox blocks, keeping the version numbers (gaps included), so pinned widgets still match. It refuses a target that is not empty unless `--force` is given. It does not copy connections (use `BODASH_CONNECTIONS`) or scan progress (a live log). Trailing versions that were removed before the newest existing one are not recreated.
+
+## Environment
+
+| Variable | Effect |
+|---|---|
+| `BODASH_DATA_DIR` | file store directory (default `<workspace>/.bodash`) |
+| `BODASH_DATABASE_URL` | use Postgres for all data |
+| `BODASH_DATABASE_POOL_MAX` | pool size per process (default 5) |
+| `BODASH_CONNECTIONS` | connections as JSON, read-only (deployments) |
+| `BODASH_DEMO=1` | public demo: memory, seeded, read-only |
+| `BODASH_TEST_DATABASE_URL` | runs the store contract on a real Postgres in `pnpm test` |
+
+## Verified (stage 4b)
+
+- **Setup.** Two production builds of the Portal (`next start` on :3010 and :3011) shared one local PostgreSQL 16, with `BODASH_CONNECTIONS` and data imported from `.bodash`.
+- **Through two fresh MCP processes, one per instance:**
+  - 6 views created in parallel, alternating instances;
+  - the same id created from both at once: one 201, one 409;
+  - 6 cards pinned in parallel from both: all 6 on the dashboard, as seen by both;
+  - 6 versions of one sandbox block saved in parallel from both: versions 1–6, no gaps.
+- **On both instances:** the sandbox view rendered live GitHub data, and the Connections page showed the env notice instead of forms.
+- **Same build:** `BODASH_DEMO=1` (seeded, writes 403) and the file store (create 201, duplicate 409, pin) still worked.

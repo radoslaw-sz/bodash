@@ -43,3 +43,7 @@ In Claude Code try:
 - "Show production deployments from Vercel next to CI runs from GitHub" → `create_view`
 
 The dashboard starts empty: add suggested views per repository from **Add repository** or **Views**, or let Claude Code create them.
+
+## Deploying with several instances
+
+Locally the Portal keeps its data in `.bodash/`. A deployment with more than one instance needs Postgres: set `BODASH_DATABASE_URL` (and keep `BODASH_DATABASE_POOL_MAX` low behind a pooler). Credentials never go into the database: put them in `BODASH_CONNECTIONS` (JSON list of `{ id, connector, name?, credentials }`); the Connections page then shows them read-only. Move local data with `BODASH_DATABASE_URL=… pnpm bodash store import`. Details: [docs/STORE.md](docs/STORE.md).
