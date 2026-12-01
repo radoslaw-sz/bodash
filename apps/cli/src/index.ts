@@ -4,6 +4,7 @@
  *   bodash scan [dir]       headless discovery: Portal prompt + JSON schema → `claude -p` → POST /api/scan
  *   bodash prompt <name>    print a rendered Portal prompt (for agents without MCP, or to paste)
  *   bodash discovery        print the merged discovery (connected / available / proposed)
+ *   bodash store import     copy the local data (.bodash) into the Postgres store (BODASH_DATABASE_URL)
  *
  * The CLI contains no AI logic: the prompt and schema come from the Portal,
  * the model runs inside Claude Code.
@@ -19,8 +20,9 @@ const USAGE = `Usage:
   bodash scan [dir] [--portal URL] [--dry-run] [--no-progress] [--model M] [--claude-bin PATH]
   bodash prompt <name> [--arg key=value ...] [--portal URL]
   bodash discovery [--portal URL]
+  bodash store import [--from DIR] [--force]
 
-Env: BODASH_URL (default http://localhost:3000)`
+Env: BODASH_URL (default http://localhost:3000), BODASH_DATABASE_URL (store import)`
 
 /** Read-only toolset for the headless scan agent. */
 const SCAN_ALLOWED_TOOLS = [
@@ -48,6 +50,8 @@ const { values, positionals } = parseArgs({
     model: { type: "string" },
     "claude-bin": { type: "string", default: "claude" },
     arg: { type: "string", multiple: true, default: [] },
+    from: { type: "string" },
+    force: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 })
@@ -165,7 +169,28 @@ async function discovery() {
   for (const c of res.body.connectors) console.log(`${c.status.padEnd(12)} ${c.id.padEnd(16)} ${c.category.padEnd(14)} ${c.usages.map((u) => u.repoId).join(", ")}`)
 }
 
-const commands: Record<string, () => Promise<void>> = { scan, prompt, discovery }
+/** Copies `.bodash` (or --from) into Postgres. Reads the files only; connections are not copied. */
+async function store() {
+  if (positionals[1] !== "import") throw new Error("usage: bodash store import [--from DIR] [--force]")
+  const { createFileStore, findWorkspaceRoot } = await import("@bodash/core/server")
+  const { connectPostgresStore, ENV_DATABASE_URL, importStore } = await import("@bodash/store-postgres")
+  const url = process.env[ENV_DATABASE_URL]
+  if (!url) throw new Error(`${ENV_DATABASE_URL} is not set`)
+  const dir = path.resolve(userCwd, values.from ?? path.join(findWorkspaceRoot(userCwd), ".bodash"))
+  if (!existsSync(dir)) throw new Error(`no data directory at ${dir}`)
+  const from = createFileStore(() => dir)
+  const { store: to, db } = connectPostgresStore(url, { connections: from.connections })
+  try {
+    log(`importing ${dir} → Postgres`)
+    const r = await importStore(from, to, { force: values.force })
+    log(`✓ ${r.views} views, ${r.dashboardCards} dashboard cards, ${r.scans} scans, ${r.sandboxBlocks} sandbox blocks (${r.sandboxVersions} versions), ${r.dismissed} dismissed, ${r.repoConnections} repository picks`)
+    for (const s of r.skipped) log(`  not copied: ${s}`)
+  } finally {
+    await db.close()
+  }
+}
+
+const commands: Record<string, () => Promise<void>> = { scan, prompt, discovery, store }
 const command = commands[positionals[0] ?? ""]
 
 if (values.help || !command) {

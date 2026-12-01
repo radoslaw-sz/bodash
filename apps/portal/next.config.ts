@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
     "@bodash/core",
     "@bodash/ui-blocks",
     "@bodash/sandbox",
+    "@bodash/store-postgres",
     "@bodash/connector-github",
     "@bodash/connector-vercel",
   ],
