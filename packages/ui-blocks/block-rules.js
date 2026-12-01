@@ -38,7 +38,9 @@ const ALLOWED =
 
 const MSG = `catalog blocks may import only: ${ALLOWED_IMPORTS.join("; ")} (packages/ui-blocks/block-rules.js)`
 
-/** `bodash/block-imports`: only ALLOWED module specifiers; @bodash/core only as types. */
+const COMPONENT = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/
+
+/** `bodash/block-imports`: only ALLOWED module specifiers; @bodash/core only as types; only components from "use client" views. */
 const blockImports = {
   meta: { type: "problem", schema: [] },
   create(context) {
@@ -49,6 +51,14 @@ const blockImports = {
     return {
       ImportDeclaration(node) {
         check(node, node.source.value)
+        // A "use client" file seen from the server is a client reference: its components render, its other values do not exist.
+        if (/^\.\/[a-z0-9-]+-view$/.test(node.source.value) && node.importKind !== "type")
+          for (const spec of node.specifiers)
+            if (spec.type !== "ImportSpecifier" || (spec.importKind !== "type" && !COMPONENT.test(spec.imported.name)))
+              context.report({
+                node: spec,
+                message: `"${spec.local.name}" from ${node.source.value}: import only components (PascalCase) and types from a "use client" file — on the server its other values are client references, not values (define them in the .block.tsx and pass them as props)`,
+              })
         if (node.source.value === "@bodash/core" && node.importKind !== "type")
           for (const spec of node.specifiers)
             if (spec.type !== "ImportSpecifier" || spec.importKind !== "type")
