@@ -1,41 +1,73 @@
-import type { Credentials } from "../connector"
-import { ConnectionSchema, defaultConnectionId, type Connection } from "../connection"
+import { ConnectionSchema } from "../connection"
 import { DashboardSchema, type Dashboard } from "../dashboard"
-import { ScanProgressSchema, type ScanProgress, type ScanProgressEvent } from "../progress"
+import { ScanProgressSchema, type ScanProgress } from "../progress"
+import { checkSandboxLimits, type SandboxBlockStore, type SandboxBlockVersion, sandboxVersion } from "../sandbox"
 import { ScanResultSchema, type ScanResult } from "../scan"
-import { ViewSpecSchema, type ViewSpec, type ViewSpecInput } from "../view"
-import type { DismissKind } from "./store"
+import {
+  createMutex,
+  emptyPortalState,
+  finishedProgress,
+  nextProgress,
+  StoreReadOnlyError,
+  withDismissed,
+  withoutConnection,
+  withRepoConnection,
+  type PortalState,
+  type PortalStore,
+} from "../store"
+import { migrateViewInput, ViewSpecSchema, type ViewSpec } from "../view"
+import type { Connection } from "../connection"
 
-/**
- * Thrown when a public demo store refuses a write. The Portal turns it into
- * a refusal (server actions throw it, HTTP routes answer 403).
- */
-export class DemoReadOnlyError extends Error {
-  readonly status = 403
+/** Thrown when the public demo's store refuses a write (HTTP 403). */
+export class DemoReadOnlyError extends StoreReadOnlyError {
   constructor(message = "This public demo is read-only.") {
     super(message)
     this.name = "DemoReadOnlyError"
   }
 }
 
-type State = {
-  dismissed: { integrations: string[]; views: string[] }
-  onboardingSkipped: boolean
-  repoConnections: Record<string, Record<string, string>>
-}
-
-const emptyState = (): State => ({ dismissed: { integrations: [], views: [] }, onboardingSkipped: false, repoConnections: {} })
-
 const clone = <T>(value: T): T => (value == null ? value : structuredClone(value))
 
-/** A new event after this much silence starts a new run instead of appending. Same window as the file store. */
-const RUN_RESET_MS = 15 * 60_000
+/** Sandbox block versions in memory (same rules as the file store: numbers never reused, limits). */
+export function createMemorySandboxBlockStore(refuse: () => void = () => {}): SandboxBlockStore {
+  const blocks = new Map<string, { last: number; versions: Map<number, SandboxBlockVersion> }>()
+  const existing = (id: string) => [...(blocks.get(id)?.versions.values() ?? [])].sort((a, b) => a.version - b.version)
+  const serial = createMutex()
+  return {
+    save: (input, compiled, author) =>
+      serial(async () => {
+        refuse()
+        const live = [...blocks.values()].filter((b) => b.versions.size).length
+        checkSandboxLimits(input.id, existing(input.id).length, live)
+        const entry = blocks.get(input.id) ?? { last: 0, versions: new Map() }
+        const saved = sandboxVersion(input, compiled, author, entry.last + 1)
+        entry.last = saved.version
+        entry.versions.set(saved.version, saved)
+        blocks.set(input.id, entry)
+        return clone(saved)
+      }),
+    get: async (id, version) => clone(version === undefined ? existing(id).at(-1) : blocks.get(id)?.versions.get(version)),
+    list: async () => clone([...blocks.keys()].sort().flatMap((id) => existing(id).slice(-1))),
+    versions: async (id) => clone(existing(id)),
+    async removeVersion(id, version) {
+      refuse()
+      return blocks.get(id)?.versions.delete(version) ?? false
+    },
+    async remove(id) {
+      refuse()
+      const entry = blocks.get(id)
+      if (!entry?.versions.size) return false
+      entry.versions.clear() // `last` stays: numbers are never reused
+      return true
+    },
+  }
+}
 
 /**
- * The file store's data API, held in memory. Starts writable so a process can
- * seed it, then `lock()` makes every write throw `DemoReadOnlyError`.
+ * The whole PortalStore in memory: the public demo (seeded, then `lock()`ed so
+ * every write throws `DemoReadOnlyError`) and tests.
  */
-export function createMemoryStore() {
+export function createMemoryStore(): PortalStore & { lock(): void } {
   let locked = false
   const refuse = () => {
     if (locked) throw new DemoReadOnlyError()
@@ -45,166 +77,121 @@ export function createMemoryStore() {
   let dashboard: Dashboard | null = null
   const scans = new Map<string, ScanResult>()
   const progress = new Map<string, ScanProgress>()
-  let state: State = emptyState()
+  let state: PortalState = emptyPortalState()
   let connections: Connection[] = []
+  const dashboardLock = createMutex()
+
+  const upsertView = (input: Parameters<PortalStore["views"]["save"]>[0]) => {
+    const view = ViewSpecSchema.parse(migrateViewInput({ ...input, updatedAt: new Date().toISOString() }))
+    const idx = views.findIndex((v) => v.id === view.id)
+    if (idx >= 0) views[idx] = view
+    else views.push(view)
+    return clone(view)
+  }
+  const setDashboard = (input: Dashboard) => {
+    dashboard = DashboardSchema.parse(input)
+    return clone(dashboard)
+  }
+  const changeState = async (fn: (s: PortalState) => PortalState | undefined) => {
+    refuse()
+    state = fn(state) ?? state
+  }
 
   return {
     lock() {
       locked = true
     },
-
-    async listViews(): Promise<ViewSpec[]> {
-      return clone(views)
+    views: {
+      list: async () => clone(views),
+      get: async (id) => clone(views.find((v) => v.id === id)),
+      async create(input) {
+        refuse()
+        if (views.some((v) => v.id === input.id)) return undefined
+        return upsertView(input)
+      },
+      async save(input) {
+        refuse()
+        return upsertView(input)
+      },
+      async delete(id) {
+        refuse()
+        const next = views.filter((v) => v.id !== id)
+        const removed = next.length !== views.length
+        views = next
+        return removed
+      },
     },
-    async getView(id: string): Promise<ViewSpec | undefined> {
-      return clone(views.find((v) => v.id === id))
+    dashboard: {
+      get: async () => clone(dashboard),
+      async save(input) {
+        refuse()
+        return setDashboard(input)
+      },
+      update: (fn) =>
+        dashboardLock(async () => {
+          refuse()
+          return setDashboard(await fn(clone(dashboard)))
+        }),
     },
-    async saveView(input: ViewSpecInput): Promise<ViewSpec> {
-      refuse()
-      const view = ViewSpecSchema.parse({ ...input, updatedAt: new Date().toISOString() })
-      const idx = views.findIndex((v) => v.id === view.id)
-      if (idx >= 0) views[idx] = view
-      else views.push(view)
-      return clone(view)
+    scans: {
+      list: async () => clone([...scans.values()].sort((a, b) => (b.scannedAt ?? "").localeCompare(a.scannedAt ?? ""))),
+      get: async (repoId) => clone(scans.get(repoId) ?? null),
+      async save(input) {
+        refuse()
+        const scan = ScanResultSchema.parse(input)
+        scan.scannedAt ??= new Date().toISOString()
+        scans.set(scan.repo.id, scan)
+        return clone(scan)
+      },
+      async delete(repoId) {
+        refuse()
+        return scans.delete(repoId)
+      },
     },
-    async deleteView(id: string): Promise<boolean> {
-      refuse()
-      const next = views.filter((v) => v.id !== id)
-      const removed = next.length !== views.length
-      views = next
-      if (dashboard?.items.some((i) => i.viewId === id)) dashboard = { items: dashboard.items.filter((i) => i.viewId !== id) }
-      return removed
+    progress: {
+      get: async (repoId) => clone(progress.get(repoId) ?? null),
+      list: async () => clone([...progress.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))),
+      async append(event) {
+        refuse()
+        const next = ScanProgressSchema.parse(nextProgress(progress.get(event.repoId), event))
+        progress.set(event.repoId, next)
+        return clone(next)
+      },
+      async finish(repoId, repoName, message) {
+        refuse()
+        const done = finishedProgress(progress.get(repoId), repoName, message)
+        if (done) progress.set(repoId, ScanProgressSchema.parse(done))
+      },
+      async delete(repoId) {
+        refuse()
+        progress.delete(repoId)
+      },
     },
-
-    async getDashboard(): Promise<Dashboard | null> {
-      return clone(dashboard)
+    state: {
+      get: async () => clone(state),
+      setRepoConnection: (repoId, connectorId, connectionId) => changeState((s) => withRepoConnection(s, repoId, connectorId, connectionId)),
+      setOnboardingSkipped: (skipped) => changeState((s) => ({ ...s, onboardingSkipped: skipped })),
+      setDismissed: (kind, id, dismissed) => changeState((s) => withDismissed(s, kind, id, dismissed)),
+      forgetConnection: (connectionId) => changeState((s) => withoutConnection(s, connectionId)),
     },
-    async saveDashboard(input: Dashboard): Promise<Dashboard> {
-      refuse()
-      dashboard = DashboardSchema.parse(input)
-      return clone(dashboard)
+    connections: {
+      list: async (connectorId) => clone(connectorId ? connections.filter((c) => c.connector === connectorId) : connections),
+      get: async (id) => clone(connections.find((c) => c.id === id)),
+      async save(input) {
+        refuse()
+        const connection = ConnectionSchema.parse(input)
+        const idx = connections.findIndex((c) => c.id === connection.id)
+        if (idx >= 0) connections[idx] = connection
+        else connections.push(connection)
+        return clone(connection)
+      },
+      async delete(id) {
+        refuse()
+        connections = connections.filter((c) => c.id !== id)
+      },
+      configuredConnectorIds: async () => new Set(connections.map((c) => c.connector)),
     },
-
-    async listScans(): Promise<ScanResult[]> {
-      return clone([...scans.values()].sort((a, b) => (b.scannedAt ?? "").localeCompare(a.scannedAt ?? "")))
-    },
-    async getScan(repoId: string): Promise<ScanResult | null> {
-      return clone(scans.get(repoId) ?? null)
-    },
-    async saveScan(input: unknown): Promise<ScanResult> {
-      refuse()
-      const scan = ScanResultSchema.parse(input)
-      scan.scannedAt ??= new Date().toISOString()
-      scans.set(scan.repo.id, scan)
-      return clone(scan)
-    },
-    async deleteScan(repoId: string): Promise<boolean> {
-      refuse()
-      return scans.delete(repoId)
-    },
-
-    async getProgress(repoId: string): Promise<ScanProgress | null> {
-      return clone(progress.get(repoId) ?? null)
-    },
-    async listProgress(): Promise<ScanProgress[]> {
-      return clone([...progress.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
-    },
-    async appendProgress(event: ScanProgressEvent): Promise<ScanProgress> {
-      refuse()
-      const now = new Date().toISOString()
-      const prev = progress.get(event.repoId)
-      const continues = prev && prev.status === "running" && Date.now() - Date.parse(prev.updatedAt) < RUN_RESET_MS
-      const { repoId, repoName, ...rest } = event
-      const next: ScanProgress = continues
-        ? { ...prev, repoName: repoName ?? prev.repoName, updatedAt: now, events: [...prev.events, { ...rest, at: now }] }
-        : { repoId, repoName, status: "running", startedAt: now, updatedAt: now, events: [{ ...rest, at: now }] }
-      if (event.error) next.status = "failed"
-      const parsed = ScanProgressSchema.parse(next)
-      progress.set(repoId, parsed)
-      return clone(parsed)
-    },
-    async finishProgress(repoId: string, repoName: string, message: string): Promise<void> {
-      refuse()
-      const prev = progress.get(repoId)
-      if (!prev || prev.status !== "running") return
-      const now = new Date().toISOString()
-      progress.set(repoId, ScanProgressSchema.parse({ ...prev, repoName: prev.repoName ?? repoName, status: "done", updatedAt: now, summary: message }))
-    },
-    async deleteProgress(repoId: string): Promise<void> {
-      refuse()
-      progress.delete(repoId)
-    },
-
-    async getState(): Promise<State> {
-      return clone(state)
-    },
-    async setRepoConnection(repoId: string, connectorId: string, connectionId: string | undefined): Promise<void> {
-      refuse()
-      const next = clone(state)
-      const forRepo = { ...next.repoConnections[repoId] }
-      if (connectionId) forRepo[connectorId] = connectionId
-      else delete forRepo[connectorId]
-      if (Object.keys(forRepo).length) next.repoConnections[repoId] = forRepo
-      else delete next.repoConnections[repoId]
-      state = next
-    },
-    async setOnboardingSkipped(skipped: boolean): Promise<void> {
-      refuse()
-      state = { ...state, onboardingSkipped: skipped }
-    },
-    async setDismissed(kind: DismissKind, id: string, dismissed: boolean): Promise<void> {
-      refuse()
-      const next = clone(state)
-      const ids = new Set(next.dismissed[kind])
-      if (dismissed) ids.add(id)
-      else ids.delete(id)
-      next.dismissed[kind] = [...ids].sort()
-      state = next
-    },
-
-    async listConnections(connectorId?: string): Promise<Connection[]> {
-      const all = connectorId ? connections.filter((c) => c.connector === connectorId) : connections
-      return clone(all)
-    },
-    async getConnection(id: string): Promise<Connection | undefined> {
-      return clone(connections.find((c) => c.id === id))
-    },
-    async saveConnection(input: Connection): Promise<Connection> {
-      refuse()
-      const connection = ConnectionSchema.parse(input)
-      const idx = connections.findIndex((c) => c.id === connection.id)
-      if (idx >= 0) connections[idx] = connection
-      else connections.push(connection)
-      return clone(connection)
-    },
-    async deleteConnection(id: string): Promise<void> {
-      refuse()
-      connections = connections.filter((c) => c.id !== id)
-      const next = clone(state)
-      let changed = false
-      for (const [repoId, picks] of Object.entries(next.repoConnections))
-        for (const [connector, conn] of Object.entries(picks))
-          if (conn === id) {
-            delete picks[connector]
-            if (!Object.keys(picks).length) delete next.repoConnections[repoId]
-            changed = true
-          }
-      if (changed) state = next
-    },
-    async getCredentials(connectorId: string): Promise<Credentials | undefined> {
-      return clone(connections.find((c) => c.id === defaultConnectionId(connectorId))?.credentials)
-    },
-    async setCredentials(connectorId: string, credentials: Credentials): Promise<void> {
-      refuse()
-      const id = defaultConnectionId(connectorId)
-      const connection = ConnectionSchema.parse({ id, connector: connectorId, credentials })
-      const idx = connections.findIndex((c) => c.id === id)
-      if (idx >= 0) connections[idx] = connection
-      else connections.push(connection)
-    },
-    async configuredConnectorIds(): Promise<Set<string>> {
-      return new Set(connections.map((c) => c.connector))
-    },
+    sandboxBlocks: createMemorySandboxBlockStore(refuse),
   }
 }
 

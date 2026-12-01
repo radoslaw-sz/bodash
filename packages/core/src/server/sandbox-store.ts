@@ -1,16 +1,7 @@
-import { link, mkdir, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises"
+import { link, mkdir, readdir, readFile, unlink, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
-import {
-  SANDBOX_LIMITS,
-  SandboxAuthorSchema,
-  SandboxBlockVersionSchema,
-  SandboxLimitError,
-  type SandboxBlockInput,
-  type SandboxBlockStore,
-  type SandboxBlockVersion,
-  type SandboxCompiled,
-} from "../sandbox"
+import { checkSandboxLimits, SandboxBlockVersionSchema, sandboxVersion, type SandboxBlockInput, type SandboxBlockStore, type SandboxBlockVersion, type SandboxCompiled } from "../sandbox"
 import { dataDir, writeFileAtomic } from "./store"
 
 /**
@@ -78,31 +69,14 @@ export function createFileSandboxBlockStore(dir: () => string = () => path.join(
 
   return {
     async save(input: SandboxBlockInput, compiled: SandboxCompiled, author) {
-      const existing = await versions(input.id)
-      if (!existing.length && (await Promise.all((await ids()).map(latest))).filter(Boolean).length >= SANDBOX_LIMITS.blocks)
-        throw new SandboxLimitError(`at most ${SANDBOX_LIMITS.blocks} sandbox blocks — delete one first`, "blocks")
-      if (existing.length >= SANDBOX_LIMITS.versionsPerBlock)
-        throw new SandboxLimitError(`block "${input.id}" has ${existing.length} versions (limit ${SANDBOX_LIMITS.versionsPerBlock}) — delete unused ones first`, "versions")
+      checkSandboxLimits(input.id, (await versions(input.id)).length, (await Promise.all((await ids()).map(latest))).filter(Boolean).length)
       await mkdir(blockDir(input.id), { recursive: true })
       const tmp = path.join(blockDir(input.id), `.tmp.${process.pid}.${++tmpCounter}`)
       try {
         for (let attempt = 0; attempt < 100; attempt++) {
           const ns = await numbers(input.id)
           const version = (ns.at(-1) ?? 0) + 1
-          const saved: SandboxBlockVersion = SandboxBlockVersionSchema.parse({
-            id: input.id,
-            version,
-            title: input.title,
-            description: input.description,
-            code: input.code,
-            props: input.props,
-            inputs: input.inputs,
-            fieldRefs: input.fieldRefs,
-            examples: input.examples,
-            compiled,
-            author: SandboxAuthorSchema.parse(author),
-            createdAt: new Date().toISOString(),
-          })
+          const saved = sandboxVersion(input, compiled, author, version)
           await writeFile(tmp, JSON.stringify(saved, null, 2) + "\n")
           try {
             await link(tmp, file(input.id, version))
@@ -127,9 +101,10 @@ export function createFileSandboxBlockStore(dir: () => string = () => path.join(
       return true
     },
     async remove(id) {
-      if (!(await numbers(id)).length) return false
-      await rm(blockDir(id), { recursive: true, force: true })
-      return true
+      // Tombstones, not `rm -r`: numbers stay taken, so a recreated block never reuses a cached `id/version`.
+      const live = await versions(id)
+      for (const v of live) await writeFileAtomic(file(id, v.version), JSON.stringify({ deleted: true, deletedAt: new Date().toISOString() }) + "\n")
+      return live.length > 0
     },
   }
 }

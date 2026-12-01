@@ -6,7 +6,7 @@ import { DEMO_SCAN_RESULT } from "@bodash/core"
 import type { Scope } from "@bodash/core"
 import type { DashboardItem } from "@bodash/core"
 import { DemoReadOnlyError, isDemo } from "@/lib/demo"
-import { getDashboard, instantiateTemplate, invalidateView, nativeDimensionChoice, pickRepoConnection, saveAccount, pinCard as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinCard as unpin } from "@/lib/gateway"
+import { getDashboard, instantiateTemplate, removeConnection, removeView, invalidateView, nativeDimensionChoice, pickRepoConnection, saveAccount, pinCard as pin, saveDashboardLayout as saveLayout, setViewScope as saveViewScope, store, submitScan, unpinCard as unpin } from "@/lib/gateway"
 
 /** A mutating action on the public demo. The store refuses the write either way. */
 function denyDemo(): void {
@@ -41,7 +41,7 @@ export async function refreshView(viewId: string) {
 /** Remove a connection; repositories that used it fall back to the connector's remaining one. */
 export async function deleteConnection(connectionId: string) {
   denyDemo()
-  await store.deleteConnection(connectionId)
+  await removeConnection(connectionId)
   revalidatePath("/", "layout")
 }
 
@@ -55,7 +55,7 @@ export async function setRepoConnection(repoId: string, connectorId: string, con
 /** Leave the first-run screen without scanning; repositories can be added later from Repositories. */
 export async function skipOnboarding() {
   denyDemo()
-  await store.setOnboardingSkipped(true)
+  await store.state.setOnboardingSkipped(true)
   revalidatePath("/", "layout")
   redirect("/")
 }
@@ -70,7 +70,7 @@ export async function loadDemoScan() {
 export async function deleteScan(formData: FormData) {
   denyDemo()
   const repoId = String(formData.get("repoId"))
-  await Promise.all([store.deleteScan(repoId), store.deleteProgress(repoId)])
+  await Promise.all([store.scans.delete(repoId), store.progress.delete(repoId)])
   revalidatePath("/", "layout")
 }
 
@@ -98,7 +98,7 @@ export async function addTemplateView(templateId: string, opts: { scope?: Scope;
 /** Undo of "Add to dashboard": removes the view and its card. */
 export async function undoAddView(viewId: string) {
   denyDemo()
-  await store.deleteView(viewId)
+  await removeView(viewId)
   revalidatePath("/", "layout")
 }
 
@@ -116,14 +116,14 @@ export async function setDismissed(formData: FormData) {
   denyDemo()
   const kind = formData.get("kind")
   if (kind !== "integrations" && kind !== "views") throw new Error("Unknown kind")
-  await store.setDismissed(kind, String(formData.get("id")), formData.get("dismissed") === "1")
+  await store.state.setDismissed(kind, String(formData.get("id")), formData.get("dismissed") === "1")
   revalidatePath("/", "layout")
 }
 
 /** Removes a saved view (and its card); stays on the current page unless `redirectTo` is set (e.g. when on the view itself). */
 export async function deleteView(formData: FormData) {
   denyDemo()
-  await store.deleteView(String(formData.get("viewId")))
+  await removeView(String(formData.get("viewId")))
   revalidatePath("/", "layout")
   const to = formData.get("redirectTo")
   if (typeof to === "string" && to.startsWith("/")) redirect(to)

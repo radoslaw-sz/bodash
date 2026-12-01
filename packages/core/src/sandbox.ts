@@ -273,3 +273,30 @@ export function authorizeSandboxQuery(
   const { field: _field, ...range } = query.range
   return { source: { ...source, range: { ...range, ...(source.range?.field ? { field: source.range.field } : {}) } } }
 }
+
+// ── Shared by every SandboxBlockStore ───────────────────────────────────────
+
+/** The stored form of a new version. */
+export function sandboxVersion(input: SandboxBlockInput, compiled: SandboxCompiled, author: z.input<typeof SandboxAuthorSchema>, version: number, now: Date = new Date()): SandboxBlockVersion {
+  return SandboxBlockVersionSchema.parse({
+    id: input.id,
+    version,
+    title: input.title,
+    description: input.description,
+    code: input.code,
+    props: input.props,
+    inputs: input.inputs,
+    fieldRefs: input.fieldRefs,
+    examples: input.examples,
+    compiled,
+    author: SandboxAuthorSchema.parse(author),
+    createdAt: now.toISOString(),
+  })
+}
+
+/** Throws `SandboxLimitError` when saving one more version would exceed the limits. */
+export function checkSandboxLimits(id: string, existingVersions: number, existingBlocks: number): void {
+  if (!existingVersions && existingBlocks >= SANDBOX_LIMITS.blocks) throw new SandboxLimitError(`at most ${SANDBOX_LIMITS.blocks} sandbox blocks — delete one first`, "blocks")
+  if (existingVersions >= SANDBOX_LIMITS.versionsPerBlock)
+    throw new SandboxLimitError(`block "${id}" has ${existingVersions} versions (limit ${SANDBOX_LIMITS.versionsPerBlock}) — delete unused ones first`, "versions")
+}

@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic"
 
 /** Latest scan (any repo). Kept for backwards compatibility — use /api/scans. */
 export async function GET() {
-  const [scan] = await store.listScans()
+  const [scan] = await store.scans.list()
   return Response.json({ scan: scan ?? null })
 }
 

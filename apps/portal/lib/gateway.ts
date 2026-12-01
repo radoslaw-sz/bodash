@@ -73,7 +73,8 @@ import {
   type Range,
   DEMO_SCAN_RESULT,
 } from "@bodash/core"
-import { isDemo, startDemoSeed, store } from "./demo"
+import { isDemo, startDemoSeed } from "./demo"
+import { store } from "./store"
 
 export { isDemo, store }
 import { createHash } from "node:crypto"
@@ -90,7 +91,7 @@ import { blocks, connectors } from "./plugins"
 export const portalUrl = () => process.env.BODASH_URL ?? "http://localhost:3000"
 
 export async function getCatalog() {
-  const [configured, sandboxBlocks] = await Promise.all([store.configuredConnectorIds(), getSandboxBlockStore().list()])
+  const [configured, sandboxBlocks] = await Promise.all([store.connections.configuredConnectorIds(), getSandboxBlockStore().list()])
   return buildCatalog(
     connectors.list(),
     blocks.list().map((b) => b.manifest),
@@ -103,7 +104,7 @@ export async function getCatalog() {
 
 /** Repositories found by discovery, newest scan first. */
 export async function listRepositories(): Promise<Repository[]> {
-  const [scans, connections, { repoConnections }] = await Promise.all([store.listScans(), store.listConnections(), store.getState()])
+  const [scans, connections, { repoConnections }] = await Promise.all([store.scans.list(), store.connections.list(), store.state.get()])
   return scans.map((scan) =>
     repositoryFromScan(scan, (connector) => {
       const picked = repoConnections[scan.repo.id]?.[connector]
@@ -122,7 +123,7 @@ export async function saveAccount(input: { connectorId: string; connectionId?: s
   const manifest = connectors.require(input.connectorId).manifest
   const id = manifest.id
   const name = input.name?.trim() || undefined
-  const existing = input.connectionId ? await store.getConnection(input.connectionId) : undefined
+  const existing = input.connectionId ? await store.connections.get(input.connectionId) : undefined
   if (input.connectionId && existing?.connector !== id) throw new Error(`Unknown connection "${input.connectionId}"`)
   const credentials: Record<string, string> = { ...existing?.credentials }
   for (const f of manifest.credentials) {
@@ -133,18 +134,18 @@ export async function saveAccount(input: { connectorId: string; connectionId?: s
   if (missing.length) throw new Error(`Missing ${missing.map((f) => f.label).join(", ")}`)
   let target = input.connectionId ?? defaultConnectionId(id)
   if (!input.connectionId && name) {
-    const taken = new Set((await store.listConnections(id)).map((c) => c.id))
+    const taken = new Set((await store.connections.list(id)).map((c) => c.id))
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "account"
     target = `${id}:${slug}`
     for (let n = 2; taken.has(target); n++) target = `${id}:${slug}-${n}`
   }
-  return store.saveConnection({ id: target, connector: id, name: name ?? existing?.name, credentials })
+  return store.connections.save({ id: target, connector: id, name: name ?? existing?.name, credentials })
 }
 
 /** Which connection reads a repository for one connector (`undefined` = back to the primary one). */
 export async function pickRepoConnection(repoId: string, connectorId: string, connectionId: string | undefined) {
-  if (connectionId && (await store.getConnection(connectionId))?.connector !== connectorId) throw new Error(`"${connectionId}" is not a ${connectorId} connection`)
-  await store.setRepoConnection(repoId, connectorId, connectionId)
+  if (connectionId && (await store.connections.get(connectionId))?.connector !== connectorId) throw new Error(`"${connectionId}" is not a ${connectorId} connection`)
+  await store.state.setRepoConnection(repoId, connectorId, connectionId)
 }
 
 /** How an account is named in the UI: its name, else the integration's name (+ the id suffix for non-default accounts). */
@@ -160,7 +161,7 @@ export function connectionLabel(c: Pick<Connection, "id" | "connector" | "name">
  * values (never secrets), the primary account and which repositories use each.
  */
 export async function connectionsOverview() {
-  const [connections, repos, { repoConnections }] = await Promise.all([store.listConnections(), listRepositories(), store.getState()])
+  const [connections, repos, { repoConnections }] = await Promise.all([store.connections.list(), listRepositories(), store.state.get()])
   const byConnector = new Map<string, { id: string; label: string; name?: string; values: Record<string, string>; repos: string[] }[]>()
   for (const c of connections) {
     const manifest = connectors.get(c.connector)?.manifest
@@ -199,7 +200,7 @@ export interface Freshness {
  */
 export async function scanFreshness(repo: Repository): Promise<Freshness> {
   const ageDays = repo.scannedAt ? Math.floor((Date.now() - Date.parse(repo.scannedAt)) / 86_400_000) : undefined
-  if (repo.headSha && (await store.configuredConnectorIds()).has("github")) {
+  if (repo.headSha && (await store.connections.configuredConnectorIds()).has("github")) {
     try {
       const params = { branch: repo.defaultBranch ?? "" }
       const target = scopeTargets(connectors.require("github"), "commits", { repo: [repo.id] }, [repo], params)[0]
@@ -221,11 +222,11 @@ export async function scanFreshness(repo: Repository): Promise<Freshness> {
 
 // No seeding: the dashboard starts empty — views are suggested (Add repository, Browse views), opened and added by the user or created by the AI.
 export async function listViews(): Promise<ViewSpec[]> {
-  return store.listViews()
+  return store.views.list()
 }
 
 export async function getView(id: string) {
-  return store.getView(id)
+  return store.views.get(id)
 }
 
 export interface ViewRequirement {
@@ -320,7 +321,7 @@ export async function nativeDimensionValues(key: string, scope: Scope | undefine
   if (!loader) return []
   const repoScope = dimensionOf(scope, "repo")
   const connScope = dimensionOf(scope, "connection")
-  const connections = (await store.listConnections(connectorId)).filter((c) => connScope === "*" || connScope.includes(c.id))
+  const connections = (await store.connections.list(connectorId)).filter((c) => connScope === "*" || connScope.includes(c.id))
   const picked = (repoScope === "*" ? repos.filter((r) => r.integrations.includes(connectorId)) : repos.filter((r) => repoScope.includes(r.id))).map((r) => repoValue(r, connectorId))
   const lists = await Promise.all(
     connections.map((c) => {
@@ -360,7 +361,7 @@ export async function nativeDimensionChoice(key: string, scope: Scope | undefine
 export async function scopeDimensions(view: Pick<ViewSpecInput, "widgets">, scope?: Scope): Promise<ScopeDimensionChoice[]> {
   const needs = requiredConnectors(view)
   const nameOf = (c: string) => connectors.get(c)?.manifest.name ?? c
-  const [repos, connections] = await Promise.all([listRepositories(), store.listConnections()])
+  const [repos, connections] = await Promise.all([listRepositories(), store.connections.list()])
   const native = await Promise.all(
     connectors
       .list()
@@ -421,9 +422,11 @@ export async function instantiateTemplate(templateId: string, input?: Scope, opt
     const result = await validateView({ ...template, scope })
     if ("errors" in result) throw new Error(result.errors.join("\n"))
     const taken = new Set(views.map((v) => v.id))
-    let id = template.id
-    for (let n = 2; taken.has(id); n++) id = `${template.id}-${n}`
-    view = await store.saveView({ ...result.view, id, templateId, createdBy: "template" })
+    // Another instance may take the same id meanwhile: create refuses it, try the next one.
+    for (let n = 1; !view; n++) {
+      const id = n === 1 ? template.id : `${template.id}-${n}`
+      if (!taken.has(id)) view = await store.views.create({ ...result.view, id, templateId, createdBy: "template" })
+    }
   }
   const cardIds = opts.cards ?? (existing ? [] : [viewCards(view)[0]!.id])
   for (const cardId of cardIds) {
@@ -435,11 +438,11 @@ export async function instantiateTemplate(templateId: string, input?: Scope, opt
 
 /** Change dimensions of a saved view's default scope ('*' = everything). Widgets that set a dimension themselves keep theirs. */
 export async function setViewScope(viewId: string, patch: Scope) {
-  const view = await store.getView(viewId)
+  const view = await store.views.get(viewId)
   if (!view) return { errors: [`unknown view "${viewId}"`] }
   const result = await validateView({ ...view, scope: normalizeScope({ ...view.scope, ...patch }) })
   if ("errors" in result) return result
-  return { view: await store.saveView(result.view) }
+  return { view: await store.views.save(result.view) }
 }
 
 /** Repositories a view reads from, across all widgets ('*' entries resolve to the repos that use the widget's connector). */
@@ -555,7 +558,7 @@ export async function fetchResource(
 ) {
   const connector = connectors.require(connectorId)
   const connection = opts.connection ?? defaultConnectionId(connectorId)
-  const credentials = opts.sample ? undefined : (await store.getConnection(connection))?.credentials
+  const credentials = opts.sample ? undefined : (await store.connections.get(connection))?.credentials
   const mode: "mock" | "live" = credentials ? "live" : "mock"
   const http = connectionHttp(connection, credentials, opts.budget ?? newBudget())
   const { data, truncated = false } = toFetchResult(await connector.fetch(resource, params, { credentials, mode, connection, http, hint: opts.hint, range: opts.range, order: opts.order }))
@@ -610,7 +613,7 @@ export async function fetchScoped(
   const params = source.params ?? {}
   const budget = newBudget()
   const warnings: DataWarning[] = []
-  const connections = opts.sample ? [] : await store.listConnections(source.connector)
+  const connections = opts.sample ? [] : await store.connections.list(source.connector)
   const live = connections.length > 0
 
   // Stored values that no longer exist: say so instead of silently dropping them.
@@ -731,7 +734,7 @@ export async function readSource(
   opts: { sample?: boolean; limit?: number; tags?: string[]; force?: boolean } = {},
 ): Promise<SourceData> {
   const connector = connectors.require(source.connector)
-  const connections = opts.sample ? [] : await store.listConnections(source.connector)
+  const connections = opts.sample ? [] : await store.connections.list(source.connector)
   // Everything that changes the result is in the keys: the scope, the repositories' bindings and the credentials they read
   // through (as a hash only), plus the recipe (L1) or the fetch plan (L2).
   const { refresh, ...recipe } = source
@@ -813,7 +816,7 @@ async function enrichRows(connectorId: string, resource: string, rows: Entity[],
   const out = [...rows]
   await Promise.all(
     [...groups].map(async ([connection, idx]) => {
-      const credentials = (await store.getConnection(connection))?.credentials
+      const credentials = (await store.connections.get(connection))?.credentials
       if (!credentials) return
       try {
         const done = await connector.enrich!(resource, idx.map((i) => rows[i]!), { credentials, mode: "live", connection, http: connectionHttp(connection, credentials, budget) })
@@ -1001,7 +1004,7 @@ export async function resolveWidgets(
  * server, whatever the frame sends. Widget ids of cards are `card:<card>:<widget>`.
  */
 export async function querySandbox(q: { viewId: string; widgetId: string; input: string; range: Range }): Promise<{ data: SandboxInputData } | { status: number; errors: string[] }> {
-  const view = await store.getView(q.viewId)
+  const view = await store.views.get(q.viewId)
   if (!view) return { status: 404, errors: [`unknown view "${q.viewId}"`] }
   const widget = [...view.widgets, ...viewCards(view).flatMap((c) => c.widgets)].find((w) => w.id === q.widgetId)
   const auth = authorizeSandboxQuery(widget, q)
@@ -1044,34 +1047,52 @@ function placeItems(items: DashboardItem[], views: ViewSpec[]): PlacedItem[] {
  * layout is saved once, every view gets its main card.
  */
 export async function getDashboard(): Promise<{ items: PlacedItem[] }> {
-  const [dashboard, views] = await Promise.all([store.getDashboard(), listViews()])
-  if (!dashboard)
-    return {
-      items: views.reduce<PlacedItem[]>((items, v) => {
-        const card = viewCards(v)[0]!
-        return appendItem(items, { viewId: v.id, cardId: card.id }, card.size) as PlacedItem[]
-      }, []),
-    }
-  return { items: placeItems(dashboard.items, views) }
+  const [dashboard, views] = await Promise.all([store.dashboard.get(), listViews()])
+  return { items: dashboardItems(dashboard, views) }
+}
+
+function dashboardItems(dashboard: { items: DashboardItem[] } | null, views: ViewSpec[]): PlacedItem[] {
+  if (dashboard) return placeItems(dashboard.items, views)
+  return views.reduce<PlacedItem[]>((items, v) => {
+    const card = viewCards(v)[0]!
+    return appendItem(items, { viewId: v.id, cardId: card.id }, card.size) as PlacedItem[]
+  }, [])
+}
+
+/** Read-modify-write of the dashboard's placed items, atomic in the store (no lost pins across instances). */
+async function updateDashboard(fn: (items: PlacedItem[]) => DashboardItem[]): Promise<{ items: DashboardItem[] }> {
+  const views = await listViews()
+  return store.dashboard.update((current) => ({ items: fn(dashboardItems(current, views)) }))
 }
 
 /** Put one of a view's cards on the dashboard (first free slot, sized from `size`); the main card when `cardId` is omitted. No-op when it is there already. */
 export async function pinCard(viewId: string, cardId?: string): Promise<{ items: DashboardItem[] } | { errors: string[] }> {
-  const view = await store.getView(viewId)
+  const view = await store.views.get(viewId)
   if (!view) return { errors: [`unknown view "${viewId}"`] }
   const cards = viewCards(view)
   const card = cardId ? cards.find((c) => c.id === cardId) : cards[0]
   if (!card) return { errors: [`view "${viewId}" has no card "${cardId}" (cards: ${cards.map((c) => c.id).join(", ")})`] }
-  const { items } = await getDashboard()
   const ref = { viewId, cardId: card.id }
-  if (items.some((i) => cardKey(i) === cardKey(ref))) return { items }
-  return store.saveDashboard({ items: appendItem(items, ref, card.size) })
+  return updateDashboard((items) => (items.some((i) => cardKey(i) === cardKey(ref)) ? items : appendItem(items, ref, card.size)))
 }
 
 /** Take a card off the dashboard (the view stays); every card of the view when `cardId` is omitted. */
 export async function unpinCard(viewId: string, cardId?: string): Promise<{ items: DashboardItem[] }> {
-  const { items } = await getDashboard()
-  return store.saveDashboard({ items: items.filter((i) => i.viewId !== viewId || (cardId !== undefined && i.cardId !== cardId)) })
+  return updateDashboard((items) => items.filter((i) => i.viewId !== viewId || (cardId !== undefined && i.cardId !== cardId)))
+}
+
+/** Deletes a view and takes its cards off the dashboard. */
+export async function removeView(viewId: string): Promise<boolean> {
+  const removed = await store.views.delete(viewId)
+  if ((await store.dashboard.get())?.items.some((i) => i.viewId === viewId))
+    await store.dashboard.update((current) => ({ items: (current?.items ?? []).filter((i) => i.viewId !== viewId) }))
+  return removed
+}
+
+/** Deletes a connection; repositories that picked it fall back to the connector's primary one. */
+export async function removeConnection(connectionId: string): Promise<void> {
+  await store.connections.delete(connectionId)
+  await store.state.forgetConnection(connectionId)
 }
 
 /** Replace the layout. Every item must point at a saved view's card; each card at most once. */
@@ -1101,7 +1122,7 @@ export async function saveDashboardLayout(input: unknown): Promise<{ items: Dash
     seen.add(cardKey(item))
     items.push(item)
   }
-  return errors.length ? { errors } : store.saveDashboard({ items })
+  return errors.length ? { errors } : store.dashboard.save({ items })
 }
 
 export interface ResolvedCard {
@@ -1144,7 +1165,7 @@ export async function resolveViewCards(view: ViewSpec, opts: { catalog?: Catalog
 }
 
 export async function getDiscovery() {
-  const [scans, catalog, state] = await Promise.all([store.listScans(), getCatalog(), store.getState()])
+  const [scans, catalog, state] = await Promise.all([store.scans.list(), getCatalog(), store.state.get()])
   return { scans, catalog, dismissed: state.dismissed, discovery: buildDiscovery(scans, catalog, state.dismissed.integrations) }
 }
 
@@ -1155,8 +1176,8 @@ export async function submitScan(input: unknown): Promise<SubmitScanResponse> {
   const { errors, warnings } = checkScan(parsed.data, connectors.list().map((c) => c.manifest.id))
   if (errors.length) return { ok: false, errors }
   // scannedAt is always the Portal's clock — agents tend to guess it.
-  const scan = await store.saveScan({ ...parsed.data, scannedAt: new Date().toISOString() })
-  await store.finishProgress(scan.repo.id, scan.repo.name, `${scan.apps.length} apps · ${scan.integrations.length} integrations · ${scan.proposals.length} proposals`)
+  const scan = await store.scans.save({ ...parsed.data, scannedAt: new Date().toISOString() })
+  await store.progress.finish(scan.repo.id, scan.repo.name, `${scan.apps.length} apps · ${scan.integrations.length} integrations · ${scan.proposals.length} proposals`)
   const { discovery } = await getDiscovery()
   const summary = summarizeScan(scan, discovery)
   const url = `${portalUrl()}/repositories/add?repo=${encodeURIComponent(scan.repo.id)}`
@@ -1174,7 +1195,7 @@ export async function reportScanProgress(input: unknown) {
   if (!parsed.success) return { ok: false as const, errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }
   const errors = checkProgressEvent(parsed.data)
   if (errors.length) return { ok: false as const, errors }
-  const progress = await store.appendProgress(parsed.data)
+  const progress = await store.progress.append(parsed.data)
   return { ok: true as const, status: progress.status, events: progress.events.length, url: `${portalUrl()}/repositories/add` }
 }
 
@@ -1218,7 +1239,7 @@ export const listPrompts = () => PROMPTS.map(({ name, description, args }) => ({
 const DEMO_VIEWS = ["github-overview", "github-ci-health", "github-review-queue", "vercel-deployments"] as const
 
 startDemoSeed(async () => {
-  await store.saveScan({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
+  await store.scans.save({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
   for (const id of DEMO_VIEWS) {
     const { view } = await instantiateTemplate(id)
     for (const card of viewCards(view).slice(1)) await pinCard(view.id, card.id)
