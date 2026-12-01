@@ -1,4 +1,5 @@
 import { summarizeSandboxBlock } from "@bodash/core"
+import { demoDenied } from "@/lib/demo"
 import { portalUrl } from "@/lib/gateway"
 import { getSandboxBlockStore, saveSandboxBlock, sandboxUsage, versionKey } from "@/lib/sandbox"
 
@@ -17,6 +18,8 @@ export async function GET() {
 
 /** Saves the next version of a block (compiled now; compile errors come back as 422 { errors }). */
 export async function POST(req: Request) {
+  const denied = demoDenied()
+  if (denied) return denied
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
   if (!body || typeof body !== "object") return Response.json({ errors: ["body: JSON object expected"] }, { status: 400 })
   const { author, ...input } = body as { author?: { name?: string } }

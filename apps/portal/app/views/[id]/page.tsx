@@ -11,6 +11,7 @@ import { ScopePicker } from "@/components/scope-picker"
 import { ViewCard } from "@/components/view-card"
 import { ViewRequirements } from "@/components/view-requirements"
 import { ViewWidgets } from "@/components/view-widgets"
+import { isDemo } from "@/lib/demo"
 import { addViewOptions, findTemplate, getCatalog, getDashboard, getView, listViews, resolveViewCards, resolveWidgets, scopeDimensions, templateIdOf, templateInstances, viewRequirements } from "@/lib/gateway"
 
 /**
@@ -44,6 +45,7 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
   const instances = template ? templateInstances(template.id, views) : []
   const existing = !saved ? instances[0] : undefined
   const addOptions = template ? await addViewOptions(template.id) : undefined
+  const demo = isDemo()
 
   return (
     <>
@@ -54,7 +56,7 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
           saved ? (
             <>
               {/* Cards are pinned one by one on the "Dashboard cards" tab (or removed on the dashboard with X); removing the view removes its cards too. */}
-              {template && addOptions && (
+              {template && addOptions && !demo && (
                 <AddViewDialog
                   templateId={template.id}
                   title={view.title}
@@ -66,11 +68,11 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
               )}
               <RefreshViewButton viewId={view.id} />
               {/* A template view stays viewable after removal; an AI/user view is gone, so leave its page. */}
-              <RemoveViewButton viewId={view.id} title={view.title} reAddable={!!template} pinned={!!pinned} redirectTo={template ? `/views/${template.id}` : "/"} />
+              {!demo && <RemoveViewButton viewId={view.id} title={view.title} reAddable={!!template} pinned={!!pinned} redirectTo={template ? `/views/${template.id}` : "/"} />}
             </>
           ) : (
             <>
-              {addOptions && (
+              {addOptions && !demo && (
                 <AddViewDialog
                   templateId={view.id}
                   title={view.title}
@@ -114,9 +116,9 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
         </div>
       </nav>
       <div className="space-y-4 p-6">
-        {saved ? (
+        {saved && !demo ? (
           <ScopePicker viewId={view.id} dimensions={dimensions} scope={scope} />
-        ) : (
+        ) : saved ? null : (
           <p className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
             <Eye className="size-4" /> Preview with sample data — add it to your dashboard, then pick its repositories to see live data from your connections.
           </p>

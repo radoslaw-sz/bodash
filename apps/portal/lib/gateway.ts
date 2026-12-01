@@ -71,8 +71,11 @@ import {
   summarizeSandboxBlock,
   widgetSources,
   type Range,
+  DEMO_SCAN_RESULT,
 } from "@bodash/core"
-import * as store from "@bodash/core/server"
+import { isDemo, startDemoSeed, store } from "./demo"
+
+export { isDemo, store }
 import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
 import { checkSandboxWidget, getSandboxBlockStore, sandboxLookup, type SandboxLookup } from "./sandbox"
@@ -1211,4 +1214,13 @@ export async function blockExamples(_catalog?: Catalog): Promise<BlockExample[]>
 
 export const listPrompts = () => PROMPTS.map(({ name, description, args }) => ({ name, description, args: args ?? [] }))
 
-export { store }
+/** Views pinned on the public demo. A new template stays off this list until someone adds it here. */
+const DEMO_VIEWS = ["github-overview", "github-ci-health", "github-review-queue", "vercel-deployments"] as const
+
+startDemoSeed(async () => {
+  await store.saveScan({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
+  for (const id of DEMO_VIEWS) {
+    const { view } = await instantiateTemplate(id)
+    for (const card of viewCards(view).slice(1)) await pinCard(view.id, card.id)
+  }
+})
