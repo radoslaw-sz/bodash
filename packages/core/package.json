@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./server": "./src/server/index.ts",
     "./sandbox": "./src/sandbox.ts",
-    "./sandbox-limits": "./src/sandbox-limits.ts"
+    "./sandbox-limits": "./src/sandbox-limits.ts",
+    "./testing": "./src/server/store-contract.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
