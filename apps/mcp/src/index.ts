@@ -7,11 +7,14 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
-import { createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, RangeSchema, ScanProgressEventSchema, ScanResultSchema, TransformSchema, ViewSpecSchema, type PortalResponse } from "@bodash/core"
+import { createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, type PortalResponse } from "@bodash/core"
 import { z } from "zod"
+import { buildContract, fetchContract } from "./contract"
 
 const portal = createPortalClient(process.env.BODASH_URL)
 const PORTAL = portal.baseUrl
+// View tool schemas come from the Portal itself (loose: unknown fields pass through to the Portal, which validates).
+const contract = buildContract(await fetchContract(PORTAL))
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean }
 
@@ -39,9 +42,16 @@ const server = new McpServer(
       "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; leave repo/project params out, the Portal fills them per repository. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
       "Every view has one or more short versions (`cards[]`, each 1–3 compact widgets) shown on the main dashboard at / — put one there with update_dashboard (pin + card), arrange cards with update_dashboard (layout). " +
-      `Views are visible at ${PORTAL}/views/<id>.`,
+      `Views are visible at ${PORTAL}/views/<id>.` +
+      (contract.warning ? ` Note: ${contract.warning}` : ""),
   },
 )
+
+/** View tool results carry the schema warning, so a mismatch is never silent. */
+async function viewCall(fn: () => Promise<PortalResponse>): Promise<ToolResult> {
+  const result = await call(fn)
+  return contract.warning ? { ...result, content: [...result.content, { type: "text", text: `Note: ${contract.warning}` }] } : result
+}
 
 // ---- prompts & catalog -----------------------------------------------------
 
@@ -89,8 +99,8 @@ server.registerTool(
       resource: z.string(),
       params: z.record(z.string(), z.string()).optional(),
       repos: RepoScopeSchema.optional().describe("'*' or repository ids from list_repositories"),
-      range: RangeSchema.optional(),
-      transform: TransformSchema.optional(),
+      range: contract.range.optional(),
+      transform: contract.transform.optional(),
     },
   },
   async ({ connector, resource, params, repos, range, transform }) =>
@@ -195,9 +205,9 @@ server.registerTool(
   {
     title: "Create a view",
     description: "Create a dashboard view. The Portal validates blocks, connectors, resources and props and returns errors to fix.",
-    inputSchema: { spec: ViewSpecSchema },
+    inputSchema: { spec: contract.viewSpec },
   },
-  async ({ spec }) => call(() => portal.post("/api/views", spec)),
+  async ({ spec }) => viewCall(() => portal.post("/api/views", spec)),
 )
 
 server.registerTool(
@@ -205,9 +215,9 @@ server.registerTool(
   {
     title: "Replace a view",
     description: "Replace an existing view with a new ViewSpec (send the full spec; fetch it first with get_view).",
-    inputSchema: { id: z.string(), spec: ViewSpecSchema.omit({ id: true }) },
+    inputSchema: { id: z.string(), spec: contract.viewSpecUpdate },
   },
-  async ({ id, spec }) => call(() => portal.put(`/api/views/${encodeURIComponent(id)}`, spec)),
+  async ({ id, spec }) => viewCall(() => portal.put(`/api/views/${encodeURIComponent(id)}`, spec)),
 )
 
 server.registerTool(

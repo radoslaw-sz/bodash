@@ -6,6 +6,8 @@ import { EntitySchema, type EntityKind } from "./entities"
 import { allFields, type FieldMeta } from "./fields"
 import { ViewSpecSchema } from "./view"
 import { ScanResultSchema } from "./scan"
+import { RangeSchema, TransformSchema } from "./transform"
+import { stableKey } from "./cache-policy"
 
 /**
  * Catalog = everything an AI agent needs to know to configure the Portal:
@@ -42,7 +44,27 @@ export interface Catalog {
     viewSpec: unknown
     scanResult: unknown
     entity: unknown
+    range: unknown
+    transform: unknown
   }
+  /** Fingerprint of the ViewSpec JSON schema — MCP servers built for another schema warn instead of silently differing. */
+  schemaHash: string
+}
+
+/** FNV-1a (32-bit, hex) of a value's stable JSON — a fingerprint, not a security hash. */
+export function schemaHash(jsonSchema: unknown): string {
+  let h = 0x811c9dc5
+  for (const ch of stableKey(jsonSchema)) {
+    h ^= ch.charCodeAt(0)
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h.toString(16).padStart(8, "0")
+}
+
+/** JSON schemas of the view contract (what MCP tools accept), and their fingerprint. */
+export function viewContract() {
+  const viewSpec = toJsonSchema(ViewSpecSchema)
+  return { viewSpec, range: toJsonSchema(RangeSchema), transform: toJsonSchema(TransformSchema), schemaHash: schemaHash(viewSpec) }
 }
 
 const toJsonSchema = (schema: z.ZodType) => z.toJSONSchema(schema, { io: "input", unrepresentable: "any" })
@@ -52,6 +74,7 @@ export function buildCatalog(
   blocks: BlockManifest[],
   statusOf: (connectorId: string) => ConnectorStatus,
 ): Catalog {
+  const contract = viewContract()
   return {
     connectors: connectors.map(({ manifest: { templates, ...m } }) => ({
       ...m,
@@ -70,9 +93,12 @@ export function buildCatalog(
     })),
     fields: allFields(),
     schemas: {
-      viewSpec: toJsonSchema(ViewSpecSchema),
+      viewSpec: contract.viewSpec,
       scanResult: toJsonSchema(ScanResultSchema),
       entity: toJsonSchema(EntitySchema),
+      range: contract.range,
+      transform: contract.transform,
     },
+    schemaHash: contract.schemaHash,
   }
 }

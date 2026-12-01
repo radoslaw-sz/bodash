@@ -3,11 +3,12 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
-  "description": "MCP server (stdio) \u2014 thin client over the Portal HTTP API, used by Claude Code.",
+  "description": "MCP server (stdio) — thin client over the Portal HTTP API, used by Claude Code.",
   "scripts": {
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=../../plugins/bodash/dist/mcp.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
+    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=../../plugins/bodash/dist/mcp.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "test": "vitest run"
   },
   "dependencies": {
     "@bodash/core": "workspace:*",
@@ -19,6 +20,7 @@
     "@bodash/typescript-config": "workspace:*",
     "@types/node": "^20",
     "esbuild": "^0.28.2",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }
