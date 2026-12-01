@@ -1,14 +1,16 @@
 import { z } from "zod"
 import { defineBlock } from "../define"
 import { Empty, Ref, StatusPill, duration, timeAgo } from "../format"
+import { runs } from "../fixtures"
 
-export const pipelineRuns = defineBlock({
+export default defineBlock({
   manifest: {
     id: "pipeline-runs",
     title: "Pipeline runs",
     description: "CI/CD pipeline runs with status, branch, commit and duration.",
     accepts: ["pipeline-run"],
     props: z.object({ limit: z.number().int().positive().default(10) }),
+    examples: [{ name: "Runs", props: {}, rows: runs }],
     defaultWidth: 6,
   },
   Component: ({ data, props: { limit } }) => {

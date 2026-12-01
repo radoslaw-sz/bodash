@@ -3,6 +3,7 @@ import { defineBlock } from "../define"
 import { Empty } from "../format"
 import { FormatSchema, ToneSchema } from "../formatters"
 import { ChartView } from "./chart-view"
+import { perDay } from "../fixtures"
 
 /** Theme colours: tones map onto status colours, untoned series take the chart palette in order. */
 const TONE_COLOR = {
@@ -42,7 +43,7 @@ const props = z.object({
 
 const isDay = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)
 
-export const chart = defineBlock({
+export default defineBlock({
   manifest: {
     id: "chart",
     title: "Chart",
@@ -51,6 +52,7 @@ export const chart = defineBlock({
     accepts: "any",
     shapes: ["series"],
     props,
+    examples: [{ name: "Commits per day", props: { type: "bar", series: [{ field: "commits", label: "Commits" }] }, shape: "series", rows: perDay }],
     fieldRefs: (p) => [p.x.field, ...p.series.map((s) => s.field)],
     defaultWidth: 12,
   },

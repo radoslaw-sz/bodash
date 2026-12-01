@@ -2,14 +2,16 @@ import { z } from "zod"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@bodash/ui/components/table"
 import { defineBlock } from "../define"
 import { Empty, StatusPill, timeAgo } from "../format"
+import { pullRequests } from "../fixtures"
 
-export const pullRequestTable = defineBlock({
+export default defineBlock({
   manifest: {
     id: "pull-request-table",
     title: "Pull request table",
     description: "Table of pull requests with state, CI checks, author and last update.",
     accepts: ["pull-request"],
     props: z.object({ limit: z.number().int().positive().default(20) }),
+    examples: [{ name: "Pull requests", props: {}, rows: pullRequests }],
     defaultWidth: 12,
   },
   Component: ({ data, props: { limit } }) => {

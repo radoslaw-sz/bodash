@@ -1,8 +1,9 @@
 import { z } from "zod"
 import { defineBlock } from "../define"
 import { Empty, Ref, timeAgo } from "../format"
+import { commits } from "../fixtures"
 
-export const commitList = defineBlock({
+export default defineBlock({
   manifest: {
     id: "commit-list",
     title: "Commit list",
@@ -12,6 +13,7 @@ export const commitList = defineBlock({
       limit: z.number().int().positive().default(10),
       showRefs: z.boolean().default(true),
     }),
+    examples: [{ name: "Recent commits", props: { limit: 5 }, rows: commits }],
     defaultWidth: 6,
   },
   Component: ({ data, props: { limit, showRefs } }) => {

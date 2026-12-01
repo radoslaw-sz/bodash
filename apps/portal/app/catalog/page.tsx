@@ -126,6 +126,9 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
                             widget={example.resolved.widget}
                             block={blockRegistry.get(b.id)}
                             data={example.resolved.data}
+                            shape={example.resolved.shape}
+                            rows={example.resolved.rows}
+                            truncated={example.resolved.truncated}
                             error={example.resolved.error}
                           />
                         </div>
