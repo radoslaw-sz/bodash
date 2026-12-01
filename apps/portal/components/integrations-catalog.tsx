@@ -91,7 +91,7 @@ function Section({ title, hint, items, mode }: { title: string; hint: string; it
 
 /**
  * `relevant` (Integrations): what is connected or suggested by your repositories.
- * `all` (Templates › Browse integrations): every integration the Portal knows.
+ * `all` (Library › Browse integrations): every integration the Portal knows.
  */
 export async function IntegrationsCatalog({ mode }: { mode: CatalogMode }) {
   const { matched: all, others, scanned } = await getBrowseCatalog()
