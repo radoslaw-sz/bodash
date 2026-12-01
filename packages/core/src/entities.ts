@@ -50,6 +50,12 @@ export const PullRequestSchema = z.object({
   branch: text("Head branch"),
   checks: z.enum(["passing", "failing", "pending"]).optional().describe("Combined CI check status of the head commit (open PRs only; fetched per shown row)"),
   headSha: text("Full SHA of the head commit").optional(),
+  requestedReviewers: z
+    .number()
+    .optional()
+    .describe(
+      "Pending review requests: people and teams asked to review who have not reviewed yet (GitHub drops a reviewer from the request once they review). 0 does not mean the PR was reviewed — nobody may have been asked.",
+    ),
   createdAt: date("When the PR was opened"),
   updatedAt: date("Last activity on the PR"),
 })

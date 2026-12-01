@@ -71,3 +71,12 @@ describe("enrichPullRequests", () => {
     expect(urls).toEqual(["https://api.github.com/repos/o/r/commits/aaa/check-runs?per_page=100"])
   })
 })
+
+describe("requestedReviewers", () => {
+  it("counts pending requests to people and teams", async () => {
+    const pull = { number: 7, title: "t", html_url: "", state: "open", merged_at: null, user: { login: "a" }, head: { ref: "b", sha: "abc" }, created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-01T00:00:00Z" }
+    const http = async () => new Response(JSON.stringify([{ ...pull, requested_reviewers: [{ login: "x" }, { login: "y" }], requested_teams: [{ slug: "core" }] }, { ...pull, number: 8 }]))
+    const out = await fetchPullRequests({ token: "t", repo: "o/r", http })
+    expect(out.data.map((p) => (p as { requestedReviewers?: number }).requestedReviewers)).toEqual([3, 0])
+  })
+})

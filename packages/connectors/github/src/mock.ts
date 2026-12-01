@@ -31,14 +31,15 @@ export const commits: Commit[] = rawCommits.map(([sha, message, author, branch, 
 }))
 
 export const pullRequests: PullRequest[] = [
-  { number: 418, title: "SHOP-142 Apple Pay in checkout", author: "anna.k", state: "open", branch: "feat/apple-pay", checks: "pending", c: 320, u: 15 },
-  { number: 417, title: "SHOP-145 Wishlist sync between devices", author: "tomasz.p", state: "draft", branch: "feat/wishlist-sync", checks: "failing", c: 1_300, u: 60 },
+  { number: 418, title: "SHOP-142 Apple Pay in checkout", author: "anna.k", state: "open", branch: "feat/apple-pay", checks: "pending", rr: 2, c: 320, u: 15 },
+  { number: 417, title: "SHOP-145 Wishlist sync between devices", author: "tomasz.p", state: "draft", branch: "feat/wishlist-sync", checks: "failing", rr: 0, c: 1_300, u: 60 },
   { number: 415, title: "SHOP-139 Fix rounding in cart totals", author: "marek.w", state: "merged", branch: "fix/cart-rounding", checks: "passing", c: 2_000, u: 95 },
   { number: 414, title: "Bump next from 16.3 to 16.4", author: "renovate[bot]", state: "merged", branch: "renovate/next", checks: "passing", c: 2_880, u: 240 },
   { number: 410, title: "SHOP-131 Lazy-load product reviews", author: "tomasz.p", state: "merged", branch: "perf/reviews", checks: "passing", c: 5_000, u: 1_020 },
   { number: 402, title: "Experiment: edge runtime for PDP", author: "ola.n", state: "closed", branch: "exp/edge-pdp", checks: "failing", c: 12_000, u: 8_000 },
-].map(({ c, u, ...pr }) => ({
+].map(({ c, u, rr, ...pr }) => ({
   ...pr,
+  requestedReviewers: rr ?? 0,
   kind: "pull-request" as const,
   id: String(pr.number),
   provider: "github",
