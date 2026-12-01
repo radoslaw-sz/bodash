@@ -113,6 +113,8 @@ interface ApiPull {
   head: { ref: string; sha: string }
   created_at: string
   updated_at: string
+  requested_reviewers?: unknown[]
+  requested_teams?: unknown[]
 }
 
 interface ApiCheckRuns {
@@ -175,6 +177,7 @@ export async function fetchPullRequests(ctx: GithubCtx, state?: string): Promise
       createdAt: p.created_at,
       updatedAt: p.updated_at,
       headSha: p.head.sha,
+      requestedReviewers: (p.requested_reviewers?.length ?? 0) + (p.requested_teams?.length ?? 0),
       url: p.html_url,
       refs: [p.head.sha.slice(0, 7), ...jiraKeys(`${p.title} ${p.head.ref}`)],
     }

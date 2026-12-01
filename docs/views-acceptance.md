@@ -2,7 +2,7 @@
 
 Real views that the old model (block + fixed props) could not express. Each one is written as a recipe: a source with a range, a transform, the derived shape, and a block with props. The list is the acceptance test for the flexible-views plan: once a stage is done, its rows must work **from a spec alone, with no new code**.
 
-Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the stage named.
+Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the stage named. After stage 3 every view except the sandbox one (12) works from a spec alone; 9–11 were created through MCP as the acceptance check.
 
 ## Model in one paragraph
 
@@ -22,16 +22,17 @@ Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the sta
 | 5 | Workflow duration over time | github/workflow-runs, `last: 30d` | where status eq success; groupBy startedAt/day; avg durationSec as avg, max durationSec as max | series | `chart` line, valueFormat duration | ✅ |
 | 6 | Deployments per environment | vercel/deployments, `last: 30d` | groupBy environment, count as deployments | series | `chart` bar (x text) | ✅ (see B) |
 | 7 | Successful vs failed deployments per day | vercel/deployments, `last: 14d` | groupBy createdAt/day; count where status eq ready as ok; count where status eq error as failed | series | `chart` bar stacked, tones success/danger | ✅ (see B) |
-| 8 | KPI: failed deployments this week | vercel/deployments, `last: 7d` | where status eq error | list | `stat-card` (counts the list) | ✅ (see B) |
-| 9 | Commits grouped by day (feed) | github/commits, `last: 7d` | groupBy timestamp/day | grouped | `grouped-list` | ⏳ stage 3 |
-| 10 | What is on production vs preview | vercel/deployments, `last: 30d` | where status eq ready; groupBy environment | grouped | `grouped-list` with one item per group (newest) | ⏳ stage 3 |
-| 11 | PRs waiting for review | github/pull-requests | needs a `reviewDecision` field on the entity | list | `table` | ⏳ connector change (stage 2) |
+| 8 | KPI: failed deployments this week | vercel/deployments, `last: 7d` | where status eq error | list | `stat` (counts the list); several KPIs over one source: `stat-row` over an aggregate without groupBy | ✅ (see B) |
+| 9 | Commits grouped by day (feed) | github/commits, `last: 7d` | groupBy timestamp/day, sort -key | grouped | `grouped-list` (item: message, author, sha) | ✅ |
+| 10 | What is live per environment | vercel/deployments, `last: 30d` | where status eq ready; groupBy environment | grouped | `grouped-list`, `itemsPerGroup: 1` (newest per group) | ✅ |
+| 11 | PRs waiting for requested review | github/pull-requests `state=open` | where requestedReviewers gt 0 | list | `table` title, author, requestedReviewers, createdAt | ✅ (see C) |
 | 12 | JIRA issues ↔ commits ↔ deployments graph | several | joins across sources | — | sandbox block | ⏳ stage 4 |
 
 Limits:
 
 - **A.** Fixed in stage 2. `where` bounds on the range field narrow the fetch and set its order (`fetchPlan`), so the oldest PRs come first. CI `checks` (one request per PR) are fetched after the transform, only for the rows shown (`Connector.enrich`). Old PRs often have no check runs at all, so the column stays empty for them.
 - **B.** Fixed in stage 2: Vercel deployments page through the range (`since`, then `until` = `pagination.next`, up to `MAX_PAGES` × 100). This is tested against a fake API only, because no Vercel account was connected. Projects still read one page of 100.
+- **C.** `requestedReviewers` counts pending review requests. GitHub removes a reviewer from the request once they review, so 0 does not mean "reviewed" — nobody may have been asked. "PRs without any review" needs `reviewDecision` from the GraphQL API and is out of scope for now.
 
 ## Example specs
 
@@ -70,7 +71,7 @@ Limits:
 
 ## What the list fixed
 
-### `table` props (first version)
+### `table` props
 
 | Prop | Description |
 |---|---|
@@ -106,3 +107,18 @@ The default formatter follows the field type: date → relative, duration → du
 ### Tones instead of colour names
 
 Chart series and badges take semantic tones that map onto theme variables (`--success`, `--destructive`, …). Untoned series use `--chart-1..5`.
+
+### Block catalog (stage 3)
+
+| Block | Shapes | For |
+|---|---|---|
+| `list` | list | feeds: commits, runs, deployments (title, status pill, subtitle, right-hand column) |
+| `table` | list, series | columns to compare, rankings |
+| `timeline` | list | a history on a time axis with status dots |
+| `grouped-list` | grouped | items under headings (per day, per environment; `itemsPerGroup: 1` = newest per group) |
+| `stat` | list, series | one KPI: a row count or a field reduced over the rows |
+| `stat-row` | series | several KPIs from one row of totals (aggregate without groupBy) |
+| `chart` | series | bar, line, area over time; pie, radial for shares of a few categories |
+| `note` | — | static text |
+
+Every block lives in `packages/ui-blocks/src/blocks/<id>.block.tsx` with examples. These drive its snapshot test, its catalog preview and the example in the AI prompt. A block that the catalog cannot express is added with the `build-block` prompt.
