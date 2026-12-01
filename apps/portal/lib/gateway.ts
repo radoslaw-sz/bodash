@@ -82,7 +82,7 @@ import { store } from "./store"
 export { isDemo, store }
 import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
-import { checkInputs, checkSandboxWidget, getSandboxBlockStore, sandboxLookup, type SandboxLookup } from "./sandbox"
+import { checkInputs, checkSandboxWidget, getSandboxBlockStore, promotedTo, sandboxLookup, type SandboxLookup } from "./sandbox"
 import { fetchCache, invalidate, widgetCache } from "./source-cache"
 import { blockMigrations, blocks, canQuery, connectors } from "./plugins"
 
@@ -100,6 +100,7 @@ export async function getCatalog() {
     blocks.list().map((b) => b.manifest),
     (id) => (configured.has(id) ? "connected" : "not-connected"),
     sandboxBlocks.map(summarizeSandboxBlock),
+    promotedTo,
   )
 }
 

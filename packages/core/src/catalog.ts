@@ -50,6 +50,8 @@ export interface CatalogSandboxBlock {
   /** Props of its first example. */
   example?: Record<string, unknown>
   createdAt: string
+  /** The catalog block this (newest) version was promoted to — use that block instead. */
+  promotedTo?: string
 }
 
 export interface Catalog {
@@ -96,6 +98,7 @@ export function buildCatalog(
   blocks: BlockManifest[],
   statusOf: (connectorId: string) => ConnectorStatus,
   sandboxBlocks: SandboxBlockSummary[] = [],
+  promotedTo: (id: string, version: number) => string | undefined = () => undefined,
 ): Catalog {
   const contract = viewContract()
   return {
@@ -125,6 +128,7 @@ export function buildCatalog(
       fieldRefs: b.fieldRefs,
       example: b.examples[0]?.props,
       createdAt: b.createdAt,
+      ...(promotedTo(b.id, b.version) && { promotedTo: promotedTo(b.id, b.version) }),
     })),
     fields: allFields(),
     schemas: {

@@ -279,7 +279,13 @@ server.registerTool(
 
 server.registerTool(
   "list_sandbox_blocks",
-  { title: "List sandbox blocks", description: "Saved sandbox blocks (newest version of each: inputs, props schema, examples) and the widgets that use them.", inputSchema: {} },
+  {
+    title: "List sandbox blocks",
+    description:
+      "Saved sandbox blocks (newest version of each: inputs, props schema, examples) and the widgets that use them. " +
+      "`promotedTo` = that version is in the block catalog now (use that block id); `promotions` = catalog blocks promoted from some of its versions.",
+    inputSchema: {},
+  },
   async () => call(() => portal.get("/api/sandbox-blocks")),
 )
 
@@ -287,7 +293,9 @@ server.registerTool(
   "get_sandbox_block",
   {
     title: "Get a sandbox block",
-    description: "One sandbox block with its source code: the newest version and the list of versions, or one version when `version` is given.",
+    description:
+      "One sandbox block with its source code: the newest version and the list of versions, or one version when `version` is given. " +
+      "Versions with `promotedTo` were promoted to that catalog block (widgets switch to it by themselves). Start of a promotion: get_prompt('build-block', { id }).",
     inputSchema: { id: z.string(), version: z.number().int().min(1).optional() },
   },
   async ({ id, version }) => call(() => portal.get(`/api/sandbox-blocks/${encodeURIComponent(id)}${version ? `/${version}` : ""}`)),
@@ -298,7 +306,7 @@ server.registerTool(
   {
     title: "Delete a sandbox block or one version",
     description:
-      "With `version`: delete that version (refused while a widget uses it; its number is never reused). " +
+      "With `version`: delete that version (refused while a widget uses it — also a catalog widget promoted from it, which keeps it as `origin` for a revert; its number is never reused). " +
       "Without: delete the block with all versions (refused while widgets use it unless `force`).",
     inputSchema: { id: z.string(), version: z.number().int().min(1).optional(), force: z.boolean().optional() },
   },
