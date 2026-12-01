@@ -149,6 +149,9 @@ importers:
       eslint:
         specifier: ^10
         version: 10.15.0(jiti@2.7.0)
+      playwright-core:
+        specifier: ^1.59.0
+        version: 1.65.1
       typescript:
         specifier: ^5
         version: 5.9.3
