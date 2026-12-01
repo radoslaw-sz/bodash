@@ -66,10 +66,20 @@ export function WidgetFrame({ widget, block, data, shape = "list", rows, error, 
     else if (!blockShapes(block.manifest).includes(shape))
       body = <Problem>Widget needs updating — block “{block.manifest.id}” renders {blockShapes(block.manifest).join(" / ")} data, its source produces {shape}</Problem>
     else if (wrongKind) body = <Problem>Block “{block.manifest.id}” does not accept “{wrongKind.kind}” entities</Problem>
-    else
+    else {
+      // A filter over the newest page only: the rows shown are not every match — say so where it is read, not only in a tooltip.
+      // (KPIs already show "N+".)
+      const kpi = block.manifest.id === "stat" || block.manifest.id === "stat-row"
+      const partial = truncated && !kpi && shape !== "series" && !widget.source?.range && !!widget.source?.transform?.where?.length
       body = (
-        <block.Component widget={widget} data={data} shape={shape} rows={(rows ?? data) as Record<string, unknown>[]} props={parsed.data} truncated={truncated} />
+        <>
+          <block.Component widget={widget} data={data} shape={shape} rows={(rows ?? data) as Record<string, unknown>[]} props={parsed.data} truncated={truncated} />
+          {partial && (
+            <p className="mt-2 text-xs text-muted-foreground">Filtered from the newest items only — there are more. Add a time range to the source for complete results.</p>
+          )}
+        </>
       )
+    }
   }
 
   // KPIs carry their own caption: no card header (stat-row keeps one when the widget has a title).

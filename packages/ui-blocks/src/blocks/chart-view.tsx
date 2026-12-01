@@ -2,6 +2,8 @@
 
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@bodash/ui/components/chart"
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Pie, PieChart, RadialBar, RadialBarChart, XAxis, YAxis } from "recharts"
+import { Skeleton } from "@bodash/ui/components/skeleton"
+import { useEffect, useState } from "react"
 import { formatText, type Format } from "../formatters"
 
 export interface ChartViewProps {
@@ -19,6 +21,15 @@ export interface ChartViewProps {
 
 /** Pie / radial: one slice per row (category = x), sized by the first series. */
 function CategoryChart({ type, rows, x, series, valueFormat, height, categoryColors = [] }: ChartViewProps) {
+  // Recharts draws polar charts only in the browser: hold the space with a placeholder until then, so the card does not jump.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  if (!mounted)
+    return (
+      <div className="flex w-full items-center justify-center" style={{ height }} aria-busy="true">
+        <Skeleton className="aspect-square h-3/4 rounded-full" />
+      </div>
+    )
   const metric = series[0]!
   const key = (i: number) => `c${i}`
   const config: ChartConfig = Object.fromEntries(rows.map((r, i) => [key(i), { label: formatText(r[x.field], x.format), color: categoryColors[i] }]))

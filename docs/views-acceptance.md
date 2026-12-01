@@ -122,3 +122,8 @@ Chart series and badges take semantic tones that map onto theme variables (`--su
 | `note` | — | static text |
 
 Every block lives in `packages/ui-blocks/src/blocks/<id>.block.tsx` with examples. These drive its snapshot test, its catalog preview and the example in the AI prompt. A block that the catalog cannot express is added with the `build-block` prompt.
+
+## Backlog
+
+- **GitHub CI checks through GraphQL (`statusCheckRollup`).** `checks` is one REST request per shown PR (N+1). A table of 20 PRs costs 20 requests on a cold cache, and 50 when a transform filters by checks. A single GraphQL query returns the PRs together with `statusCheckRollup`, which makes it the cheapest large saving of API quota. It fits the existing `Connector.enrich` contract (one batched call per connection instead of one per row). docs/SCOPE.md already keeps the query shape open for GraphQL.
+- **Filters without a range read only the newest page.** A plain `where` (e.g. `status in [failure]`) without a range filters the newest page only. Widgets say so under the rows and the create-view prompt tells the AI to add a range for complete results. If users still trip over it, consider a default range for filtered lists.
