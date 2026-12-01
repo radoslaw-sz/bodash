@@ -122,3 +122,23 @@ describe("shapeOf / validateTransform", () => {
     expect(errs({ groupBy: { field: "author" }, aggregate: [{ op: "count", as: "n" }], sort: "-title" })).toMatch(/not an output field/)
   })
 })
+
+import { cachePolicy, cacheState, stableKey, ttlMs } from "./cache-policy"
+
+describe("cache policy", () => {
+  it("parses ttls", () => {
+    expect(ttlMs("30s")).toBe(30_000)
+    expect(ttlMs("5m")).toBe(300_000)
+    expect(() => ttlMs("5d")).toThrow()
+  })
+  it("classifies entries as fresh, stale or expired", () => {
+    const p = cachePolicy("5m")
+    expect(cacheState(undefined, NOW, p)).toBe("expired")
+    expect(cacheState(NOW - 60_000, NOW, p)).toBe("fresh")
+    expect(cacheState(NOW - 10 * 60_000, NOW, p)).toBe("stale")
+    expect(cacheState(NOW - 2 * 3_600_000, NOW, p)).toBe("expired")
+  })
+  it("builds keys independent of key order", () => {
+    expect(stableKey({ b: 1, a: { d: 2, c: [1, { f: 1, e: 2 }] } })).toBe(stableKey({ a: { c: [1, { e: 2, f: 1 }], d: 2 }, b: 1 }))
+  })
+})

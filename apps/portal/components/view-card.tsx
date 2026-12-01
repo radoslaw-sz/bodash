@@ -5,6 +5,7 @@ import { Button } from "@bodash/ui/components/button"
 import { Card } from "@bodash/ui/components/card"
 import { WidgetFrame } from "@bodash/ui-blocks"
 import { pinCard, unpinCard } from "@/app/actions"
+import { Freshness, freshnessOf } from "@/components/freshness"
 import type { ResolvedCard } from "@/lib/gateway"
 import { blocks } from "@/lib/plugins"
 
@@ -30,6 +31,7 @@ export function ViewCard({
   const repos = new Set(shown.flatMap((r) => r.repos?.map((x) => x.name) ?? []))
   const warnings = [...new Set(shown.flatMap((r) => r.warnings?.map((w) => w.message) ?? []))]
   const label = mode === "dashboard" ? view.title : (card.title ?? "Main card")
+  const fresh = freshnessOf(shown)
   return (
     <Card className="@container h-full gap-0 py-0">
       <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
@@ -51,6 +53,9 @@ export function ViewCard({
             {repos.size === 1 ? [...repos][0] : `${repos.size} repos`}
           </span>
         )}
+        <span className="hidden @xs:inline">
+          <Freshness {...fresh} />
+        </span>
         {warnings.length > 0 && (
           <span className="shrink-0" title={warnings.join("\n")} aria-label={warnings.join("; ")}>
             <TriangleAlert className="size-3.5 text-warning" />

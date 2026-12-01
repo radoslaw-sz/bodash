@@ -61,6 +61,8 @@ export interface ConnectorManifest {
    * `<connector id>:<name>`; `bind[name]` turns picked values into params.
    */
   dimensions?: NativeDimension[]
+  /** How long fetched data stays fresh (stale-while-revalidate after that), e.g. '5m'. Widgets may override with source.refresh.ttl. */
+  cache?: { ttl?: string }
   /** Views the Portal can propose right after the connector is set up. Without scope: the user picks repositories when adding. */
   templates?: ViewSpecInput[]
 }
