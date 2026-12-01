@@ -54,6 +54,28 @@ const fieldList = (catalog: Catalog) =>
 const blockList = (catalog: Catalog) =>
   json(catalog.blocks.map((b) => ({ id: b.id, accepts: b.accepts, shapes: b.shapes, description: b.description, props: b.propsSchema })))
 
+/** ViewSpec in brief — the full JSON schema travels with the create_view / update_view tools (and list_catalog). */
+const VIEW_OUTLINE = `## ViewSpec (outline; the \`create_view\` tool carries the full JSON schema)
+\`\`\`
+{
+  id: "kebab-case", title, description?,
+  scope?: { repo?: "*" | [repository ids], connection?: "*" | [ids], "<connector>:<dimension>"?: "*" | [ids] },
+  widgets: [{
+    id, title?, block: "<block id>", layout?: { w: 1-12 },
+    source?: {
+      connector, resource, params?: { key: "value" },   // filters only; repo / project come from scope
+      scope?: { ... },                                   // replaces the view's scope per dimension
+      range?: { field?, last? | since?, until? },
+      transform?: { where?, groupBy?, aggregate?, sort?, limit? },
+      refresh?: { ttl: "5m" }                            // how long data stays fresh (default per connector)
+    },
+    props?: { ...the block's props },
+    requires?: ["<capability>"]
+  }],
+  cards?: [{ id: "kebab-case", title?, widgets: [1-3 compact widgets], size?: { w: 1-12, h: 1-12 } }]
+}
+\`\`\``
+
 const DATA_RULES = `## Shaping data (range, transform)
 A widget's \`source\` can narrow and reshape its data before the block renders it — the Portal runs this server side on every open, so the view stays live. Never put data into a spec, only the recipe.
 - \`range\`: time window on one date field — \`{ "last": "30d" }\` (whole days incl. today) or \`{ "since": "-7d", "until": "now" }\`; \`field\` picks the date field (default: the one marked "range default" below, e.g. \`{ "field": "updatedAt", "last": "7d" }\` = PRs active this week). \`where\` bounds on that field narrow what is fetched too (createdAt lt '-3d' → only PRs older than 3 days are paged, oldest first). With a range (or a transform) connectors page through everything inside it (capped; the widget then warns "truncated"); without one only the newest page (~30 items) is read. Prefer short ranges — every page costs API quota.
@@ -234,8 +256,7 @@ ${DATA_RULES}
 
 Entities carry \`refs\` (e.g. JIRA keys in commit messages, commit SHAs on deployments); use them to relate data across connectors.
 
-## ViewSpec JSON schema
-${json(catalog.schemas.viewSpec)}
+${VIEW_OUTLINE}
 
 ## Blocks
 ${blockList(catalog)}
