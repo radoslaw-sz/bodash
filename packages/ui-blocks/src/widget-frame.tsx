@@ -11,6 +11,8 @@ export interface WidgetFrameProps {
   shape?: Shape
   rows?: unknown[]
   error?: string
+  /** The saved widget no longer fits (e.g. a field it uses is gone) — what to fix. */
+  needsUpdate?: string[]
   /** The source had more than one page — passed to the block (stat cards show "30+"). */
   truncated?: boolean
   /** e.g. "mock" badge, connector name */
@@ -37,12 +39,23 @@ function Problem({ children }: { children: React.ReactNode }) {
 }
 
 /** Renders one ViewSpec widget: card chrome + block, with validation of props and data. */
-export function WidgetFrame({ widget, block, data, shape = "list", rows, error, truncated, meta, variant = "full" }: WidgetFrameProps) {
+export function WidgetFrame({ widget, block, data, shape = "list", rows, error, needsUpdate, truncated, meta, variant = "full" }: WidgetFrameProps) {
   const w = widget.layout?.w ?? block?.manifest.defaultWidth ?? 6
   let body: React.ReactNode
 
   if (!block) {
     body = <Problem>Unknown block “{widget.block}”</Problem>
+  } else if (needsUpdate?.length) {
+    body = (
+      <Problem>
+        Widget needs updating — ask the AI to fix it (get_view → update_view):
+        {needsUpdate.map((e) => (
+          <span key={e} className="mt-1 block">
+            • {e}
+          </span>
+        ))}
+      </Problem>
+    )
   } else if (error) {
     body = <Problem>{error}</Problem>
   } else {

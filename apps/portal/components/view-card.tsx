@@ -95,7 +95,7 @@ export function ViewCard({
       </div>
       <div className="@container min-h-0 flex-1 overflow-auto p-3">
         <div className="grid grid-cols-12 gap-3">
-          {shown.map(({ widget, data, shape, rows, error, truncated }) => (
+          {shown.map(({ widget, data, shape, rows, error, needsUpdate, truncated }) => (
             <WidgetFrame
               key={widget.id}
               widget={widget}
@@ -104,6 +104,7 @@ export function ViewCard({
               shape={shape}
               rows={rows}
               error={error}
+              needsUpdate={needsUpdate}
               truncated={truncated}
               variant="compact"
             />
