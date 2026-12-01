@@ -33,6 +33,10 @@ export const WidgetSchema = z.object({
   title: z.string().optional(),
   block: z.string().describe("Block id from the catalog, e.g. 'commit-list'"),
   source: DataSourceSchema.optional(),
+  sources: z
+    .record(z.string().regex(/^[a-z][a-zA-Z0-9]*$/, "input name: camelCase identifier"), DataSourceSchema)
+    .optional()
+    .describe("Extra named data sources, only for blocks that declare more inputs (sandbox blocks): sources[name] feeds the block's input `name`; `source` feeds `main`."),
   props: z.record(z.string(), z.unknown()).optional(),
   requires: z
     .array(z.string())
@@ -95,7 +99,7 @@ export type ViewSpecInput = z.input<typeof ViewSpecSchema>
 
 /** Connector ids a view needs, in first-use order — derived from its widgets' data sources. */
 export function requiredConnectors(view: Pick<ViewSpecInput, "widgets">): string[] {
-  return [...new Set(view.widgets.flatMap((w) => (w.source ? [w.source.connector] : [])))]
+  return [...new Set(view.widgets.flatMap((w) => [...(w.source ? [w.source.connector] : []), ...Object.values(w.sources ?? {}).map((s) => s.connector)]))]
 }
 
 /** Id of the card derived from a view without `cards` (and of migrated single `card`s). */
