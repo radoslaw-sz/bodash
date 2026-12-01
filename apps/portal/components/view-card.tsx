@@ -49,14 +49,16 @@ export function ViewCard({
           )}
           {mode === "dashboard" && card.title && <span className="truncate text-muted-foreground">· {card.title}</span>}
         </div>
-        {repos.size > 0 && (
-          <span className="hidden shrink-0 font-mono text-[10px] text-muted-foreground @sm:inline" title={[...repos].join(", ")}>
-            {repos.size === 1 ? [...repos][0] : `${repos.size} repos`}
+        {(repos.size > 0 || fresh.fetchedAt !== undefined) && (
+          <span className="hidden items-baseline gap-1.5 text-[10px] leading-none @xs:inline-flex">
+            {repos.size > 0 && (
+              <span className="hidden shrink-0 font-mono text-muted-foreground @sm:inline" title={[...repos].join(", ")}>
+                {repos.size === 1 ? [...repos][0] : `${repos.size} repos`}
+              </span>
+            )}
+            <Freshness {...fresh} />
           </span>
         )}
-        <span className="hidden @xs:inline">
-          <Freshness {...fresh} />
-        </span>
         {warnings.length > 0 && (
           <span className="shrink-0" title={warnings.join("\n")} aria-label={warnings.join("; ")}>
             <TriangleAlert className="size-3.5 text-warning" />
