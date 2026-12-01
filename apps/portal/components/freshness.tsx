@@ -9,7 +9,7 @@ export function Freshness({ fetchedAt, stale }: { fetchedAt?: number; stale?: bo
   if (fetchedAt === undefined) return null
   const at = new Date(fetchedAt).toISOString()
   return (
-    <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums" title={`Data fetched ${at}`}>
+    <span className="shrink-0 text-[10px] leading-none text-muted-foreground tabular-nums" title={`Data fetched ${at}`}>
       {stale ? "refreshing…" : `updated ${timeAgo(at)}`}
       {stale && <RefreshWhileWaiting intervalMs={4000} />}
     </span>
