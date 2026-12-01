@@ -50,7 +50,7 @@ export const RangeSchema = z
   })
   .refine((r) => !(r.last && r.since), "Use either 'last' or 'since', not both")
   .describe(
-    "Time window of the data on one date field (`field`, default: the entity's time field). The connector fetches every page inside it; without a range (or transform) only the newest page is fetched.",
+    "Time window of the data on one date field (`field`, default: the entity's time field). The connector fetches every page inside it; without a range, a where bound on its field or groupBy / aggregate only the newest page is fetched.",
   )
 
 export type Range = z.infer<typeof RangeSchema>

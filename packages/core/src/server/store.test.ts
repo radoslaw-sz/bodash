@@ -32,3 +32,17 @@ describe("store writes", () => {
     expect(await mode(path.join(dir, "config.json"))).toBe(0o600)
   })
 })
+
+describe("views migration", () => {
+  it("rewrites an older views.json once, keeping a copy", async () => {
+    const { listViews } = await import("./store")
+    const old = { version: 2, views: [{ id: "v", title: "t", widgets: [{ id: "a", block: "commit-list", source: { connector: "github", resource: "commits" } }] }] }
+    await writeFile(path.join(dir, "views.json"), JSON.stringify(old))
+    const views = await listViews()
+    expect(views[0]!.widgets[0]!.block).toBe("list")
+    const { readFile } = await import("node:fs/promises")
+    expect(JSON.parse(await readFile(path.join(dir, "views.json"), "utf8")).version).toBe(3)
+    expect(JSON.parse(await readFile(path.join(dir, "views.v2.json"), "utf8"))).toEqual(old)
+    expect((await readdir(dir)).sort()).toEqual(["views.json", "views.v2.json"])
+  })
+})

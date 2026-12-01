@@ -76,7 +76,8 @@ async function writeJson(file: string, value: unknown, mode?: number): Promise<v
 
 // ---- views ---------------------------------------------------------------
 
-export const VIEWS_VERSION = 2
+/** 3: the per-entity blocks (stat-card, commit-list, …) became generic ones — `migrateBlock`. */
+export const VIEWS_VERSION = 3
 
 const ViewsFileSchema = z.object({ version: z.number().optional(), views: z.array(z.preprocess(migrateViewInput, ViewSpecSchema)) })
 
@@ -93,12 +94,19 @@ export async function hasViewsFile(): Promise<boolean> {
   return existsSync(path.join(dataDir(), "views.json"))
 }
 
-/** Views, migrated on read; an older file is rewritten once at the current version. */
+/**
+ * Views, migrated on read; an older file is rewritten once at the current
+ * version, after a copy of the old one (`views.v<N>.json`, kept if present).
+ */
 export async function listViews(): Promise<ViewSpec[]> {
   const raw = await readRaw("views.json")
   if (raw === undefined) return []
   const { version, views } = ViewsFileSchema.parse(raw)
-  if (version !== VIEWS_VERSION) await writeViews(views)
+  if (version !== VIEWS_VERSION) {
+    const backup = path.join(dataDir(), `views.v${version ?? 1}.json`)
+    if (!existsSync(backup)) await writeFileAtomic(backup, JSON.stringify(raw, null, 2) + "\n")
+    await writeViews(views)
+  }
   return views
 }
 

@@ -800,7 +800,9 @@ async function computeSource(source: DataSource, scope: Scope, repos: Repository
   const range = resolveRange(source.range, now)
   // The window and paging order follow from range + where, so a page cap drops the rows the widget needs least.
   const plan = fetchPlan(kind, source, now)
-  const all = !!(source.range || source.transform)
+  // Every page (up to the cap) only when the result depends on all of them: a range, a time bound from where, or groupBy / aggregate.
+  // A plain filter (status in [failure]) reads the newest page, like a list would, and says "N+" when there is more.
+  const all = !!(source.range || plan.range.since || plan.range.until || source.transform?.groupBy || source.transform?.aggregate)
   const fetched = await fetchScoped(source, scope, repos, {
     sample: opts.sample,
     range: plan.range,
