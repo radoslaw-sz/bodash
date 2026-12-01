@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./theme.css";
+@import "./paper.css";
 
 @source "../../../../apps/**/*.{ts,tsx}";
 @source "../../../ui-blocks/src/**/*.{ts,tsx}";

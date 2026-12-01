@@ -12,6 +12,7 @@ import {
 } from "@bodash/ui/components/sidebar"
 import { Logo } from "@bodash/ui/components/logo"
 import { NavItem } from "@/components/nav-item"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { getCatalog, listViews, viewRequirements } from "@/lib/gateway"
 
 export async function AppSidebar() {
@@ -20,9 +21,12 @@ export async function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader>
-        <Link href="/" className="px-2 py-1.5">
-          <Logo tagline="AI-configured dashboard" />
-        </Link>
+        <div className="flex items-center justify-between gap-1 pr-0.5">
+          <Link href="/" className="min-w-0 px-2 py-1.5">
+            <Logo tagline="AI-configured dashboard" />
+          </Link>
+          <ThemeToggle />
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
