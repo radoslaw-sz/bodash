@@ -24,7 +24,9 @@ describe.each(builtinBlocks.map((b) => [b.manifest.id, b] as const))("%s", (_, b
     expect(blockShapes(block.manifest)).toContain(shape)
     const props = block.manifest.props.safeParse(example.props)
     expect(props.success, props.success ? "" : props.error.message).toBe(true)
-    const fields = new Set(example.rows.flatMap((r) => Object.keys(r)))
+    // grouped rows are { key, items }: item fields count too
+    const records = shape === "grouped" ? example.rows.flatMap((r) => [r, ...((r.items as Record<string, unknown>[]) ?? [])]) : example.rows
+    const fields = new Set(records.flatMap((r) => Object.keys(r)))
     for (const ref of block.manifest.fieldRefs?.(props.data) ?? []) expect(fields, `field "${ref}"`).toContain(ref)
     const html = renderToStaticMarkup(
       <block.Component

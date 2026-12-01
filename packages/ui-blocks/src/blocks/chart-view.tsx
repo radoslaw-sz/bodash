@@ -1,11 +1,11 @@
 "use client"
 
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@bodash/ui/components/chart"
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, LineChart, Pie, PieChart, RadialBar, RadialBarChart, XAxis, YAxis } from "recharts"
 import { formatText, type Format } from "../formatters"
 
 export interface ChartViewProps {
-  type: "bar" | "line" | "area"
+  type: "bar" | "line" | "area" | "pie" | "radial"
   rows: Record<string, unknown>[]
   x: { field: string; format: Format }
   series: { field: string; label: string; color: string }[]
@@ -13,10 +13,55 @@ export interface ChartViewProps {
   valueFormat: Format
   stacked: boolean
   height: number
+  /** pie / radial: one colour per category (x value), in row order. */
+  categoryColors?: string[]
+}
+
+/** Pie / radial: one slice per row (category = x), sized by the first series. */
+function CategoryChart({ type, rows, x, series, valueFormat, height, categoryColors = [] }: ChartViewProps) {
+  const metric = series[0]!
+  const key = (i: number) => `c${i}`
+  const config: ChartConfig = Object.fromEntries(rows.map((r, i) => [key(i), { label: formatText(r[x.field], x.format), color: categoryColors[i] }]))
+  const data = rows.map((r, i) => ({ category: key(i), value: Number(r[metric.field]) || 0, fill: `var(--color-${key(i)})` }))
+  const tooltip = (
+    <ChartTooltip
+      content={
+        <ChartTooltipContent
+          nameKey="category"
+          hideLabel
+          formatter={(v, name) => (
+            <div className="flex w-full items-center justify-between gap-3">
+              <span className="text-muted-foreground">{config[String(name)]?.label ?? name}</span>
+              <span className="font-mono font-medium tabular-nums">{formatText(v, valueFormat)}</span>
+            </div>
+          )}
+        />
+      }
+    />
+  )
+  return (
+    <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
+      {type === "pie" ? (
+        <PieChart accessibilityLayer>
+          {tooltip}
+          <Pie isAnimationActive={false} data={data} dataKey="value" nameKey="category" innerRadius="55%" strokeWidth={2} />
+          <ChartLegend content={<ChartLegendContent nameKey="category" />} />
+        </PieChart>
+      ) : (
+        <RadialBarChart data={data} innerRadius="30%" outerRadius="100%" accessibilityLayer>
+          {tooltip}
+          <RadialBar isAnimationActive={false} dataKey="value" background cornerRadius={4} />
+          <ChartLegend content={<ChartLegendContent nameKey="category" />} />
+        </RadialBarChart>
+      )}
+    </ChartContainer>
+  )
 }
 
 /** Client side of the `chart` block: shadcn ChartContainer + the matching Recharts chart. */
-export function ChartView({ type, rows, x, series, valueFormat, stacked, height }: ChartViewProps) {
+export function ChartView(props: ChartViewProps) {
+  const { type, rows, x, series, valueFormat, stacked, height } = props
+  if (type === "pie" || type === "radial") return <CategoryChart {...props} />
   // Series keys go into CSS variables (--color-<key>), so they must be plain identifiers.
   const key = (i: number) => `s${i}`
   const config: ChartConfig = Object.fromEntries(series.map((s, i) => [key(i), { label: s.label, color: s.color }]))
