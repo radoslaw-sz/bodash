@@ -56,6 +56,7 @@ import {
   type EntityKind,
   applyTransform,
   blockFieldRefs,
+  exampleInputs,
   blockShapes,
   filterRange,
   outputFields,
@@ -1242,7 +1243,15 @@ export async function blockExamples(_catalog?: Catalog): Promise<BlockExample[]>
     return {
       blockId: id,
       template: template && { id: template.id, title: template.title },
-      resolved: { widget, data: shape === "list" ? (example.rows as unknown as Entity[]) : [], shape, rows: example.rows, truncated: example.truncated, mode: "mock" },
+      resolved: {
+        widget,
+        data: shape === "list" ? (example.rows as unknown as Entity[]) : [],
+        shape,
+        rows: example.rows,
+        truncated: example.truncated,
+        mode: "mock",
+        ...(b.manifest.inputs && { inputs: exampleInputs(example) }),
+      },
     }
   })
 }
