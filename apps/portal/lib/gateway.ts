@@ -70,7 +70,7 @@ import {
 import * as store from "@bodash/core/server"
 import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
-import { cached, invalidate } from "./source-cache"
+import { fetchCache, invalidate, widgetCache } from "./source-cache"
 import { blocks, connectors } from "./plugins"
 
 /**
@@ -719,19 +719,50 @@ export async function readSource(
 ): Promise<SourceData> {
   const connector = connectors.require(source.connector)
   const connections = opts.sample ? [] : await store.listConnections(source.connector)
-  // Everything that changes the result is in the key: the recipe, the scope, the repositories' bindings and the credentials they read through.
+  // Everything that changes the result is in the keys: the scope, the repositories' bindings and the credentials they read
+  // through (as a hash only), plus the recipe (L1) or the fetch plan (L2).
   const { refresh, ...recipe } = source
-  const key = stableKey({
-    recipe,
+  const base = {
     scope,
     sample: !!opts.sample,
-    limit: opts.limit,
     repos: repos.map((r) => [r.id, r.bindings]),
     connections: connections.map((c) => [c.id, credentialsHash(c.credentials)]),
+  }
+  const caching: SourceCaching = { base, policy: cachePolicy(refresh?.ttl ?? connector.manifest.cache?.ttl), tags: opts.tags ?? [], force: opts.force }
+  const hit = await widgetCache.cached(stableKey({ ...base, recipe, limit: opts.limit }), caching.policy, () => computeSource(source, scope, repos, opts, caching), {
+    tags: caching.tags,
+    force: opts.force,
   })
-  const policy = cachePolicy(refresh?.ttl ?? connector.manifest.cache?.ttl)
-  const hit = await cached(key, policy, () => computeSource(source, scope, repos, opts), { tags: opts.tags, force: opts.force })
   return { ...hit.value, fetchedAt: hit.fetchedAt, stale: hit.stale }
+}
+
+interface SourceCaching {
+  base: Record<string, unknown>
+  policy: ReturnType<typeof cachePolicy>
+  tags: string[]
+  force?: boolean
+}
+
+/**
+ * fetchScoped through the shared fetch cache (L2): widgets whose fetch plan
+ * is the same (connector, resource, params, scope, range and time bounds,
+ * order, pages) share one fetch — also while it is still running. Raw
+ * range / where specs are keyed, not resolved times, so relative bounds
+ * ("-3d") match across widgets.
+ */
+async function fetchShared(source: DataSource, scope: Scope, repos: Repository[], plan: Parameters<typeof fetchScoped>[3], caching: SourceCaching, timeField?: string) {
+  const bounds = timeField ? (source.transform?.where ?? []).filter((w) => w.field === timeField) : []
+  const key = stableKey({
+    ...caching.base,
+    connector: source.connector,
+    resource: source.resource,
+    params: source.params ?? {},
+    range: source.range ?? null,
+    bounds,
+    order: plan?.order ?? "desc",
+    pages: plan?.hint?.pages ?? "first",
+  })
+  return (await fetchCache.cached(key, caching.policy, () => fetchScoped(source, scope, repos, plan), { tags: caching.tags, force: caching.force })).value
 }
 
 /** Rows enriched before the transform when it filters / groups / sorts by an enriched field (one request per row). */
@@ -790,11 +821,17 @@ async function enrichRows(connectorId: string, resource: string, rows: Entity[],
 /** Drops the cached data of a view's sources — the next render fetches again. */
 export const invalidateView = (viewId: string) => invalidate(`view:${viewId}`)
 
-async function computeSource(source: DataSource, scope: Scope, repos: Repository[], opts: { sample?: boolean; limit?: number }): Promise<Omit<SourceData, "fetchedAt" | "stale">> {
+async function computeSource(
+  source: DataSource,
+  scope: Scope,
+  repos: Repository[],
+  opts: { sample?: boolean; limit?: number },
+  caching: SourceCaching,
+): Promise<Omit<SourceData, "fetchedAt" | "stale">> {
   const now = Date.now()
   const kind = connectors.require(source.connector).manifest.resources.find((r) => r.id === source.resource)?.entity
   if (!kind) {
-    const fetched = await fetchScoped(source, scope, repos, { sample: opts.sample })
+    const fetched = await fetchShared(source, scope, repos, { sample: opts.sample }, caching)
     return { ...fetched, shape: "list", rows: fetched.data, recordCount: fetched.data.length }
   }
   const range = resolveRange(source.range, now)
@@ -803,12 +840,14 @@ async function computeSource(source: DataSource, scope: Scope, repos: Repository
   // Every page (up to the cap) only when the result depends on all of them: a range, a time bound from where, or groupBy / aggregate.
   // A plain filter (status in [failure]) reads the newest page, like a list would, and says "N+" when there is more.
   const all = !!(source.range || plan.range.since || plan.range.until || source.transform?.groupBy || source.transform?.aggregate)
-  const fetched = await fetchScoped(source, scope, repos, {
-    sample: opts.sample,
-    range: plan.range,
-    order: plan.order,
-    hint: { limit: source.transform?.limit ?? opts.limit, pages: all ? "all" : "first" },
-  })
+  const fetched = await fetchShared(
+    source,
+    scope,
+    repos,
+    { sample: opts.sample, range: plan.range, order: plan.order, hint: { limit: source.transform?.limit ?? opts.limit, pages: all ? "all" : "first" } },
+    caching,
+    plan.range.field,
+  )
   let inRange = filterRange(fetched.data, rangeField(kind, source.range), range)
   const recordCount = inRange.length
   const warnings = [...fetched.warnings]
