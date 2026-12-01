@@ -171,3 +171,16 @@ describe("validateSource", () => {
     expect(validateSource("pull-request", { range: { field: "nope", last: "7d" } }).join()).toMatch(/unknown field/)
   })
 })
+
+import { buildCatalog } from "./catalog"
+import { getPrompt } from "./prompts"
+
+describe("create-view prompt", () => {
+  it("outlines the ViewSpec instead of embedding its JSON schema", () => {
+    const catalog = buildCatalog([], [], () => "not-connected")
+    const text = getPrompt("create-view")!.render({ catalog, scans: [], discovery: { connectors: [] } as never, repositories: [], dismissedViews: [], portalUrl: "http://x", args: {} })
+    expect(text).toContain("## ViewSpec (outline")
+    expect(text).not.toContain('"$schema"')
+    expect(text.length).toBeLessThan(15_000)
+  })
+})
