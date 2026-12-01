@@ -46,6 +46,10 @@ export const WidgetSchema = z.object({
     .object({ w: z.number().int().min(1).max(12).default(6) })
     .optional()
     .describe("Width in a 12-column grid"),
+  origin: z
+    .object({ blockId: z.string(), version: z.number().int().min(1) })
+    .optional()
+    .describe("Set by the Portal: the sandbox block version this widget was promoted from. Keep it as is."),
 })
 
 export const CardSizeSchema = z.object({

@@ -243,7 +243,7 @@ export const FrameMessageSchema = z.discriminatedUnion("type", [
 ])
 export type FrameMessage = z.infer<typeof FrameMessageSchema>
 
-/** Body of POST /api/sandbox/query. */
+/** Body of POST /api/blocks/query (and /api/sandbox/query). */
 export const SandboxQuerySchema = z.object({
   viewId: z.string(),
   widgetId: z.string(),
@@ -264,7 +264,21 @@ export function authorizeSandboxQuery(
   query: Pick<SandboxQuery, "input" | "range">,
   now: number = Date.now(),
 ): { source: DataSource } | { status: 403 | 422; errors: string[] } {
-  if (!widget || widget.block !== SANDBOX_BLOCK) return { status: 403, errors: ["not a sandbox widget of this view"] }
+  return authorizeInputQuery(widget, query, (block) => block === SANDBOX_BLOCK, now)
+}
+
+/**
+ * `authorizeSandboxQuery` for any block: `canQuery(block)` says whether the
+ * widget's block may re-read its inputs (sandbox blocks, catalog blocks with
+ * `query: true`). Same rules otherwise: own input, range ≤ `queryRangeDays`.
+ */
+export function authorizeInputQuery(
+  widget: Widget | undefined,
+  query: Pick<SandboxQuery, "input" | "range">,
+  canQuery: (block: string) => boolean,
+  now: number = Date.now(),
+): { source: DataSource } | { status: 403 | 422; errors: string[] } {
+  if (!widget || !canQuery(widget.block)) return { status: 403, errors: ["not a widget of this view that may query its inputs"] }
   const source = widgetSources(widget).find(([name]) => name === query.input)?.[1]
   if (!source) return { status: 403, errors: [`input "${query.input}" is not one of this widget's sources (${widgetSources(widget).map(([n]) => n).join(", ") || "none"})`] }
   const errors = checkQueryRange(query.range, now)

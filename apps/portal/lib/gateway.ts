@@ -55,6 +55,7 @@ import {
   type Shape,
   type EntityKind,
   applyTransform,
+  blockFieldRefs,
   blockShapes,
   filterRange,
   outputFields,
@@ -68,6 +69,7 @@ import {
   stableKey,
   authorizeSandboxQuery,
   SANDBOX_BLOCK,
+  MAIN_INPUT,
   summarizeSandboxBlock,
   widgetSources,
   type Range,
@@ -486,7 +488,7 @@ export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): stri
     errors.push(`block "${w.block}" does not accept "${r.entity}"`)
   else if (block.manifest.fieldRefs && props?.success && !sourceErrors.length) {
     const fields = outputFields(r.entity, w.source.transform).map((f) => f.name)
-    for (const ref of new Set(block.manifest.fieldRefs(props.data)))
+    for (const ref of blockFieldRefs(block.manifest.fieldRefs(props.data)).get(MAIN_INPUT) ?? [])
       if (!fields.includes(ref)) errors.push(`props refer to field "${ref}", which the data does not have (fields: ${fields.join(", ")})`)
   }
   return errors

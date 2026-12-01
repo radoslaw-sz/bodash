@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { authorizeSandboxQuery, checkQueryRange, resolvePropsPath, SandboxBlockInputSchema, sandboxFieldRefs, widgetSources } from "./sandbox"
+import { authorizeInputQuery, authorizeSandboxQuery, checkQueryRange, resolvePropsPath, SandboxBlockInputSchema, sandboxFieldRefs, widgetSources } from "./sandbox"
 
 const NOW = Date.parse("2026-12-01T12:00:00Z")
 
@@ -57,5 +57,19 @@ describe("authorizeSandboxQuery", () => {
     const w = { ...widget, source: { ...src, range: { last: "30d", field: "updatedAt" } } }
     const r = authorizeSandboxQuery(w, { input: "main", range: { last: "7d", field: "createdAt" } }, NOW)
     expect(r).toMatchObject({ source: { range: { last: "7d", field: "updatedAt" } } })
+  })
+})
+
+describe("authorizeInputQuery", () => {
+  const src = { connector: "github", resource: "commits", range: { last: "30d" } }
+  const canQuery = (b: string) => b === "sandbox" || b === "commit-heatmap"
+  it("lets a catalog block that queries re-read its own input, with the same limits", () => {
+    const widget = { id: "w", block: "commit-heatmap", source: src, props: {} }
+    expect(authorizeInputQuery(widget, { input: "main", range: { last: "90d" } }, canQuery, NOW)).toEqual({ source: { ...src, range: { last: "90d" } } })
+    expect(authorizeInputQuery(widget, { input: "main", range: { last: "120d" } }, canQuery, NOW)).toMatchObject({ status: 422 })
+    expect(authorizeInputQuery(widget, { input: "deploys", range: { last: "7d" } }, canQuery, NOW)).toMatchObject({ status: 403 })
+  })
+  it("refuses blocks that do not query", () => {
+    expect(authorizeInputQuery({ id: "w", block: "table", source: src }, { input: "main", range: { last: "7d" } }, canQuery, NOW)).toMatchObject({ status: 403 })
   })
 })
