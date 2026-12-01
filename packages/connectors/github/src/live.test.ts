@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fetchPullRequests, ghList, type GithubCtx } from "./live"
+import { enrichPullRequests, fetchPullRequests, ghList, type GithubCtx } from "./live"
 
 /** Fake GitHub: `pages` served in order, each with a Link to the next; records the URLs requested. */
 function fakeHttp(pages: unknown[][]) {
@@ -51,5 +51,23 @@ describe("fetchPullRequests", () => {
     expect(urls).toHaveLength(2)
     expect(out.data.map((p) => (p as { number: number }).number)).toEqual([1, 2, 3])
     expect(out.truncated).toBe(false)
+  })
+})
+
+describe("enrichPullRequests", () => {
+  it("fetches checks only for open / draft PRs with a head SHA", async () => {
+    const urls: string[] = []
+    const http = async (input: string | URL) => {
+      urls.push(String(input))
+      return new Response(JSON.stringify({ total_count: 1, check_runs: [{ status: "completed", conclusion: "failure" }] }))
+    }
+    const base = { kind: "pull-request" as const, provider: "github", refs: [], title: "t", author: "a", repo: "o/r", branch: "b", createdAt: "", updatedAt: "" }
+    const out = await enrichPullRequests({ token: "t", http }, [
+      { ...base, id: "1", number: 1, state: "open", headSha: "aaa" },
+      { ...base, id: "2", number: 2, state: "merged", headSha: "bbb" },
+      { ...base, id: "3", number: 3, state: "draft" },
+    ])
+    expect(out.map((p) => p.checks)).toEqual(["failing", undefined, undefined])
+    expect(urls).toEqual(["https://api.github.com/repos/o/r/commits/aaa/check-runs?per_page=100"])
   })
 })

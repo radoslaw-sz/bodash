@@ -16,7 +16,7 @@ Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the sta
 | # | View | Source + range | Transform | Shape | Block + props | Status |
 |---|---|---|---|---|---|---|
 | 1 | Commits per day, last 30 days | github/commits, `last: 30d` | groupBy timestamp/day, count as commits | series | `chart` bar, series commits | ✅ |
-| 2 | PRs open longer than 3 days | github/pull-requests `state=open` | where createdAt lt -3d, sort createdAt | list | `table` title(link), author, createdAt, checks | 🔶 see A |
+| 2 | PRs open longer than 3 days | github/pull-requests `state=open` | where createdAt lt -3d, sort createdAt | list | `table` title(link), author, createdAt, checks | ✅ (see A) |
 | 3 | Open PRs by author | github/pull-requests `state=open` | groupBy author, count as prs, sort -prs | series | `table` bucket (Author), prs, or `chart` bar | ✅ |
 | 4 | Failed workflow runs, last 7 days | github/workflow-runs, `last: 7d` | where status eq failure | list | `table` name(link), branch, startedAt, durationSec | ✅ |
 | 5 | Workflow duration over time | github/workflow-runs, `last: 30d` | where status eq success; groupBy startedAt/day; avg durationSec as avg, max durationSec as max | series | `chart` line, valueFormat duration | ✅ |
@@ -30,7 +30,7 @@ Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the sta
 
 Limits:
 
-- **A.** The connector fetches CI `checks` (one request per PR) for the newest PRs, capped at the widget's limit. It cannot know which PRs a later `where` keeps, so for older PRs `checks` is often empty. Fix in stage 2: fetch details after the transform, or use GraphQL `statusCheckRollup` (docs/SCOPE.md). Paging itself is fixed: `where` bounds on the range field narrow the fetch and set its order (`fetchPlan`), so the oldest PRs come first.
+- **A.** Fixed in stage 2. `where` bounds on the range field narrow the fetch and set its order (`fetchPlan`), so the oldest PRs come first. CI `checks` (one request per PR) are fetched after the transform, only for the rows shown (`Connector.enrich`). Old PRs often have no check runs at all, so the column stays empty for them.
 - **B.** Vercel does not page yet (one page of 50, `truncated` shown). Paging and `range` for Vercel are part of stage 2.
 
 ## Example specs

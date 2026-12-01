@@ -727,6 +727,59 @@ export async function readSource(
   return { ...hit.value, fetchedAt: hit.fetchedAt, stale: hit.stale }
 }
 
+/** Rows enriched before the transform when it filters / groups / sorts by an enriched field (one request per row). */
+const ENRICH_BEFORE_TRANSFORM_MAX = 50
+/** Rows enriched after the transform when the widget does not say how many it shows. */
+const DEFAULT_SHOWN = 10
+
+/** Fields a transform reads (where, groupBy, aggregate, sort). */
+function transformFields(t: DataSource["transform"]): Set<string> {
+  const fields = new Set<string>()
+  for (const w of t?.where ?? []) fields.add(w.field)
+  if (t?.groupBy) fields.add(t.groupBy.field)
+  for (const a of t?.aggregate ?? []) {
+    if (a.field) fields.add(a.field)
+    for (const w of a.where ?? []) fields.add(w.field)
+  }
+  if (t?.sort) fields.add(t.sort.replace(/^-/, ""))
+  return fields
+}
+
+/**
+ * Fills a resource's per-item fields (e.g. GitHub CI checks) for these rows,
+ * each group through the connection it was read with. Sample rows (no origin)
+ * are left as they are. Failures become warnings; the rows stay.
+ */
+async function enrichRows(connectorId: string, resource: string, rows: Entity[], fields: string[], warnings: DataWarning[]): Promise<Entity[]> {
+  const connector = connectors.require(connectorId)
+  if (!connector.enrich || !rows.length) return rows
+  const budget = newBudget()
+  const groups = new Map<string, number[]>()
+  rows.forEach((r, i) => {
+    const c = r.origin?.connection
+    if (c) groups.set(c, [...(groups.get(c) ?? []), i])
+  })
+  const out = [...rows]
+  await Promise.all(
+    [...groups].map(async ([connection, idx]) => {
+      const credentials = (await store.getConnection(connection))?.credentials
+      if (!credentials) return
+      try {
+        const done = await connector.enrich!(resource, idx.map((i) => rows[i]!), { credentials, mode: "live", connection, http: connectionHttp(connection, credentials, budget) })
+        done.forEach((e, k) => (out[idx[k]!] = { ...e, origin: rows[idx[k]!]!.origin }))
+      } catch (err) {
+        warnings.push({
+          kind: isQueryBudgetError(err) ? "query-limit" : "fetch-failed",
+          connector: connectorId,
+          connection,
+          message: `${connector.manifest.name}: ${fields.join(", ")} not fetched — ${(err as Error).message}`,
+        })
+      }
+    }),
+  )
+  return out
+}
+
 /** Drops the cached data of a view's sources — the next render fetches again. */
 export const invalidateView = (viewId: string) => invalidate(`view:${viewId}`)
 
@@ -747,10 +800,37 @@ async function computeSource(source: DataSource, scope: Scope, repos: Repository
     order: plan.order,
     hint: { limit: source.transform?.limit ?? opts.limit, pages: all ? "all" : "first" },
   })
-  const inRange = filterRange(fetched.data, rangeField(kind, source.range), range)
-  if (!source.transform) return { ...fetched, data: inRange, shape: "list", rows: inRange, recordCount: inRange.length }
+  let inRange = filterRange(fetched.data, rangeField(kind, source.range), range)
+  const recordCount = inRange.length
+  const warnings = [...fetched.warnings]
+
+  // Per-item fields (N+1) are fetched for the rows that are shown — after the transform — unless the transform itself reads them.
+  const enriched = connectors.require(source.connector).manifest.resources.find((r) => r.id === source.resource)?.enriched ?? []
+  const before = enriched.some((f) => transformFields(source.transform).has(f))
+  if (before) {
+    const head = await enrichRows(source.connector, source.resource, inRange.slice(0, ENRICH_BEFORE_TRANSFORM_MAX), enriched, warnings)
+    if (inRange.length > ENRICH_BEFORE_TRANSFORM_MAX)
+      warnings.push({
+        kind: "query-limit",
+        connector: source.connector,
+        message: `${enriched.join(", ")} fetched for ${ENRICH_BEFORE_TRANSFORM_MAX} of ${inRange.length} records only — the transform uses ${enriched.length === 1 ? "it" : "them"}; narrow the range`,
+      })
+    inRange = [...head, ...inRange.slice(ENRICH_BEFORE_TRANSFORM_MAX)]
+  }
+  const showEnriched = async (list: Entity[]) => {
+    if (before || !enriched.length) return list
+    const shown = opts.limit ?? DEFAULT_SHOWN
+    return [...(await enrichRows(source.connector, source.resource, list.slice(0, shown), enriched, warnings)), ...list.slice(shown)]
+  }
+
+  if (!source.transform) {
+    const data = await showEnriched(inRange)
+    return { ...fetched, warnings, data, shape: "list", rows: data, recordCount }
+  }
   const out = applyTransform(inRange as unknown as Record<string, unknown>[], source.transform, { kind: kind as EntityKind, now, range, defaultSort: `-${TIME_FIELD[kind]}` })
-  return { ...fetched, data: out.shape === "list" ? (out.rows as unknown as Entity[]) : [], shape: out.shape, rows: out.rows, recordCount: inRange.length }
+  if (out.shape !== "list") return { ...fetched, warnings, data: [], shape: out.shape, rows: out.rows, recordCount }
+  const data = await showEnriched(out.rows as unknown as Entity[])
+  return { ...fetched, warnings, data, shape: "list", rows: data, recordCount }
 }
 
 export interface ResolvedWidget {
@@ -790,7 +870,9 @@ export async function resolveWidgets(
       if (!widget.source) return { widget, data: [] }
       const scope = effectiveScope(widget.source.scope, viewScope)
       try {
-        const p = widget.props ?? {}
+        // Props with the block's defaults (e.g. table pageSize 20): how many rows the widget shows.
+        const parsed = blocks.get(widget.block)?.manifest.props.safeParse(widget.props ?? {})
+        const p = (parsed?.success ? parsed.data : widget.props ?? {}) as Record<string, unknown>
         const limit = typeof p.limit === "number" ? p.limit : typeof p.pageSize === "number" ? p.pageSize : undefined
         return { widget, scope, ...(await readSource(widget.source, scope, repos, { sample: opts.sample, limit, tags: view.id ? [`view:${view.id}`] : [] })) }
       } catch (err) {
