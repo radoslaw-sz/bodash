@@ -1,0 +1,4 @@
+{
+  "extends": "@bodash/typescript-config/library.json",
+  "include": ["src"]
+}
