@@ -1,0 +1,90 @@
+/*
+ * Public-site palette, applied only while <html> has .theme-paper.
+ * The original tokens in theme.css stay in place; drop the class to restore them.
+ * Light matches the website. Dark is the same ink / paper / signal family.
+ */
+html.theme-paper {
+  --radius: 0px;
+  --background: #f4f1ea;
+  --foreground: #14181f;
+  --card: #f4f1ea;
+  --card-foreground: #14181f;
+  --popover: #fbf9f4;
+  --popover-foreground: #14181f;
+  --primary: #14181f;
+  --primary-foreground: #f4f1ea;
+  --secondary: #ebe6dc;
+  --secondary-foreground: #14181f;
+  --muted: #ebe6dc;
+  --muted-foreground: #6d675f;
+  --accent: #e6e0d4;
+  --accent-foreground: #14181f;
+  --destructive: #b42318;
+  --success: #2f6b4f;
+  --warning: #a15c12;
+  --info: #3d5a80;
+  --signal: #c4501a;
+  --signal-foreground: #9a3e12;
+  --border: color-mix(in srgb, #14181f 15%, transparent);
+  --input: color-mix(in srgb, #14181f 22%, transparent);
+  --ring: #c4501a;
+  --chart-1: #14181f;
+  --chart-2: #c4501a;
+  --chart-3: #8a8175;
+  --chart-4: #2f6b4f;
+  --chart-5: #d9d2c5;
+  --sidebar: #f4f1ea;
+  --sidebar-foreground: #14181f;
+  --sidebar-primary: #14181f;
+  --sidebar-primary-foreground: #f4f1ea;
+  --sidebar-accent: #e6e0d4;
+  --sidebar-accent-foreground: #14181f;
+  --sidebar-border: color-mix(in srgb, #14181f 15%, transparent);
+  --sidebar-ring: #c4501a;
+}
+
+html.theme-paper.dark {
+  --background: #14181f;
+  --foreground: #f4f1ea;
+  --card: #1b2028;
+  --card-foreground: #f4f1ea;
+  --popover: #1b2028;
+  --popover-foreground: #f4f1ea;
+  --primary: #f4f1ea;
+  --primary-foreground: #14181f;
+  --secondary: #242a33;
+  --secondary-foreground: #f4f1ea;
+  --muted: #242a33;
+  --muted-foreground: #b7b1a6;
+  --accent: #242a33;
+  --accent-foreground: #f4f1ea;
+  --destructive: #f0a8a2;
+  --success: #8fceb0;
+  --warning: #e0b072;
+  --info: #a9c0dc;
+  --signal: #e06a32;
+  --signal-foreground: #f0a07a;
+  --border: color-mix(in srgb, #f4f1ea 15%, transparent);
+  --input: color-mix(in srgb, #f4f1ea 22%, transparent);
+  --ring: #e06a32;
+  --chart-1: #f4f1ea;
+  --chart-2: #e06a32;
+  --chart-3: #8a8175;
+  --chart-4: #8fceb0;
+  --chart-5: #3a414c;
+  --sidebar: #10141a;
+  --sidebar-foreground: #f4f1ea;
+  --sidebar-primary: #f4f1ea;
+  --sidebar-primary-foreground: #14181f;
+  --sidebar-accent: #242a33;
+  --sidebar-accent-foreground: #f4f1ea;
+  --sidebar-border: color-mix(in srgb, #f4f1ea 15%, transparent);
+  --sidebar-ring: #e06a32;
+}
+
+html.theme-paper [data-slot="sidebar-group-label"] {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}

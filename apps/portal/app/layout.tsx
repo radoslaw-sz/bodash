@@ -8,6 +8,7 @@ import { TooltipProvider } from "@bodash/ui/components/tooltip"
 import { AppSidebar } from "@/components/app-sidebar"
 import { FirstRun } from "@/components/first-run"
 import { ThemeProvider } from "@/components/theme-provider"
+import { appearanceClass } from "@/lib/appearance"
 import { store } from "@/lib/gateway"
 
 const fontSans = IBM_Plex_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-sans" })
@@ -25,7 +26,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // First run until a repository is scanned — unless the user skipped it.
   const firstRun = scans.length === 0 && !state.onboardingSkipped
   return (
-    <html lang="en" suppressHydrationWarning className={`${fontSans.variable} ${fontMono.variable} font-sans antialiased`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${fontSans.variable} ${fontMono.variable} ${appearanceClass()} font-sans antialiased`}
+    >
       <body>
         <ThemeProvider>
           <TooltipProvider>

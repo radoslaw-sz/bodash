@@ -3,6 +3,7 @@ import { Button } from "@bodash/ui/components/button"
 import { skipOnboarding } from "@/app/actions"
 import { FirstRunLive } from "@/components/first-run-live"
 import { HowToScan } from "@/components/how-to-scan"
+import { ThemeToggle } from "@/components/theme-toggle"
 import { store } from "@/lib/gateway"
 
 /** Shown instead of the whole Portal until the first repository scan arrives. */
@@ -14,11 +15,14 @@ export async function FirstRun() {
         <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-700">
           <div className="flex items-start justify-between gap-4">
             <LogoMark className="size-11" />
-            <form action={skipOnboarding}>
-              <Button type="submit" size="sm" variant="ghost" className="text-muted-foreground" title="Open the Portal now — add repositories and integrations later">
-                Skip for now
-              </Button>
-            </form>
+            <div className="flex items-center gap-1">
+              <ThemeToggle />
+              <form action={skipOnboarding}>
+                <Button type="submit" size="sm" variant="ghost" className="text-muted-foreground" title="Open the Portal now — add repositories and integrations later">
+                  Skip for now
+                </Button>
+              </form>
+            </div>
           </div>
           <h1 className="text-3xl font-semibold tracking-tight">Welcome to BoDash</h1>
           <p className="max-w-2xl text-muted-foreground">
