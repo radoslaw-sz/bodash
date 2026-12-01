@@ -9,6 +9,7 @@ import { RepoSources } from "@/components/repo-identity"
 import { ConnectorStatusBadge } from "@/components/status-badge"
 import { connectionsOverview, getCatalog, listRepositories } from "@/lib/gateway"
 import { connectors as registry } from "@/lib/plugins"
+import { connectionsReadOnly } from "@/lib/store"
 
 export const metadata = { title: "Connections" }
 
@@ -18,6 +19,7 @@ export const metadata = { title: "Connections" }
  * reads through one of them — the primary account unless you pick another.
  */
 export default async function ConnectionsPage() {
+  const readOnly = connectionsReadOnly()
   const [{ connectors }, repos, overview] = await Promise.all([getCatalog(), listRepositories(), connectionsOverview()])
   return (
     <>
@@ -102,13 +104,15 @@ export default async function ConnectionsPage() {
                               <span className="ml-auto text-xs text-muted-foreground">
                                 {a.repos.length} {a.repos.length === 1 ? "repository" : "repositories"}
                               </span>
-                              <span className="text-xs text-muted-foreground underline group-open/acc:hidden">Edit</span>
-                              <RemoveConnectionButton
-                                id={a.id}
-                                label={a.label}
-                                repos={a.repos.length}
-                                fallback={accounts.length > 1 ? labelOf(accounts.find((x) => x.id !== a.id && x.id === primary)?.id ?? accounts.find((x) => x.id !== a.id)!.id) : undefined}
-                              />
+                              <span className="text-xs text-muted-foreground underline group-open/acc:hidden">{readOnly ? "Details" : "Edit"}</span>
+                              {!readOnly && (
+                                <RemoveConnectionButton
+                                  id={a.id}
+                                  label={a.label}
+                                  repos={a.repos.length}
+                                  fallback={accounts.length > 1 ? labelOf(accounts.find((x) => x.id !== a.id && x.id === primary)?.id ?? accounts.find((x) => x.id !== a.id)!.id) : undefined}
+                                />
+                              )}
                             </summary>
                             <div className="border-t px-3 py-3">
                               <CredentialsForm connector={c} connection={{ id: a.id, name: a.name }} values={a.values} />
@@ -117,12 +121,14 @@ export default async function ConnectionsPage() {
                         </li>
                       ))}
                     </ul>
-                    <details className="group/add pt-1">
-                      <summary className="cursor-pointer list-none text-sm text-muted-foreground hover:text-foreground">+ Add another {c.name} account</summary>
-                      <div className="mt-3 rounded-lg border px-3 py-3">
-                        <CredentialsForm connector={c} addAccount />
-                      </div>
-                    </details>
+                    {!readOnly && (
+                      <details className="group/add pt-1">
+                        <summary className="cursor-pointer list-none text-sm text-muted-foreground hover:text-foreground">+ Add another {c.name} account</summary>
+                        <div className="mt-3 rounded-lg border px-3 py-3">
+                          <CredentialsForm connector={c} addAccount />
+                        </div>
+                      </details>
+                    )}
                   </div>
                 ) : (
                   <CredentialsForm connector={c} />
