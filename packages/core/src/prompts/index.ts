@@ -1,5 +1,6 @@
 import type { Catalog } from "../catalog"
 import { buildSandboxBlock, sandboxBlockList } from "./build-sandbox-block"
+import { buildBlock } from "./build-block"
 import type { Discovery } from "../discovery"
 import { ENTITY_KINDS, type EntityKind } from "../entities"
 import { TIME_FIELD } from "../fields"
@@ -147,7 +148,7 @@ A widget's \`source\` can narrow and reshape its data before the block renders i
 - Field names must exist (fields below); props that reference fields (table columns, chart series) must name fields of the output — for series that is \`bucket\` and the aggregates' \`as\`.
 - Try a source before saving: \`get_resource_data\` with the same \`range\` / \`transform\` returns the shape and rows.
 
-Choosing a block: (1) a catalog block that fits — \`list\` for a feed (commits, runs), \`table\` for columns to compare or a ranking, \`timeline\` for a history, \`grouped-list\` for items under headings (per day, per environment), \`stat\` / \`stat-row\` for KPIs; (2) \`chart\` for anything over time or per category (series; pie / radial for shares of a few categories); (3) a **sandbox block** (block \`sandbox\`) when nothing above can express it — heatmaps, graphs, joins of several sources: reuse a saved one (list below) or write one with \`get_prompt('build-sandbox-block', { id, purpose })\`; (4) if it is useful for everyone, offer to promote it to the catalog with \`get_prompt('build-block', { id, purpose })\` (a PR in the bodash repository). Never invent block ids. Each block below has an \`example\` of its props.
+Choosing a block: (1) a catalog block that fits — \`list\` for a feed (commits, runs), \`table\` for columns to compare or a ranking, \`timeline\` for a history, \`grouped-list\` for items under headings (per day, per environment), \`stat\` / \`stat-row\` for KPIs; (2) \`chart\` for anything over time or per category (series; pie / radial for shares of a few categories); (3) a **sandbox block** (block \`sandbox\`) when nothing above can express it — heatmaps, graphs, joins of several sources: reuse a saved one (list below) or write one with \`get_prompt('build-sandbox-block', { id, purpose })\`; (4) a sandbox block that proved itself and is useful for everyone: offer to promote it to the catalog with \`get_prompt('build-block', { id })\` (a PR in the bodash repository; its widgets then switch by themselves). Promoted blocks are catalog blocks below (their widgets carry \`origin\` — keep it). Never invent block ids. Each block below has an \`example\` of its props.
 
 Examples:
 - PRs open longer than 3 days: \`{ "connector": "github", "resource": "pull-requests", "params": { "state": "open" }, "transform": { "where": [{ "field": "createdAt", "op": "lt", "value": "-3d" }], "sort": "createdAt" } }\` + block \`table\` with columns title (link), author, createdAt (relative), checks (badge).
@@ -379,49 +380,6 @@ ${json(entry.usages.map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers:
 3. Register it: \`apps/portal/lib/plugins.ts\`, \`transpilePackages\` in \`apps/portal/next.config.ts\`, dependency in \`apps/portal/package.json\`, then \`pnpm install\`.
 4. Run \`pnpm typecheck\` and fix errors.
 5. Tell the user the connector now shows as "available" in the Portal (Integrations, and the repository on Repositories) and they can enter credentials there.`
-  },
-}
-
-const buildBlock: PromptDefinition = {
-  name: "build-block",
-  description: "Add a UI block to the catalog when no existing block (with a transform) can show what the user needs. Run inside the bodash repository; ends with a pull request.",
-  args: [
-    { name: "id", description: "Block id, kebab-case, e.g. 'heatmap'", required: true },
-    { name: "purpose", description: "What the block shows and for which views, e.g. 'commits per weekday × hour'" },
-  ],
-  render: ({ catalog, args }) => {
-    const id = args.id ?? "<id>"
-    return `# Task: add the \`${id}\` block to BoDash
-
-Purpose: ${args.purpose ?? "(ask the user what it should show)"}
-
-## 1. Check first
-If this block exists as a sandbox block (\`get_sandbox_block\` { id }), start from its code, props schema, inputs and examples: the catalog block is its reviewed, tested version (a sandbox widget then switches to the new block id).
-
-A new block is code that every user runs. Before writing one, check that no existing block plus a \`source.transform\` (where, groupBy with time buckets, aggregate, sort, limit) can express it — the catalog is below. Formatting differences (columns, labels, tones) are props, not new blocks. If something close exists, propose that instead and stop.
-
-## 2. Write the block
-Create \`packages/ui-blocks/src/blocks/${id}.block.tsx\` with \`export default defineBlock({ manifest, Component })\` (see \`table.block.tsx\`, \`list.block.tsx\`, \`stat-row.block.tsx\`):
-- \`manifest.id\` = "${id}", \`title\`, and a \`description\` written for an AI choosing blocks: when to use it, which transform/shape it needs, what not to use it for.
-- \`shapes\`: the data shapes it renders (list | grouped | series); \`accepts\`: entity kinds for lists, or "any".
-- \`props\`: a zod object; describe every prop (\`.describe()\`), give defaults. Reference data fields by name (strings), never hard-code entity fields.
-- \`fieldRefs(props)\`: every field name the props point at — the Portal validates them against the source's output.
-- \`examples\`: at least one { name, props, shape?, rows } with small data from \`src/fixtures.ts\` (add fixtures there if needed).
-- \`Component\` gets { rows, data, shape, props, truncated }: render only — no fetching, no timers, no browser APIs on the server. Use \`@bodash/ui\` (shadcn) components, theme tokens (\`text-muted-foreground\`, tones via \`formatters.tsx\` / \`format.tsx\`) and the formatters (\`FormattedValue\`, \`formatText\`). Charts: shadcn charts in a "use client" file like \`chart-view.tsx\`.
-
-## 3. Register and test
-\`\`\`
-pnpm --filter @bodash/ui-blocks gen          # registers src/blocks/*.block.tsx
-pnpm --filter @bodash/ui-blocks test -- -u   # writes the new block's snapshots
-pnpm typecheck && pnpm test && pnpm lint
-\`\`\`
-Open the snapshot and check the markup makes sense. Then try it: create a view with the block through \`create_view\` and look at it in the Portal.
-
-## 4. Pull request
-Create a branch \`block/${id}\`, commit the block, fixtures and snapshot, and open a PR with \`gh pr create\`: what it shows, an example widget spec, and a screenshot.
-
-## Existing blocks
-${json(catalog.blocks.map((b) => ({ id: b.id, shapes: b.shapes, description: b.description })))}`
   },
 }
 
