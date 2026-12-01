@@ -124,7 +124,7 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
         {tab === "view" ? (
           <>
             {saved && <ViewRequirements requirements={viewRequirements(view, catalog)} />}
-            <ViewWidgets resolved={resolved} />
+            <ViewWidgets resolved={resolved} viewId={saved ? view.id : undefined} />
           </>
         ) : (
           <section id="cards" className="space-y-3">

@@ -15,6 +15,7 @@
     "@bodash/connector-github": "workspace:*",
     "@bodash/connector-vercel": "workspace:*",
     "@bodash/core": "workspace:*",
+    "@bodash/sandbox": "workspace:*",
     "@bodash/ui": "workspace:*",
     "@bodash/ui-blocks": "workspace:*",
     "lucide-react": "^1.82.0",

@@ -1,4 +1,4 @@
-export { defineBlock, type BlockDefinition, type BlockRenderProps } from "./define"
+export { defineBlock, type BlockDefinition, type BlockEnv, type BlockInput, type BlockRenderProps } from "./define"
 export { WidgetFrame, type WidgetFrameProps } from "./widget-frame"
 export { builtinBlocks } from "./registry.gen"
 export * from "./format"

@@ -8,6 +8,7 @@ import { ViewSpecSchema } from "./view"
 import { ScanResultSchema } from "./scan"
 import { RangeSchema, TransformSchema } from "./transform"
 import { stableKey } from "./cache-policy"
+import { SandboxBlockInputSchema, type SandboxBlockSummary } from "./sandbox"
 
 /**
  * Catalog = everything an AI agent needs to know to configure the Portal:
@@ -37,9 +38,25 @@ export interface CatalogBlock {
   example?: Record<string, unknown>
 }
 
+/** A saved sandbox block (newest version), usable through block "sandbox" with props { blockId, version, props }. */
+export interface CatalogSandboxBlock {
+  id: string
+  version: number
+  title: string
+  description: string
+  inputs: SandboxBlockSummary["inputs"]
+  propsSchema: unknown
+  fieldRefs: SandboxBlockSummary["fieldRefs"]
+  /** Props of its first example. */
+  example?: Record<string, unknown>
+  createdAt: string
+}
+
 export interface Catalog {
   connectors: CatalogConnector[]
   blocks: CatalogBlock[]
+  /** AI-written blocks rendered in a sandbox (newest version of each). */
+  sandboxBlocks: CatalogSandboxBlock[]
   /** Fields per entity kind — what transforms and block props may reference. */
   fields: Record<EntityKind, FieldMeta[]>
   schemas: {
@@ -48,6 +65,8 @@ export interface Catalog {
     entity: unknown
     range: unknown
     transform: unknown
+    /** What save_sandbox_block accepts. */
+    sandboxBlock: unknown
   }
   /** Fingerprint of the ViewSpec JSON schema — MCP servers built for another schema warn instead of silently differing. */
   schemaHash: string
@@ -66,7 +85,8 @@ export function schemaHash(jsonSchema: unknown): string {
 /** JSON schemas of the view contract (what MCP tools accept), and their fingerprint. */
 export function viewContract() {
   const viewSpec = toJsonSchema(ViewSpecSchema)
-  return { viewSpec, range: toJsonSchema(RangeSchema), transform: toJsonSchema(TransformSchema), schemaHash: schemaHash(viewSpec) }
+  const sandboxBlock = toJsonSchema(SandboxBlockInputSchema)
+  return { viewSpec, range: toJsonSchema(RangeSchema), transform: toJsonSchema(TransformSchema), sandboxBlock, schemaHash: schemaHash({ viewSpec, sandboxBlock }) }
 }
 
 const toJsonSchema = (schema: z.ZodType) => z.toJSONSchema(schema, { io: "input", unrepresentable: "any" })
@@ -75,6 +95,7 @@ export function buildCatalog(
   connectors: Connector[],
   blocks: BlockManifest[],
   statusOf: (connectorId: string) => ConnectorStatus,
+  sandboxBlocks: SandboxBlockSummary[] = [],
 ): Catalog {
   const contract = viewContract()
   return {
@@ -94,6 +115,17 @@ export function buildCatalog(
       propsSchema: toJsonSchema(b.props),
       example: b.examples[0]?.props,
     })),
+    sandboxBlocks: sandboxBlocks.map((b) => ({
+      id: b.id,
+      version: b.version,
+      title: b.title,
+      description: b.description,
+      inputs: b.inputs,
+      propsSchema: b.props,
+      fieldRefs: b.fieldRefs,
+      example: b.examples[0]?.props,
+      createdAt: b.createdAt,
+    })),
     fields: allFields(),
     schemas: {
       viewSpec: contract.viewSpec,
@@ -101,6 +133,7 @@ export function buildCatalog(
       entity: toJsonSchema(EntitySchema),
       range: contract.range,
       transform: contract.transform,
+      sandboxBlock: contract.sandboxBlock,
     },
     schemaHash: contract.schemaHash,
   }

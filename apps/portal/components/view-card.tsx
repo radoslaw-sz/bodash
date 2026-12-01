@@ -8,6 +8,7 @@ import { pinCard, unpinCard } from "@/app/actions"
 import { Freshness, freshnessOf } from "@/components/freshness"
 import type { ResolvedCard } from "@/lib/gateway"
 import { blocks } from "@/lib/plugins"
+import { sandboxEnv } from "@/lib/sandbox"
 
 /**
  * One card (short version) of a view.
@@ -95,7 +96,7 @@ export function ViewCard({
       </div>
       <div className="@container min-h-0 flex-1 overflow-auto p-3">
         <div className="grid grid-cols-12 gap-3">
-          {shown.map(({ widget, data, shape, rows, error, needsUpdate, truncated }) => (
+          {shown.map(({ widget, data, shape, rows, error, needsUpdate, truncated, inputs }) => (
             <WidgetFrame
               key={widget.id}
               widget={widget}
@@ -106,6 +107,8 @@ export function ViewCard({
               error={error}
               needsUpdate={needsUpdate}
               truncated={truncated}
+              inputs={inputs}
+              env={{ viewId: mode === "preview" ? undefined : view.id, sandbox: sandboxEnv() }}
               variant="compact"
             />
           ))}

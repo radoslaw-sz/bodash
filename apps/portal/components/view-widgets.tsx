@@ -4,20 +4,22 @@ import { WidgetFrame } from "@bodash/ui-blocks"
 import { Freshness } from "@/components/freshness"
 import type { ResolvedWidget } from "@/lib/gateway"
 import { blocks, connectors } from "@/lib/plugins"
+import { sandboxEnv } from "@/lib/sandbox"
 
 /**
  * The 12-column widget grid of a view. Widgets on unconnected integrations are
  * marked as sample data; widgets whose required capabilities nothing connected
  * provides (e.g. write actions on a read-only connection) are hidden.
  */
-export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
+export function ViewWidgets({ resolved, viewId }: { resolved: ResolvedWidget[]; viewId?: string }) {
   const hidden = resolved.filter((r) => r.missing?.length)
+  const env = { viewId, sandbox: sandboxEnv() }
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-12 gap-4">
         {resolved
           .filter((r) => !r.missing?.length)
-          .map(({ widget, data, shape, rows, recordCount, fetchedAt, stale, error, needsUpdate, truncated, mode, repos, warnings }) => {
+          .map(({ widget, data, shape, rows, recordCount, fetchedAt, stale, error, needsUpdate, truncated, mode, repos, warnings, inputs }) => {
             const connector = widget.source && connectors.get(widget.source.connector)
             const from = repos?.map((r) => r.name).join(", ")
             return (
@@ -31,6 +33,8 @@ export function ViewWidgets({ resolved }: { resolved: ResolvedWidget[] }) {
                 error={error}
                 needsUpdate={needsUpdate}
                 truncated={truncated}
+                inputs={inputs}
+                env={env}
                 meta={
                   connector && (
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={from ? `From ${from}` : undefined}>
