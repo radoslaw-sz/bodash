@@ -19,7 +19,7 @@ import { store } from "./store"
 import { compileSandboxBlock } from "@bodash/sandbox/compile"
 import { blockCssInput, runtimeHash } from "@bodash/sandbox/runtime"
 import { z } from "zod"
-import { connectors } from "./plugins"
+import { blockMigrations, connectors } from "./plugins"
 
 /**
  * Sandbox blocks on the Portal side: saving (validate → compile → store),
@@ -114,6 +114,27 @@ export function checkInputs(w: Widget, blockId: string, inputs: Record<string, {
     }
   }
   return errors
+}
+
+/**
+ * The catalog block that replaced this sandbox block version (`promotedFrom`
+ * in its manifest), or undefined. Derived from the code, never stored.
+ */
+export function promotedTo(id: string, version: number): string | undefined {
+  return blockMigrations.promotions.find((p) => p.blockId === id && p.versions.includes(version))?.to
+}
+
+/** Catalog blocks promoted from any version of this sandbox block, with the versions each covers. */
+export function promotionsOf(id: string): { block: string; versions: number[] }[] {
+  return blockMigrations.promotions.filter((p) => p.blockId === id).map((p) => ({ block: p.to, versions: [...p.versions] }))
+}
+
+/** For list / get: what a sandbox version's promotion means for its widgets. */
+export function promotionNote(id: string, version: number): { promotedTo?: string; catalogVersion?: string } {
+  const to = promotedTo(id, version)
+  if (to) return { promotedTo: to }
+  const other = promotionsOf(id)[0]
+  return other ? { catalogVersion: `"${other.block}" (promoted from v${other.versions.join(", v")}) — this version stays a sandbox block` } : {}
 }
 
 /** A widget that uses a sandbox block version; `via: "origin"` = a catalog widget promoted from it. */

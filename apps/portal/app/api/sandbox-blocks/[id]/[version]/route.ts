@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server"
 import { demoDenied } from "@/lib/demo"
-import { getSandboxBlockStore, removeSandboxBlock } from "@/lib/sandbox"
+import { getSandboxBlockStore, promotionNote, removeSandboxBlock } from "@/lib/sandbox"
 
 export const dynamic = "force-dynamic"
 
@@ -13,7 +13,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/sandbox-blo
   const block = v && (await getSandboxBlockStore().get(id, v))
   if (!block) return Response.json({ error: "not found" }, { status: 404 })
   const { compiled, ...rest } = block
-  return Response.json({ block: { ...rest, sha256: compiled.sha256 } })
+  return Response.json({ block: { ...rest, sha256: compiled.sha256, ...promotionNote(block.id, block.version) } })
 }
 
 /** Deletes one version; refused (409) while a widget uses it. Its number is never handed out again. */

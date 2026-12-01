@@ -38,6 +38,13 @@ describe("prompts with the real block catalog", () => {
     expect(text).toContain("build-sandbox-block")
     expect(text).toContain("`custom-block-19` v3") // newest sandbox blocks are listed
   })
+  it("create-view leaves promoted sandbox blocks out (their catalog block is listed instead)", () => {
+    const catalog = buildCatalog([], builtinBlocks.map((b) => b.manifest), () => "not-connected", sandboxBlocks, (id) => (id === "custom-block-19" ? "custom-19" : undefined))
+    expect(catalog.sandboxBlocks.find((b) => b.id === "custom-block-19")?.promotedTo).toBe("custom-19")
+    const text = getPrompt("create-view")!.render({ ...ctx(), catalog })
+    expect(text).not.toContain("`custom-block-19` v3")
+    expect(text).toContain("`custom-block-18` v3")
+  })
   it("build-sandbox-block stays within 16 KB and names the allowed imports, limits and the widget shape", () => {
     const text = getPrompt("build-sandbox-block")!.render(ctx({ id: "commit-heatmap", purpose: "commits per weekday × hour" }))
     expect(new TextEncoder().encode(text).length).toBeLessThan(16_000)
