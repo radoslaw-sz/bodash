@@ -56,8 +56,8 @@ const STATUS_TONE: Record<string, Tone> = {
 
 export const toneOf = (status: string): Tone => STATUS_TONE[status] ?? "neutral"
 
-export function StatusPill({ status, className }: { status: string; className?: string }) {
-  const tone = toneOf(status)
+export function StatusPill({ status, tone: toneProp, className }: { status: string; tone?: Tone; className?: string }) {
+  const tone = toneProp ?? toneOf(status)
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", toneClass[tone], className)}>
       <span className={cn("size-1.5 rounded-full", dotClass[tone])} />

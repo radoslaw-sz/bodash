@@ -36,6 +36,35 @@ export interface PromptDefinition {
 
 const json = (v: unknown) => "```json\n" + JSON.stringify(v, null, 2) + "\n```"
 
+/** Fields per entity kind, one line each: `name: type — description`. */
+const fieldList = (catalog: Catalog) =>
+  json(
+    Object.fromEntries(
+      Object.entries(catalog.fields).map(([kind, fields]) => [
+        kind,
+        fields.map((f) => `${f.name}${f.optional ? "?" : ""}: ${f.type === "enum" && f.values ? `enum(${f.values.join("|")})` : f.type}${f.description ? ` — ${f.description}` : ""}`),
+      ]),
+    ),
+  )
+
+const blockList = (catalog: Catalog) =>
+  json(catalog.blocks.map((b) => ({ id: b.id, accepts: b.accepts, shapes: b.shapes, description: b.description, props: b.propsSchema })))
+
+const DATA_RULES = `## Shaping data (range, transform)
+A widget's \`source\` can narrow and reshape its data before the block renders it — the Portal runs this server side on every open, so the view stays live. Never put data into a spec, only the recipe.
+- \`range\`: time window on the entity's time field — \`{ "last": "30d" }\` (whole days incl. today) or \`{ "since": "-7d", "until": "now" }\`. With a range (or a transform) connectors page through everything inside it (capped; the widget then warns "truncated"); without one only the newest page (~30 items) is read. Prefer short ranges — every page costs API quota.
+- \`transform\` (closed set, all optional): \`where\` (all must hold; ops eq, ne, in, nin, lt, lte, gt, gte, contains; date values ISO or relative '-3d'), \`groupBy\` ({ field, bucket: hour|day|week|month for date fields }), \`aggregate\` ([{ op: count|sum|avg|min|max, field (not for count), where (optional, per metric), as }]), \`sort\` ('-field' = descending), \`limit\`.
+- The data **shape** follows from the transform: no groupBy → **list** (entities); groupBy + aggregate → **series** (rows \`{ bucket, <as>: number }\`; empty time buckets inside the range are 0); groupBy alone → grouped (no block renders it yet). A block's \`shapes\` must include it.
+- Field names must exist (fields below); props that reference fields (table columns, chart series) must name fields of the output — for series that is \`bucket\` and the aggregates' \`as\`.
+- Try a source before saving: \`get_resource_data\` with the same \`range\` / \`transform\` returns the shape and rows.
+
+Choosing a block: (1) a catalog block that fits — \`table\` for any list or ranking with the columns the user wants, the fixed per-entity lists for a quick default; (2) \`chart\` for anything over time or per category (series); (3) if nothing can express it, say so and suggest the closest view — do not invent block ids.
+
+Examples:
+- PRs open longer than 3 days: \`{ "connector": "github", "resource": "pull-requests", "params": { "state": "open" }, "transform": { "where": [{ "field": "createdAt", "op": "lt", "value": "-3d" }], "sort": "createdAt" } }\` + block \`table\` with columns title (link), author, createdAt (relative), checks (badge).
+- Commits per day, last 30 days: \`{ "connector": "github", "resource": "commits", "range": { "last": "30d" }, "transform": { "groupBy": { "field": "timestamp", "bucket": "day" }, "aggregate": [{ "op": "count", "as": "commits" }] } }\` + block \`chart\` \`{ "type": "bar", "series": [{ "field": "commits", "label": "Commits" }] }\`.
+- Successful vs failed runs per day: aggregate \`[{ "op": "count", "as": "ok", "where": [{ "field": "status", "op": "eq", "value": "success" }] }, { "op": "count", "as": "failed", "where": [{ "field": "status", "op": "eq", "value": "failure" }] }]\` + chart \`stacked: true\` with tones success / danger.`
+
 const CATEGORY_GUIDE: Record<(typeof INTEGRATION_CATEGORIES)[number], string> = {
   vcs: "git hosting from remotes (GitHub, GitLab, Bitbucket, Azure DevOps)",
   ci: ".github/workflows, .gitlab-ci.yml, .circleci/, Jenkinsfile, azure-pipelines.yml, bitbucket-pipelines.yml, buildkite",
@@ -159,15 +188,20 @@ ${
 ${json(catalog.connectors.map((c) => ({ id: c.id, status: c.status, capabilities: c.capabilities, templates: c.templates, resources: c.resources.map((r) => ({ id: r.id, entity: r.entity, params: r.params?.map((p) => p.key) })) })))}
 
 ## Blocks
-${json(catalog.blocks.map((b) => ({ id: b.id, accepts: b.accepts, description: b.description, props: b.propsSchema })))}
+${blockList(catalog)}
+
+## Entity fields
+${fieldList(catalog)}
 
 ${SCOPE_RULES}
 
 ${CARD_RULES}
 
+${DATA_RULES}
+
 ## Rules
 - Only connectors present in the catalog can be used; "proposed" connectors do not exist yet — mention them as a next step instead.
-- A widget's block must accept the entity kind of its source resource.
+- A widget's block must accept the entity kind of its source resource and the shape its transform produces.
 - Widths are in a 12-column grid (stat cards 3, lists 6, tables 12).
 - Show the proposal to the user first; create views only after they agree, using the MCP tool \`create_view\` (ViewSpec JSON schema: see \`list_catalog\`).`,
 }
@@ -179,7 +213,7 @@ const createView: PromptDefinition = {
 
 1. Decide which repositories each widget reads (list below): one, several or all (\`"*"\`). Ask if unclear.
 2. Pick connector resources that provide the needed entities (catalog below).
-3. Pick blocks that accept those entities. If no block fits, say so — do not invent block ids.
+3. Shape the data with \`range\` / \`transform\` when the request needs filtering, grouping or counting, and pick blocks that accept the resulting entities and shape (rules below). If no block fits, say so — do not invent block ids.
 4. Design the view's \`cards\` (rules below): the first card is the main one; add more only when they answer a different question.
 5. Build the full ViewSpec (widgets + cards) and call \`create_view\` (or \`get_view\` → \`update_view\` to change an existing one — send the full spec, cards included). Fix any errors it returns and call it again.
 6. Put the view on the dashboard: \`update_dashboard\` with \`pin: <view id>\` (+ \`card: <card id>\`, default = the first card) — the main card unless the user said otherwise, extra cards only when asked. Skip this step if the user does not want it on the dashboard. To move or resize cards: \`get_dashboard\` → \`update_dashboard\` with the full \`layout\`.
@@ -192,13 +226,18 @@ ${SCOPE_RULES}
 
 ${CARD_RULES}
 
+${DATA_RULES}
+
 Entities carry \`refs\` (e.g. JIRA keys in commit messages, commit SHAs on deployments); use them to relate data across connectors.
 
 ## ViewSpec JSON schema
 ${json(catalog.schemas.viewSpec)}
 
 ## Blocks
-${json(catalog.blocks.map((b) => ({ id: b.id, accepts: b.accepts, description: b.description, props: b.propsSchema })))}
+${blockList(catalog)}
+
+## Entity fields
+${fieldList(catalog)}
 
 ## Connector resources
 ${json(catalog.connectors.flatMap((c) => c.resources.map((r) => ({ connector: c.id, resource: r.id, entity: r.entity, params: r.params }))))}

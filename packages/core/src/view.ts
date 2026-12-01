@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { migrateScope, ScopeSchema } from "./scope"
+import { RangeSchema, TransformSchema } from "./transform"
 
 /**
  * ViewSpec is the only format through which AI (or a human) configures the
@@ -21,6 +22,8 @@ export const DataSourceSchema = z.object({
   scope: ScopeSchema.optional().describe(
     "What this source reads from, per dimension — e.g. { repo: ['github.com/acme/api'] }. Each dimension set here replaces the view's scope for that dimension; omit to use the view's. Several repositories → data is merged.",
   ),
+  range: RangeSchema.optional(),
+  transform: TransformSchema.optional(),
 })
 
 export const WidgetSchema = z.object({

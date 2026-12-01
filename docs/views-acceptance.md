@@ -1,0 +1,108 @@
+# Views acceptance list
+
+Real views that the old model (block + fixed props) could not express. Each one is written as a recipe: a source with a range, a transform, the derived shape, and a block with props. The list is the acceptance test for the flexible-views plan: once a stage is done, its rows must work **from a spec alone, with no new code**.
+
+Status: ✅ works now · 🔶 works, with a limit noted · ⏳ waits for the stage named.
+
+## Model in one paragraph
+
+- **Recipe, not data.** A widget stores `source { connector, resource, params, scope, range?, transform? }` plus `block` + `props`. The Portal runs the recipe server side every time the widget opens.
+- **Range and paging.** `range` makes connectors page through everything inside the window (capped at `MAX_PAGES`, then `truncated`).
+- **Shape follows from the transform.** No `groupBy` → `list`. `groupBy` + `aggregate` → `series` (`{ bucket, <as>: number }`). `groupBy` alone → `grouped`.
+- **Validation.** A block declares the `shapes` it renders and the fields its props point at (`fieldRefs`). `validateView` checks those fields against `fieldsOf(entity)` / `outputFields(transform)`.
+
+## Views
+
+| # | View | Source + range | Transform | Shape | Block + props | Status |
+|---|---|---|---|---|---|---|
+| 1 | Commits per day, last 30 days | github/commits, `last: 30d` | groupBy timestamp/day, count as commits | series | `chart` bar, series commits | ✅ |
+| 2 | PRs open longer than 3 days | github/pull-requests `state=open` | where createdAt lt -3d, sort createdAt | list | `table` title(link), author, createdAt, checks | 🔶 see A |
+| 3 | Open PRs by author | github/pull-requests `state=open` | groupBy author, count as prs, sort -prs | series | `table` bucket (Author), prs, or `chart` bar | ✅ |
+| 4 | Failed workflow runs, last 7 days | github/workflow-runs, `last: 7d` | where status eq failure | list | `table` name(link), branch, startedAt, durationSec | ✅ |
+| 5 | Workflow duration over time | github/workflow-runs, `last: 30d` | where status eq success; groupBy startedAt/day; avg durationSec as avg, max durationSec as max | series | `chart` line, valueFormat duration | ✅ |
+| 6 | Deployments per environment | vercel/deployments, `last: 30d` | groupBy environment, count as deployments | series | `chart` bar (x text) | 🔶 see B |
+| 7 | Successful vs failed deployments per day | vercel/deployments, `last: 14d` | groupBy createdAt/day; count where status eq ready as ok; count where status eq error as failed | series | `chart` bar stacked, tones success/danger | 🔶 see B |
+| 8 | KPI: failed deployments this week | vercel/deployments, `last: 7d` | where status eq error | list | `stat-card` (counts the list) | 🔶 see B |
+| 9 | Commits grouped by day (feed) | github/commits, `last: 7d` | groupBy timestamp/day | grouped | `grouped-list` | ⏳ stage 3 |
+| 10 | What is on production vs preview | vercel/deployments, `last: 30d` | where status eq ready; groupBy environment | grouped | `grouped-list` with one item per group (newest) | ⏳ stage 3 |
+| 11 | PRs waiting for review | github/pull-requests | needs a `reviewDecision` field on the entity | list | `table` | ⏳ connector change (stage 2) |
+| 12 | JIRA issues ↔ commits ↔ deployments graph | several | joins across sources | — | sandbox block | ⏳ stage 4 |
+
+Limits:
+
+- **A.** The connector fetches CI `checks` (one request per PR) for the newest PRs, capped at the widget's limit. It cannot know which PRs a later `where` keeps, so for older PRs `checks` is often empty. Fix in stage 2: fetch details after the transform, or use GraphQL `statusCheckRollup` (docs/SCOPE.md).
+- **B.** Vercel does not page yet (one page of 50, `truncated` shown). Paging and `range` for Vercel are part of stage 2.
+
+## Example specs
+
+### 1. Commits per day
+
+```json
+{ "id": "per-day", "block": "chart",
+  "source": { "connector": "github", "resource": "commits", "range": { "last": "30d" },
+    "transform": { "groupBy": { "field": "timestamp", "bucket": "day" }, "aggregate": [{ "op": "count", "as": "commits" }] } },
+  "props": { "type": "bar", "series": [{ "field": "commits", "label": "Commits" }] } }
+```
+
+### 2. PRs open longer than 3 days
+
+```json
+{ "id": "stale", "block": "table",
+  "source": { "connector": "github", "resource": "pull-requests", "params": { "state": "open" },
+    "transform": { "where": [{ "field": "createdAt", "op": "lt", "value": "-3d" }], "sort": "createdAt" } },
+  "props": { "columns": [
+      { "field": "title", "format": "link" }, { "field": "author" },
+      { "field": "createdAt", "label": "Opened" }, { "field": "checks" } ],
+    "emptyState": "No pull requests open longer than 3 days" } }
+```
+
+### 7. Successful vs failed deployments per day
+
+```json
+{ "id": "deploys", "block": "chart",
+  "source": { "connector": "vercel", "resource": "deployments", "range": { "last": "14d" },
+    "transform": { "groupBy": { "field": "createdAt", "bucket": "day" }, "aggregate": [
+      { "op": "count", "as": "ok", "where": [{ "field": "status", "op": "eq", "value": "ready" }] },
+      { "op": "count", "as": "failed", "where": [{ "field": "status", "op": "eq", "value": "error" }] } ] } },
+  "props": { "type": "bar", "stacked": true,
+    "series": [{ "field": "ok", "label": "Ready", "tone": "success" }, { "field": "failed", "label": "Failed", "tone": "danger" }] } }
+```
+
+## What the list fixed
+
+### `table` props (first version)
+
+| Prop | Description |
+|---|---|
+| `columns[]` | `{ field, label?, format?, href?, tones? }` |
+| `sort?` | `-field` sorts descending |
+| `pageSize` | default 20 |
+| `emptyState?` | text shown when there are no rows |
+
+The table accepts `list` and `series`, so rankings (view 3) need no extra block.
+
+### Formatters (closed set)
+
+| Formatter | Notes |
+|---|---|
+| `text` | |
+| `number` | |
+| `date` | |
+| `relative` | |
+| `duration` | input in seconds |
+| `link` | link target from `href`, default `url` |
+| `badge` | `tones`: value → neutral / success / danger / warning / info |
+| `avatar` | GitHub picture, initials otherwise |
+| `code` | |
+
+The default formatter follows the field type: date → relative, duration → duration, user → avatar, enum → badge, url → link.
+
+### Transform operations
+
+- **Filters (`where`):** eq, ne, in, nin, lt, lte, gt, gte, contains.
+- **Buckets:** hour, day, week (ISO, Monday), month. All buckets are in UTC.
+- **Aggregates:** count, sum, avg, min, max. Each aggregate can take its own `where` (views 5 and 7), which keeps one series per status without a pivot operation.
+
+### Tones instead of colour names
+
+Chart series and badges take semantic tones that map onto theme variables (`--success`, `--destructive`, …). Untoned series use `--chart-1..5`.

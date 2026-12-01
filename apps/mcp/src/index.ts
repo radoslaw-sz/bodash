@@ -7,7 +7,7 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
-import { createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, ViewSpecSchema, type PortalResponse } from "@bodash/core"
+import { createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, RangeSchema, ScanProgressEventSchema, ScanResultSchema, TransformSchema, ViewSpecSchema, type PortalResponse } from "@bodash/core"
 import { z } from "zod"
 
 const portal = createPortalClient(process.env.BODASH_URL)
@@ -82,18 +82,26 @@ server.registerTool(
     title: "Fetch connector data",
     description:
       "Returns the normalized entities a connector resource produces — use it to inspect real data before designing a view. " +
-      "Pass `repos` ('*' or repository ids) to fetch per repository and merge, exactly like a widget would.",
+      "Pass `repos` ('*' or repository ids) to fetch per repository and merge, exactly like a widget would. " +
+      "Pass `range` / `transform` (same as a widget's source) to try them: the response has the derived `shape` (list | series | grouped), `rows` and `recordCount`.",
     inputSchema: {
       connector: z.string(),
       resource: z.string(),
       params: z.record(z.string(), z.string()).optional(),
       repos: RepoScopeSchema.optional().describe("'*' or repository ids from list_repositories"),
+      range: RangeSchema.optional(),
+      transform: TransformSchema.optional(),
     },
   },
-  async ({ connector, resource, params, repos }) =>
+  async ({ connector, resource, params, repos, range, transform }) =>
     call(() =>
       portal.get(
-        `/api/data/${encodeURIComponent(connector)}/${encodeURIComponent(resource)}${portal.query({ ...params, repos: repos === undefined ? undefined : repos === "*" ? "*" : repos.join(",") })}`,
+        `/api/data/${encodeURIComponent(connector)}/${encodeURIComponent(resource)}${portal.query({
+          ...params,
+          repos: repos === undefined ? undefined : repos === "*" ? "*" : repos.join(","),
+          range: range ? JSON.stringify(range) : undefined,
+          transform: transform ? JSON.stringify(transform) : undefined,
+        })}`,
       ),
     ),
 )

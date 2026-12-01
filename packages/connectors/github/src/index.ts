@@ -175,12 +175,20 @@ export const githubConnector = defineConnector({
     },
   },
 
-  async fetch(resource, params, { credentials, mode, http, hint }) {
+  async fetch(resource, params, { credentials, mode, http, hint, range }) {
     if (mode === "live" && credentials?.token) {
       const repo = (params.repo ?? "").trim().replace(/^(https?:\/\/)?github\.com\//, "").replace(/\.git$/, "")
       if (!/^[\w.-]+\/[\w.-]+$/.test(repo))
         throw new Error("github: no GitHub repository in scope — pick repositories for this view (or set the widget's repo param, owner/name)")
-      const ctx: GithubCtx = { token: credentials.token, repo, http: http ?? fetch, limit: hint?.limit }
+      const ctx: GithubCtx = {
+        token: credentials.token,
+        repo,
+        http: http ?? fetch,
+        limit: hint?.limit,
+        all: hint?.pages === "all",
+        since: range?.since,
+        until: range?.until,
+      }
       switch (resource) {
         case "commits":
           return fetchCommits(ctx, params.branch)

@@ -1,4 +1,4 @@
-import { isQueryBudgetError, type Commit, type FetchResult, type PipelineRun, type PullRequest } from "@bodash/core"
+import { isQueryBudgetError, MAX_PAGES, type Commit, type FetchResult, type PipelineRun, type PullRequest } from "@bodash/core"
 
 /** Live GitHub REST API client. Maps responses onto core entities. */
 
@@ -12,14 +12,19 @@ export interface GithubCtx {
   http: (url: string | URL, init?: RequestInit) => Promise<Response>
   /** Items the widget shows — per-item detail requests stop there. */
   limit?: number
+  /** Follow pagination (up to MAX_PAGES) — the widget filters or aggregates the data. */
+  all?: boolean
+  /** ISO bounds of the widget's range; paging stops once past `since`. */
+  since?: string
+  until?: string
 }
 
 async function gh<T>(ctx: GithubCtx, path: string, query: Record<string, string | undefined> = {}): Promise<T> {
   return (await ghPage<T>(ctx, path, query)).body
 }
 
-/** One page of a list endpoint; `more` = GitHub announces a next page (Link: rel="next"). */
-async function ghPage<T>(ctx: GithubCtx, path: string, query: Record<string, string | undefined> = {}): Promise<{ body: T; more: boolean }> {
+/** One page of a list endpoint; `next` = the URL GitHub announces for the next page (Link: rel="next"). */
+async function ghPage<T>(ctx: GithubCtx, path: string | URL, query: Record<string, string | undefined> = {}): Promise<{ body: T; next?: URL }> {
   const url = new URL(path, API)
   for (const [k, v] of Object.entries(query)) if (v) url.searchParams.set(k, v)
   const res = await ctx.http(url, {
@@ -33,7 +38,39 @@ async function ghPage<T>(ctx: GithubCtx, path: string, query: Record<string, str
     const body = (await res.json().catch(() => null)) as { message?: string } | null
     throw new Error(`GitHub ${res.status} on ${url.pathname}: ${body?.message ?? res.statusText}`)
   }
-  return { body: (await res.json()) as T, more: /rel="next"/.test(res.headers.get("link") ?? "") }
+  const next = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get("link") ?? "")?.[1]
+  return { body: (await res.json()) as T, next: next ? new URL(next) : undefined }
+}
+
+/**
+ * Items of a list endpoint: one page (`per_page` 30), or with `ctx.all` every
+ * page (100 each, up to MAX_PAGES) until `done(item)` holds for an item —
+ * results must be sorted so that `done` marks the end of the range.
+ * `more` = items left behind (page cap or request budget hit).
+ */
+async function ghList<T, I>(
+  ctx: GithubCtx,
+  path: string,
+  query: Record<string, string | undefined>,
+  items: (body: T) => I[],
+  done?: (item: I) => boolean,
+): Promise<{ items: I[]; more: boolean }> {
+  const first = await ghPage<T>(ctx, path, { ...query, per_page: ctx.all ? "100" : "30" })
+  const out = items(first.body)
+  let next = first.next
+  for (let page = 1; ctx.all && next && page < MAX_PAGES; page++) {
+    if (done && out.some(done)) return { items: out, more: false }
+    try {
+      const res = await ghPage<T>(ctx, next)
+      out.push(...items(res.body))
+      next = res.next
+    } catch (err) {
+      // Out of budget mid-way: keep what we have and say it is partial.
+      if (isQueryBudgetError(err)) return { items: out, more: true }
+      throw err
+    }
+  }
+  return { items: out, more: !!next && !(done && out.some(done)) }
 }
 
 interface ApiCommit {
@@ -44,7 +81,7 @@ interface ApiCommit {
 }
 
 export async function fetchCommits(ctx: GithubCtx, branch?: string): Promise<FetchResult & { data: Commit[] }> {
-  const { body: data, more } = await ghPage<ApiCommit[]>(ctx, `/repos/${ctx.repo}/commits`, { sha: branch, per_page: "30" })
+  const { items: data, more } = await ghList<ApiCommit[], ApiCommit>(ctx, `/repos/${ctx.repo}/commits`, { sha: branch, since: ctx.since, until: ctx.until }, (b) => b)
   return { truncated: more, data: data.map((c) => ({
     kind: "commit",
     id: c.sha,
@@ -90,7 +127,16 @@ async function checksFor(ctx: GithubCtx, sha: string): Promise<PullRequest["chec
 
 export async function fetchPullRequests(ctx: GithubCtx, state?: string): Promise<FetchResult & { data: PullRequest[] }> {
   const apiState = state === "open" || state === "draft" ? "open" : state === "merged" || state === "closed" ? "closed" : "all"
-  const { body: data, more } = await ghPage<ApiPull[]>(ctx, `/repos/${ctx.repo}/pulls`, { state: apiState, sort: "updated", direction: "desc", per_page: "30" })
+  // Paging through everything goes newest-created first, so it can stop at the range start; one page = most recently updated.
+  const sort = ctx.all ? "created" : "updated"
+  const since = ctx.since ? Date.parse(ctx.since) : undefined
+  const { items: data, more } = await ghList<ApiPull[], ApiPull>(
+    ctx,
+    `/repos/${ctx.repo}/pulls`,
+    { state: apiState, sort, direction: "desc" },
+    (b) => b,
+    since !== undefined ? (p) => Date.parse(p.created_at) < since : undefined,
+  )
   const prs = await Promise.all(
     data.map(async (p): Promise<PullRequest> => {
       const prState: PullRequest["state"] = p.merged_at ? "merged" : p.state === "closed" ? "closed" : p.draft ? "draft" : "open"
@@ -159,7 +205,9 @@ export async function fetchWorkflows(ctx: GithubCtx): Promise<{ file: string; na
 
 export async function fetchWorkflowRuns(ctx: GithubCtx, branch?: string, workflow?: string): Promise<FetchResult & { data: PipelineRun[] }> {
   const path = workflow ? `/repos/${ctx.repo}/actions/workflows/${encodeURIComponent(workflow)}/runs` : `/repos/${ctx.repo}/actions/runs`
-  const { body: { workflow_runs }, more } = await ghPage<ApiRuns>(ctx, path, { branch, per_page: "30" })
+  const day = (iso?: string) => iso?.slice(0, 10)
+  const created = ctx.since || ctx.until ? `${day(ctx.since) ?? "*"}..${day(ctx.until) ?? "*"}` : undefined
+  const { items: workflow_runs, more } = await ghList<ApiRuns, ApiRuns["workflow_runs"][number]>(ctx, path, { branch, created }, (b) => b.workflow_runs)
   return { truncated: more, data: workflow_runs.map((r) => {
     const status = runStatus(r.status, r.conclusion)
     const startedAt = r.run_started_at ?? r.created_at
