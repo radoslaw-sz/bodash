@@ -18,7 +18,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       # The sandbox e2e tests need a Chromium (they fail, never skip, without one).
-      - run: pnpm --filter @bodash/sandbox exec playwright install --with-deps chromium
+      - run: pnpm --filter @bodash/sandbox exec playwright-core install --with-deps chromium
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -34,7 +34,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: rm -rf ee
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @bodash/sandbox exec playwright install --with-deps chromium
+      - run: pnpm --filter @bodash/sandbox exec playwright-core install --with-deps chromium
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
