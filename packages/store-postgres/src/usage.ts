@@ -41,7 +41,7 @@ export async function collectUsage(db: Db, meta: { version: string; apiVersion: 
 /** Off unless the variable is exactly "1" (`bodash init` sets it only after a yes). Bare compose or Terraform deployments send nothing. */
 export const telemetryEnabled = (env: NodeJS.ProcessEnv = process.env) => env.BODASH_TELEMETRY === "1"
 
-export const DEFAULT_TELEMETRY_URL = "https://telemetry.bodash.dev/v1/ping"
+export const DEFAULT_TELEMETRY_URL = "https://telemetry.bodash.app/v1/ping"
 
 /** One POST, no retries, never throws: a ping that fails is simply skipped until tomorrow. */
 export async function sendPing(ping: UsagePing, url: string = DEFAULT_TELEMETRY_URL, doFetch: typeof fetch = fetch): Promise<boolean> {

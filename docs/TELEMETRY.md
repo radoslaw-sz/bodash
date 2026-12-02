@@ -24,11 +24,12 @@ password is not a user count, and environments are per-connector dimensions with
 
 Once a day (first one a minute after start-up), one POST, 5 s timeout, no retries, failures swallowed
 (`sendPing`, `apps/portal/lib/telemetry.ts`). URL: `BODASH_TELEMETRY_URL`, default
-`https://telemetry.bodash.dev/v1/ping`. Redirects are refused.
+`https://telemetry.bodash.app/v1/ping`. Redirects are refused.
 
-## Receiver (not in this repository)
+## Receiver
 
-A function plus one table: `POST /v1/ping` → validate against the shape above (reject unknown keys, cap
-sizes), upsert by `instanceId` with `last_seen`, keep daily rows for trends. **Do not log or store source IPs.**
+Lives in its own repository: [radoslaw-sz/bodash-telemetry](https://github.com/radoslaw-sz/bodash-telemetry)
+(Vercel Function + Neon Postgres, deployed at `telemetry.bodash.app`). A function plus two tables:
+`POST /v1/ping` → validate against the shape above (reject unknown keys, cap sizes), upsert by `instanceId` with `last_seen`, keep daily rows for trends. **Do not log or store source IPs.**
 Answer 204. The metric the product cares about is derived from these rows (instances with ≥ N views and
 connections).
