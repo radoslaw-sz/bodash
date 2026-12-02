@@ -1,18 +1,20 @@
 import { describe, expect, it } from "vitest"
+import { z } from "zod"
 import { SANDBOX_LIMITS, SandboxBlockInputSchema, SandboxLimitError, type SandboxBlockStore } from "../sandbox"
-import { RUN_RESET_MS, type PortalStore } from "../store"
+import { RUN_RESET_MS, type PortalStore, type StoreOptions } from "../store"
+import { strictAccepts, type BlockMigrations, type ViewSpec } from "../view"
 
 /**
  * The behaviour every PortalStore implementation must have — run against
  * files, memory and Postgres (`@bodash/core/testing`). `make` returns a fresh,
- * empty store for each test.
+ * empty store for each test, with the given options.
  */
 
 const view = (id: string, title = id) => ({ id, title, widgets: [{ id: "w", block: "note", props: { text: "x" } }] })
 const scan = (id: string, scannedAt?: string) => ({ schemaVersion: 2, repo: { id, name: id }, apps: [], integrations: [], proposals: [], ...(scannedAt && { scannedAt }) })
 const item = (viewId: string, y = 0) => ({ viewId, cardId: "summary", x: 0, y, w: 4, h: 4 })
 
-export function describeStoreContract(name: string, make: () => Promise<PortalStore>) {
+export function describeStoreContract(name: string, make: (opts?: StoreOptions) => Promise<PortalStore>) {
   describe(`PortalStore contract: ${name}`, () => {
     it("views: create refuses a taken id, save upserts, delete reports", async () => {
       const s = await make()
@@ -147,6 +149,115 @@ export function describeStoreContract(name: string, make: () => Promise<PortalSt
     })
 
     describeSandboxBlockStoreContract(async () => (await make()).sandboxBlocks)
+    describeBlockMigrationContract(make)
+  })
+}
+
+// ── Promoted sandbox blocks ─────────────────────────────────────────────────
+
+const HeatmapProps = z.object({ timeField: z.string().default("timestamp"), range: z.enum(["7d", "30d", "90d"]).optional() })
+
+/**
+ * A block catalog that changes between deploys, consulted by the store on
+ * every call: "promoted" = this build has the catalog block `heatmap`
+ * (promotedFrom commit-heatmap v3, v4); "reverted" = the promotion PR was
+ * reverted (or an older instance in a rolling deploy) — `heatmap` is unknown.
+ */
+function changingCatalog() {
+  let mode: "promoted" | "reverted" = "promoted"
+  const promotion = { to: "heatmap", blockId: "commit-heatmap", versions: [3, 4], accepts: strictAccepts(HeatmapProps) }
+  const blocks: BlockMigrations = {
+    get promotions() {
+      return mode === "promoted" ? [promotion] : []
+    },
+    known: (b) => b !== "gone" && (b !== "heatmap" || mode === "promoted"),
+  }
+  return { blocks, set: (m: typeof mode) => void (mode = m) }
+}
+
+const commits = { connector: "github", resource: "commits", range: { last: "30d" } }
+const deploys = { connector: "vercel", resource: "deployments" }
+const sandboxWidget = (id: string, version: number, props: Record<string, unknown> = { timeField: "timestamp", range: "30d" }) => ({
+  id,
+  block: "sandbox",
+  source: commits,
+  sources: { deploys },
+  props: { blockId: "commit-heatmap", version, props },
+  layout: { w: 12 },
+})
+const heatmapView = () => ({
+  id: "heat",
+  title: "Heat",
+  widgets: [
+    sandboxWidget("covered", 4),
+    sandboxWidget("other-version", 5),
+    sandboxWidget("unknown-prop", 4, { timeField: "timestamp", colour: "red" }),
+    { id: "gone", block: "gone", props: { x: 1 } },
+  ],
+  cards: [{ id: "summary", widgets: [sandboxWidget("covered", 3)] }],
+})
+const byId = (v: ViewSpec | undefined) => Object.fromEntries(v!.widgets.map((w) => [w.id, w]))
+const withoutTime = (v: ViewSpec | undefined) => ({ ...v!, updatedAt: undefined })
+
+export function describeBlockMigrationContract(make: (opts?: StoreOptions) => Promise<PortalStore>) {
+  describe("promoted sandbox blocks", () => {
+    it("move to the catalog block on read and save, keeping sources, props and origin", async () => {
+      const s = await make({ blocks: changingCatalog().blocks })
+      await s.views.save(heatmapView())
+      const v = await s.views.get("heat")
+      expect(byId(v).covered).toEqual({
+        id: "covered",
+        block: "heatmap",
+        source: commits,
+        sources: { deploys },
+        props: { timeField: "timestamp", range: "30d" },
+        layout: { w: 12 },
+        origin: { blockId: "commit-heatmap", version: 4 },
+      })
+      expect(v!.cards![0]!.widgets[0]).toMatchObject({ block: "heatmap", origin: { blockId: "commit-heatmap", version: 3 } })
+      expect((await s.views.list())[0]).toEqual(v)
+    })
+
+    it("leave the rest as it is: versions not promoted, props the block would drop, unknown blocks without origin", async () => {
+      const s = await make({ blocks: changingCatalog().blocks })
+      await s.views.save(heatmapView())
+      const w = byId(await s.views.get("heat"))
+      expect(w["other-version"]).toEqual(sandboxWidget("other-version", 5))
+      expect(w["unknown-prop"]).toEqual(sandboxWidget("unknown-prop", 4, { timeField: "timestamp", colour: "red" }))
+      expect(w.gone).toEqual({ id: "gone", block: "gone", props: { x: 1 } })
+    })
+
+    it("are idempotent: reading and saving again changes nothing", async () => {
+      const s = await make({ blocks: changingCatalog().blocks })
+      await s.views.save(heatmapView())
+      const first = await s.views.get("heat")
+      expect(withoutTime(await s.views.get("heat"))).toEqual(withoutTime(first))
+      await s.views.save(first!)
+      expect(withoutTime(await s.views.get("heat"))).toEqual(withoutTime(first))
+    })
+
+    it("move back to the sandbox block when the catalog block is gone (revert), and forward again", async () => {
+      const catalog = changingCatalog()
+      const s = await make({ blocks: catalog.blocks })
+      await s.views.save(heatmapView())
+      const promoted = await s.views.get("heat")
+
+      catalog.set("reverted")
+      const reverted = await s.views.get("heat")
+      expect(byId(reverted).covered).toEqual(sandboxWidget("covered", 4))
+      expect(reverted!.cards![0]!.widgets[0]).toEqual(sandboxWidget("covered", 3))
+      await s.views.save(reverted!) // stored as sandbox widgets now
+      expect(withoutTime(await s.views.get("heat"))).toEqual(withoutTime(reverted))
+
+      catalog.set("promoted")
+      expect(withoutTime(await s.views.get("heat"))).toEqual(withoutTime(promoted))
+    })
+
+    it("change nothing without block options", async () => {
+      const s = await make()
+      await s.views.save(heatmapView())
+      expect(byId(await s.views.get("heat")).covered).toEqual(sandboxWidget("covered", 4))
+    })
   })
 }
 

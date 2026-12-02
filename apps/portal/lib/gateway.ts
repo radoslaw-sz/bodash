@@ -55,6 +55,8 @@ import {
   type Shape,
   type EntityKind,
   applyTransform,
+  blockFieldRefs,
+  exampleInputs,
   blockShapes,
   filterRange,
   outputFields,
@@ -66,8 +68,9 @@ import {
   rangeField,
   cachePolicy,
   stableKey,
-  authorizeSandboxQuery,
+  authorizeInputQuery,
   SANDBOX_BLOCK,
+  MAIN_INPUT,
   summarizeSandboxBlock,
   widgetSources,
   type Range,
@@ -79,9 +82,9 @@ import { store } from "./store"
 export { isDemo, store }
 import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
-import { checkSandboxWidget, getSandboxBlockStore, sandboxLookup, type SandboxLookup } from "./sandbox"
+import { checkInputs, checkSandboxWidget, getSandboxBlockStore, promotedTo, sandboxLookup, type SandboxLookup } from "./sandbox"
 import { fetchCache, invalidate, widgetCache } from "./source-cache"
-import { blocks, connectors } from "./plugins"
+import { blockMigrations, blocks, canQuery, connectors } from "./plugins"
 
 /**
  * Gateway = the Portal's server-side API. Used by pages (directly) and by
@@ -97,6 +100,7 @@ export async function getCatalog() {
     blocks.list().map((b) => b.manifest),
     (id) => (configured.has(id) ? "connected" : "not-connected"),
     sandboxBlocks.map(summarizeSandboxBlock),
+    promotedTo,
   )
 }
 
@@ -465,12 +469,17 @@ export function viewRepositories(view: Pick<ViewSpec, "widgets" | "scope">, repo
  */
 export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): string[] {
   if (w.block === SANDBOX_BLOCK) return checkSandboxWidget(w, sandbox)
-  if (w.sources && Object.keys(w.sources).length) return [`sources: only sandbox blocks take more than one source (block "${w.block}" reads \`source\`)`]
   const errors: string[] = []
   const block = blocks.get(w.block)
   const props = block?.manifest.props.safeParse(w.props ?? {})
   if (!block) errors.push(`unknown block "${w.block}"`)
   else if (!props!.success) errors.push(`invalid props — ${props!.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`)
+  // Blocks with named inputs: every input from its own source (main = `source`), as sandbox blocks.
+  if (block?.manifest.inputs) {
+    const refs = props?.success && block.manifest.fieldRefs ? blockFieldRefs(block.manifest.fieldRefs(props.data)) : new Map<string, string[]>()
+    return [...errors, ...checkInputs(w, block.manifest.id, block.manifest.inputs, refs)]
+  }
+  if (w.sources && Object.keys(w.sources).length) return [...errors, `sources: block "${w.block}" reads only \`source\` (only blocks that declare inputs take more)`]
   if (!w.source) return errors
   const c = connectors.get(w.source.connector)
   const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
@@ -486,7 +495,7 @@ export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): stri
     errors.push(`block "${w.block}" does not accept "${r.entity}"`)
   else if (block.manifest.fieldRefs && props?.success && !sourceErrors.length) {
     const fields = outputFields(r.entity, w.source.transform).map((f) => f.name)
-    for (const ref of new Set(block.manifest.fieldRefs(props.data)))
+    for (const ref of blockFieldRefs(block.manifest.fieldRefs(props.data)).get(MAIN_INPUT) ?? [])
       if (!fields.includes(ref)) errors.push(`props refer to field "${ref}", which the data does not have (fields: ${fields.join(", ")})`)
   }
   return errors
@@ -495,7 +504,7 @@ export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): stri
 /** Validates a view against the catalog (unknown blocks/connectors/resources/capabilities) and the scanned repositories. */
 export async function validateView(input: unknown): Promise<{ view: ViewSpec } | { errors: string[] }> {
   // Agents with an older prompt may still send `source.repos` / `scope.repos` / `card`.
-  const parsed = ViewSpecSchema.safeParse(migrateViewInput(input))
+  const parsed = ViewSpecSchema.safeParse(migrateViewInput(input, blockMigrations))
   if (!parsed.success) return { errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }
   const errors: string[] = []
   const known = new Set(connectors.list().flatMap((c) => connectorCapabilities(c.manifest)))
@@ -935,7 +944,8 @@ export interface SandboxInputData {
 const frameRows = (rows: unknown[]) => rows.map((r) => (r && typeof r === "object" && "origin" in r ? (({ origin: _o, ...rest }) => rest)(r as Record<string, unknown>) : r))
 const frameInput = (d: SourceData): SandboxInputData => ({ rows: frameRows(d.rows), shape: d.shape, truncated: d.truncated || undefined, warnings: d.warnings?.length ? d.warnings.map((w) => w.message) : undefined })
 
-async function resolveSandboxWidget(
+/** Widgets whose block reads named inputs (sandbox blocks, catalog blocks with `inputs`): every input is read; main is also the block's `rows`. */
+async function resolveInputsWidget(
   widget: Widget,
   view: { id?: string; scope?: Scope },
   repos: Repository[],
@@ -949,10 +959,13 @@ async function resolveSandboxWidget(
     const tags = view.id ? [`view:${view.id}`] : []
     const read = await Promise.all(widgetSources(widget).map(async ([name, source]) => [name, await readSource(source, effectiveScope(source.scope, view.scope), repos, { sample, tags })] as const))
     const main = read.find(([n]) => n === "main")?.[1] ?? read[0]?.[1]
+    const sandboxed = widget.block === SANDBOX_BLOCK
     return {
       widget,
       scope,
-      data: [],
+      // Sandbox frames get only `inputs`; a catalog block renders main as its rows, like any other.
+      data: sandboxed ? [] : (main?.data ?? []),
+      ...(!sandboxed && main && { shape: main.shape, rows: main.rows }),
       inputs: Object.fromEntries(read.map(([n, d]) => [n, frameInput(d)])),
       mode: read.some(([, d]) => d.mode === "mock") ? "mock" : main?.mode,
       repos: main?.repos,
@@ -980,7 +993,8 @@ export async function resolveWidgets(
     view.widgets.map(async (widget): Promise<ResolvedWidget> => {
       const missing = (widget.requires ?? []).filter((c) => !granted.has(c))
       if (missing.length) return { widget, data: [], missing }
-      if (widget.block === SANDBOX_BLOCK) return resolveSandboxWidget(widget, { id: view.id, scope: viewScope }, repos, sandbox, opts.sample)
+      if (widget.block === SANDBOX_BLOCK || blocks.get(widget.block)?.manifest.inputs)
+        return resolveInputsWidget(widget, { id: view.id, scope: viewScope }, repos, sandbox, opts.sample)
       if (!widget.source) return { widget, data: [] }
       const scope = effectiveScope(widget.source.scope, viewScope)
       const needsUpdate = checkWidget(widget)
@@ -999,15 +1013,17 @@ export async function resolveWidgets(
 }
 
 /**
- * `portal.query` from a sandbox frame: only an input the widget declares a
- * source for, only with another range (≤ 90 days) — checked here, on the
- * server, whatever the frame sends. Widget ids of cards are `card:<card>:<widget>`.
+ * A widget re-reads one of its own inputs with another range: `portal.query`
+ * from a sandbox frame, `useInputQuery` from a catalog block with `query`.
+ * Only an input the widget has a source for, only another range (≤ 90 days)
+ * — checked here, on the server, whatever the browser sends. Widget ids of
+ * cards are `card:<card>:<widget>`.
  */
-export async function querySandbox(q: { viewId: string; widgetId: string; input: string; range: Range }): Promise<{ data: SandboxInputData } | { status: number; errors: string[] }> {
+export async function queryWidgetInput(q: { viewId: string; widgetId: string; input: string; range: Range }): Promise<{ data: SandboxInputData } | { status: number; errors: string[] }> {
   const view = await store.views.get(q.viewId)
   if (!view) return { status: 404, errors: [`unknown view "${q.viewId}"`] }
   const widget = [...view.widgets, ...viewCards(view).flatMap((c) => c.widgets)].find((w) => w.id === q.widgetId)
-  const auth = authorizeSandboxQuery(widget, q)
+  const auth = authorizeInputQuery(widget, q, canQuery)
   if (!("source" in auth)) return auth
   const repos = await listRepositories()
   const data = await readSource(auth.source, effectiveScope(auth.source.scope, view.scope), repos, { tags: [`view:${view.id}`] })
@@ -1228,7 +1244,15 @@ export async function blockExamples(_catalog?: Catalog): Promise<BlockExample[]>
     return {
       blockId: id,
       template: template && { id: template.id, title: template.title },
-      resolved: { widget, data: shape === "list" ? (example.rows as unknown as Entity[]) : [], shape, rows: example.rows, truncated: example.truncated, mode: "mock" },
+      resolved: {
+        widget,
+        data: shape === "list" ? (example.rows as unknown as Entity[]) : [],
+        shape,
+        rows: example.rows,
+        truncated: example.truncated,
+        mode: "mock",
+        ...(b.manifest.inputs && { inputs: exampleInputs(example) }),
+      },
     }
   })
 }

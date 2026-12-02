@@ -17,6 +17,7 @@ import {
   type SandboxBlockStore,
   type SandboxBlockVersion,
   type ScanProgress,
+  type BlockMigrations,
   type ViewSpec,
 } from "@bodash/core"
 import type { Db, Queryable } from "./db"
@@ -45,15 +46,15 @@ const lockKey = (s: string) => {
 const json = (v: unknown) => JSON.stringify(v)
 const lock = (tx: Queryable, what: number) => tx.query("select pg_advisory_xact_lock($1, $2)", [LOCK.app, what])
 
-export function createPostgresStore(db: Db, opts: { connections: ConnectionStore }): PortalStore {
+export function createPostgresStore(db: Db, opts: { connections: ConnectionStore; blocks?: BlockMigrations }): PortalStore {
   let ready: Promise<void> | undefined
   /** Migrates once per process before the first query; a failed attempt is retried by the next call. */
   const init = () => (ready ??= migrate(db).catch((err) => ((ready = undefined), Promise.reject(err))))
   const q = async <T>(sql: string, params?: unknown[]) => (await init(), (await db.query<T>(sql, params)).rows)
   const tx = async <T>(fn: (tx: Queryable) => Promise<T>) => (await init(), db.transaction(fn))
 
-  const toView = (spec: unknown): ViewSpec => ViewSpecSchema.parse(migrateViewInput(spec))
-  const newView = (input: unknown) => ViewSpecSchema.parse(migrateViewInput({ ...(input as object), updatedAt: new Date().toISOString() }))
+  const toView = (spec: unknown): ViewSpec => ViewSpecSchema.parse(migrateViewInput(spec, opts.blocks))
+  const newView = (input: unknown) => ViewSpecSchema.parse(migrateViewInput({ ...(input as object), updatedAt: new Date().toISOString() }, opts.blocks))
 
   const readDashboard = async (t: Queryable): Promise<Dashboard | null> => {
     const [row] = (await t.query<{ items: unknown }>("select items from dashboard where id = 1")).rows

@@ -19,7 +19,7 @@ import { store } from "./store"
 import { compileSandboxBlock } from "@bodash/sandbox/compile"
 import { blockCssInput, runtimeHash } from "@bodash/sandbox/runtime"
 import { z } from "zod"
-import { connectors } from "./plugins"
+import { blockMigrations, connectors } from "./plugins"
 
 /**
  * Sandbox blocks on the Portal side: saving (validate → compile → store),
@@ -70,15 +70,27 @@ export function checkSandboxWidget(w: Widget, lookup: SandboxLookup): string[] {
   const props = propsSchema(block).safeParse(p.data.props)
   if (!props.success) errors.push(`invalid props.props for "${block.id}" v${block.version} — ${issues(props.error)}`)
 
+  const refs = props.success ? sandboxFieldRefs(block.fieldRefs, p.data.props) : new Map<string, string[]>()
+  return [...errors, ...checkInputs(w, block.id, block.inputs, refs)]
+}
+
+/**
+ * A widget's data sources against the inputs its block declares (sandbox
+ * blocks, and catalog blocks with `inputs`): every input has a source and no
+ * source is undeclared; each source's connector, resource, range and
+ * transform are valid; its shape is one the input takes; and the fields the
+ * props point at (`refs`, per input) exist in its output.
+ */
+export function checkInputs(w: Widget, blockId: string, inputs: Record<string, { shapes: readonly string[] }>, refs: Map<string, string[]>): string[] {
+  const errors: string[] = []
   const sources = new Map(widgetSources(w))
-  for (const name of Object.keys(block.inputs))
+  for (const name of Object.keys(inputs))
     if (!sources.has(name)) errors.push(name === "main" ? `input "main" needs the widget's source` : `input "${name}" needs sources.${name}`)
   for (const name of sources.keys())
-    if (!block.inputs[name]) errors.push(`${name === "main" ? "source" : `sources.${name}`}: block "${block.id}" has no input "${name}" (inputs: ${Object.keys(block.inputs).join(", ") || "none"})`)
+    if (!inputs[name]) errors.push(`${name === "main" ? "source" : `sources.${name}`}: block "${blockId}" has no input "${name}" (inputs: ${Object.keys(inputs).join(", ") || "none"})`)
 
-  const refs = props.success ? sandboxFieldRefs(block.fieldRefs, p.data.props) : new Map<string, string[]>()
   for (const [name, source] of sources) {
-    const input = block.inputs[name]
+    const input = inputs[name]
     if (!input) continue
     const at = name === "main" ? "source" : `sources.${name}`
     const c = connectors.get(source.connector)
@@ -94,7 +106,7 @@ export function checkSandboxWidget(w: Widget, lookup: SandboxLookup): string[] {
     const sourceErrors = validateSource(r.entity, source)
     errors.push(...sourceErrors.map((e) => `${at}.${e}`))
     const shape = shapeOf(source.transform)
-    if (!(input.shapes as string[]).includes(shape)) errors.push(`${at}: input "${name}" of "${block.id}" takes ${input.shapes.join(" / ")} data, the transform produces ${shape}`)
+    if (!input.shapes.includes(shape)) errors.push(`${at}: input "${name}" of "${blockId}" takes ${input.shapes.join(" / ")} data, the transform produces ${shape}`)
     else if (!sourceErrors.length) {
       const fields = outputFields(r.entity, source.transform).map((f) => f.name)
       for (const ref of new Set(refs.get(name) ?? []))
@@ -104,23 +116,51 @@ export function checkSandboxWidget(w: Widget, lookup: SandboxLookup): string[] {
   return errors
 }
 
+/**
+ * The catalog block that replaced this sandbox block version (`promotedFrom`
+ * in its manifest), or undefined. Derived from the code, never stored.
+ */
+export function promotedTo(id: string, version: number): string | undefined {
+  return blockMigrations.promotions.find((p) => p.blockId === id && p.versions.includes(version))?.to
+}
+
+/** Catalog blocks promoted from any version of this sandbox block, with the versions each covers. */
+export function promotionsOf(id: string): { block: string; versions: number[] }[] {
+  return blockMigrations.promotions.filter((p) => p.blockId === id).map((p) => ({ block: p.to, versions: [...p.versions] }))
+}
+
+/** For list / get: what a sandbox version's promotion means for its widgets. */
+export function promotionNote(id: string, version: number): { promotedTo?: string; catalogVersion?: string } {
+  const to = promotedTo(id, version)
+  if (to) return { promotedTo: to }
+  const other = promotionsOf(id)[0]
+  return other ? { catalogVersion: `"${other.block}" (promoted from v${other.versions.join(", v")}) — this version stays a sandbox block` } : {}
+}
+
+/** A widget that uses a sandbox block version; `via: "origin"` = a catalog widget promoted from it. */
+export interface SandboxUser {
+  viewId: string
+  widgetId: string
+  via?: "origin"
+}
+
 /** Every widget of saved views (and their cards) that uses a sandbox block, by `id@version`. */
-export async function sandboxUsage(views?: ViewSpec[]): Promise<Map<string, { viewId: string; widgetId: string }[]>> {
-  const usage = new Map<string, { viewId: string; widgetId: string }[]>()
+export async function sandboxUsage(views?: ViewSpec[]): Promise<Map<string, SandboxUser[]>> {
+  const usage = new Map<string, SandboxUser[]>()
   for (const view of views ?? (await store.views.list())) {
     const widgets = [...view.widgets.map((w) => ({ w, id: w.id })), ...(view.cards ?? []).flatMap((c) => c.widgets.map((w) => ({ w, id: `card:${c.id}:${w.id}` })))]
     for (const { w, id } of widgets) {
-      if (w.block !== SANDBOX_BLOCK) continue
-      const p = SandboxWidgetPropsSchema.safeParse(w.props ?? {})
-      if (!p.success) continue
-      const key = versionKey(p.data.blockId, p.data.version)
-      usage.set(key, [...(usage.get(key) ?? []), { viewId: view.id, widgetId: id }])
+      // A promoted widget keeps its sandbox version as `origin`: a revert switches it back, so the version stays in use.
+      const p = w.block === SANDBOX_BLOCK ? SandboxWidgetPropsSchema.safeParse(w.props ?? {}).data : w.origin
+      if (!p) continue
+      const key = versionKey(p.blockId, p.version)
+      usage.set(key, [...(usage.get(key) ?? []), { viewId: view.id, widgetId: id, ...(w.block !== SANDBOX_BLOCK && { via: "origin" as const }) }])
     }
   }
   return usage
 }
 
-const describeUsers = (users: { viewId: string; widgetId: string }[]) => users.map((u) => `${u.viewId}/${u.widgetId}`).join(", ")
+const describeUsers = (users: SandboxUser[]) => users.map((u) => `${u.viewId}/${u.widgetId}${u.via ? " (promoted from it — kept so a revert can switch back)" : ""}`).join(", ")
 
 /** Validates, compiles and stores the next version of a block. Errors are for the author (AI) to fix. */
 export async function saveSandboxBlock(input: unknown, author: { kind?: "ai" | "user"; name?: string } = {}): Promise<{ block: SandboxBlockVersion } | { status: number; errors: string[] }> {

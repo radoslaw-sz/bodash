@@ -12,8 +12,10 @@ const KB = 1024
 
 /** Saved sandbox blocks in brief (shared with create-view). */
 export function sandboxBlockList(catalog: Catalog, max = 15): string {
-  if (!catalog.sandboxBlocks?.length) return "_None saved yet._"
-  const shown = [...catalog.sandboxBlocks].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, max)
+  // Promoted blocks are in the catalog now: the agent uses the catalog block.
+  const listed = (catalog.sandboxBlocks ?? []).filter((b) => !b.promotedTo)
+  if (!listed.length) return "_None saved yet._"
+  const shown = [...listed].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, max)
   return [
     ...shown.map((b) =>
       [
@@ -21,7 +23,7 @@ export function sandboxBlockList(catalog: Catalog, max = 15): string {
         `  inputs: ${Object.entries(b.inputs).map(([n, i]) => `${n} (${i.shapes.join("/")})`).join(", ") || "none"}; props: \`${JSON.stringify((b.propsSchema as { properties?: object }).properties ?? {})}\``,
       ].join("\n"),
     ),
-    ...(catalog.sandboxBlocks.length > max ? [`- … ${catalog.sandboxBlocks.length - max} more: \`list_sandbox_blocks\``] : []),
+    ...(listed.length > max ? [`- … ${listed.length - max} more: \`list_sandbox_blocks\``] : []),
   ].join("\n")
 }
 
