@@ -5,18 +5,18 @@ import { appUrl } from "@/lib/app-url"
 const points = [
   {
     label: "01",
-    title: "Scan a repository",
-    text: "An agent reads the repo locally and reports what it connects to. The Portal never calls a model.",
+    title: "Connect your agent",
+    text: "Install BoDash with one command and add it to Claude Code. The agent scans your repo and proposes integrations. BoDash itself never calls a model.",
   },
   {
     label: "02",
-    title: "Connect the accounts",
-    text: "Keys stay in a form in the app. One GitHub or Vercel account serves every repository.",
+    title: "Ask for a view",
+    text: "\"Open PRs older than 3 days, by author.\" The view appears in your browser in seconds, with no deploy.",
   },
   {
     label: "03",
-    title: "Compose the dashboard",
-    text: "Views are JSON: widgets, sources, and blocks. The agent edits that, not the page.",
+    title: "Keep it on the dashboard",
+    text: "A view stores a recipe, not data, so it is always current. Pin cards for the whole team. Keys stay on your server.",
   },
 ]
 
@@ -25,18 +25,19 @@ export default function HomePage() {
     <main>
       <section className="mx-auto max-w-5xl px-6 pt-16 pb-12">
         <p className="font-mono text-xs tracking-widest text-signal uppercase">
-          Public site · mock
+          Self-hosted · bring your own agent
         </p>
         <h1 className="mt-4 max-w-2xl text-5xl leading-none font-medium tracking-tight">
           A dashboard your agent can configure.
         </h1>
         <p className="text-ink/80 mt-6 max-w-xl text-lg leading-snug">
-          BoDash is the gateway. Claude Code scans the repo, you add keys, and
-          the views show up on the dashboard. This page is only the website.
+          Answers from your coding agent vanish in the terminal. BoDash keeps them:
+          live views of your repos, CI and deployments that your team can open
+          any time. Read-only, self-hosted, no YAML catalog.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <a href={appUrl} className="bg-ink text-paper px-4 py-2 text-sm">
-            Open the app
+            Get started
           </a>
           <Link
             href="/how-it-works"

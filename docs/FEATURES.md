@@ -1,0 +1,38 @@
+# Feature status (checked against the repo)
+
+Source for README, site and docs. `stable` = in the code and tested, `beta` = works, contract may move, `planned` = not built (Roadmap only).
+
+| Feature | Status | Where |
+|---|---|---|
+| Repo discovery (`scan-repo`, live progress, `submit_scan_result`, proposals → `build-connector`) | stable | `core/prompts`, `/api/scan*`, plugin skill `bodash-scan`, `bodash scan` |
+| GitHub: commits, pull-requests (+checks), workflow-runs; native dimension `workflow` | stable | `packages/connectors/github` |
+| Vercel: projects, deployments; native dimension `target` | stable | `packages/connectors/vercel` |
+| AWS, GCP, Azure, GitLab, Snyk, Dependabot, Jira | planned | none |
+| ViewSpec, range, transform, derived shape, `checkWidget` | stable | `core/view.ts`, `transform.ts` |
+| Blocks: table, list, grouped-list, timeline, stat, stat-row, chart, note, commit-heatmap, ref-graph, sandbox | stable | `packages/ui-blocks` |
+| Sandbox blocks (iframe, CSP, versioned, `portal.query` for own inputs) | stable | `packages/sandbox` |
+| Promotion sandbox → catalog (`build-block`, `migratePromoted`) | stable | `core/view.ts` |
+| Cards + pinned dashboard | stable | `/`, `/api/dashboard` |
+| SWR cache, ETag, per-widget budget, "updated X ago" | stable | `core` `createSwrCache`, `lib/http.ts` |
+| MCP (stdio, local process) with tools: `create_view`, `update_view`, `delete_view`, `list_views`, `get_view`, `get_resource_data`, `list_catalog`, `list_repositories`, `get_discovery`, `list_scans`, `get_dashboard`, `update_dashboard`, `get_prompt`, `request_credentials`, `report_scan_progress`, `submit_scan_result`, sandbox block tools | stable | `apps/mcp` |
+| CLI `bodash`: `init`, `upgrade`, `backup`, `restore`, `mcp`, `scan`, `store import`, `migrate`, `token`, `secrets rotate` | stable | `apps/cli` |
+| Docker image + Postgres, encrypted credentials, API tokens with scopes, multi-replica | stable | `Dockerfile`, `store-postgres`, docs/DEPLOY.md |
+| SSRF guard for connectors | stable | `core/server/safe-fetch.ts` |
+| `@bodash/sdk` (own semver, extensions, namespaces, `renamedFrom`) | beta | `packages/sdk`, private until the extension flow ships |
+| Claude Code plugin + marketplace | stable | `plugins/bodash` |
+| Optional anonymous usage ping (off by default) | stable | docs/TELEMETRY.md |
+| Licence key, `ee/` boundary | stable (mechanism); no paid feature yet | `ee/README.md` |
+| Proactive mode / Slack, state history, users and roles, SSO | planned | `ee/` table |
+| Delivery state (matrix, env diff, CVE × env, recommendation, `get_state`) | planned | none |
+| Chat with data in the Portal | planned (conversation happens in the agent) | none |
+| Remote HTTP MCP endpoint (`/mcp`) | planned | MCP is stdio |
+| View revisions, rollback, scratch views, per-view sharing, SSE live update, audit log | planned | none |
+| Root `LICENSE` | Apache 2.0; `ee/LICENSE` empty until commercial terms exist | repo root |
+
+## Name and API mapping from the earlier plan
+
+- Product "Devportal/Portal CLI `devportal`" → BoDash, `npx bodash`.
+- Planned `PUT /api/views/:slug`, `/api/views/preview`, `GET /api/events`, `/mcp` → today `POST/PUT /api/views[/:id]`, `GET /api/data/:connector/:resource` (preview = `get_resource_data`), no SSE, stdio MCP.
+- Token scopes planned (`views:read`, `data:preview`, `blocks:write`) → today `read`, `views:write`, `data:read`, `scan:write`, `admin`.
+- `defineBlock` has `shapes` (not `accepts`) and `manifest` + `Component`.
+- `@bodash/sdk` = the public contract for connectors and blocks (`defineConnector`, `perValue`, `defineBlock`), not an API client.
