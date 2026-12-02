@@ -36,8 +36,14 @@ export default function HomePage() {
           any time. Read-only, self-hosted, no YAML catalog.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <a href={appUrl} className="bg-ink text-paper px-4 py-2 text-sm">
+          <Link href="/docs/quickstart" className="bg-ink text-paper px-4 py-2 text-sm">
             Get started
+          </Link>
+          <a
+            href={appUrl}
+            className="border-ink/30 hover:border-ink border px-4 py-2 text-sm"
+          >
+            Live demo
           </a>
           <Link
             href="/how-it-works"

@@ -1,0 +1,33 @@
+import type { Metadata } from "next"
+
+import { C, Code, H2, P, PageTitle, UL } from "@/components/docs/prose"
+
+export const metadata: Metadata = { title: "Writing connectors" }
+
+export default function WritingConnectors() {
+  return (
+    <>
+      <PageTitle eyebrow="Docs">Writing connectors</PageTitle>
+      <P>
+        A connector maps a provider onto core entities. The fastest start is to ask the agent:{" "}
+        <C>/mcp__bodash__build-connector &lt;id&gt;</C> scaffolds the package from a scan proposal.
+      </P>
+      <Code>{`defineConnector({ manifest, bind, fetch })`}</Code>
+      <H2>Parts</H2>
+      <UL>
+        <li><strong>manifest</strong>: credential fields, <C>detect</C> hints for the scan prompt, resources (each maps to an entity kind), extra capabilities and unbound view templates.</li>
+        <li><strong>bind.repo</strong>: turns repositories into queries; <C>perValue((v) =&gt; params from v.ids)</C> gives one per repository. Never put repository ids in credentials.</li>
+        <li><strong>fetch</strong>: returns <C>{"{ data, truncated }"}</C> or a bare array. Honour <C>ctx.range</C> and page through it.</li>
+        <li><strong>enrich</strong>: per-item fields (N+1 calls) are declared as <C>resource.enriched</C> and filled for the rows a widget shows.</li>
+      </UL>
+      <H2>Rules</H2>
+      <UL>
+        <li>Reach the network only through <C>ctx.http</C> (cache, ETag, rate limit, SSRF guard), never the global <C>fetch</C>.</li>
+        <li>Fill <C>refs</C> with cross-system ids (commit SHAs, ticket keys).</li>
+        <li>Register in <C>apps/portal/lib/plugins.ts</C> and add the package to <C>transpilePackages</C>.</li>
+        <li>Every connector carries <C>describeConnectorSources(import.meta.dirname)</C>; it fails on global <C>fetch</C>.</li>
+        <li>Your own connectors use a namespace (<C>acme.jira</C>); <C>renamedFrom</C> keeps old ids working.</li>
+      </UL>
+    </>
+  )
+}

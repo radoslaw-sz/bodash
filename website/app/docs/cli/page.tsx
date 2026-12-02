@@ -1,0 +1,56 @@
+import type { Metadata } from "next"
+
+import { C, Code, H2, P, PageTitle, Table } from "@/components/docs/prose"
+
+export const metadata: Metadata = { title: "CLI reference" }
+
+export default function Cli() {
+  return (
+    <>
+      <PageTitle eyebrow="Docs">CLI reference</PageTitle>
+      <P>
+        The npm package <C>bodash</C> installs and runs an instance, and is the MCP server for
+        Claude Code. Use <C>npx bodash@&lt;version&gt; …</C> to pick a version.
+      </P>
+      <Table
+        head={["Command", "What it does"]}
+        rows={[
+          [<C key="i">init [--dir D] [--port N] [--url URL] [--telemetry|--no-telemetry] [--yes] [--dry-run]</C>, "Install an instance: compose file, .env with generated secrets, start, first token."],
+          [<C key="u">upgrade [--to VERSION]</C>, "Back up, set BODASH_VERSION (default: the CLI's version), pull, restart, wait for health."],
+          [<C key="b">backup</C>, "pg_dump and a copy of .env as two files in backups/. Store them apart."],
+          [<C key="r">restore &lt;file.sql&gt; --yes</C>, "Replace the data with a dump (use the .env saved with it)."],
+          [<C key="m">mcp</C>, "The MCP server for Claude Code (stdio, a thin client over the Portal API)."],
+          [<C key="s">scan &lt;dir&gt;</C>, "Headless discovery via claude -p, read-only; submits the result."],
+          [<C key="si">store import</C>, ".bodash/ (a checkout) → Postgres."],
+          [<C key="t">token …, secrets rotate, migrate</C>, "Run on the database directly; in the container: docker compose exec app bodash …"],
+        ]}
+      />
+      <H2>Configuration</H2>
+      <Table
+        head={["Variable", "Meaning"]}
+        rows={[
+          [<C key="1">BODASH_DATABASE_URL</C>, "Postgres. Without it a checkout uses files in .bodash/."],
+          [<C key="2">BODASH_ADMIN_PASSWORD, BODASH_AUTH_SECRET</C>, "UI password and a 32+ character session secret. A production build refuses to start without them."],
+          [<C key="3">BODASH_ENCRYPTION_KEY</C>, "32 bytes, base64 or hex. Encrypts credentials in the database."],
+          [<C key="4">BODASH_CONNECTIONS</C>, "Credentials as JSON from the environment (read-only in the UI)."],
+          [<C key="5">BODASH_URL</C>, "The URL people and tools reach the instance on."],
+          [<C key="6">BODASH_SANDBOX_ORIGIN</C>, "A separate origin for sandbox frames (recommended)."],
+          [<C key="7">BODASH_HTTP_ALLOW_PRIVATE</C>, "CIDRs a connector may reach inside your network."],
+          [<C key="8">BODASH_LICENSE_KEY</C>, "Unlocks paid features, checked offline."],
+          [<C key="9">BODASH_TELEMETRY</C>, "1 enables the anonymous daily usage ping; off by default."],
+        ]}
+      />
+      <H2>Rotating the encryption key</H2>
+      <Code>{`# 1. new key
+openssl rand -base64 32
+# 2. .env: BODASH_ENCRYPTION_KEY=<new>  BODASH_ENCRYPTION_KEYS_OLD=<old>
+# 3. restart every replica, then
+docker compose exec app bodash secrets rotate
+# 4. check recordsPerKey in /api/health, drop BODASH_ENCRYPTION_KEYS_OLD, restart`}</Code>
+      <P>
+        Full deployment guide (replicas, reverse proxy, rollback): docs/DEPLOY.md in the
+        repository.
+      </P>
+    </>
+  )
+}

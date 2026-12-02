@@ -5,6 +5,7 @@ import { appUrl } from "@/lib/app-url"
 const links = [
   { href: "/", label: "Home" },
   { href: "/how-it-works", label: "How it works" },
+  { href: "/docs", label: "Docs" },
 ]
 
 export function SiteHeader() {
