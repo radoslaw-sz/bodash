@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     "@bodash/ui",
     "@bodash/core",
+    "@bodash/sdk",
     "@bodash/ui-blocks",
     "@bodash/sandbox",
     "@bodash/store-postgres",

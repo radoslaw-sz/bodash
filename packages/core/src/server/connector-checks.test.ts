@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { connectorNetworkBypasses } from "./connector-checks"
+import { connectorInternalImports, connectorNetworkBypasses } from "./connector-checks"
 
 const dir = mkdtempSync(path.join(tmpdir(), "bodash-conn-"))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -20,5 +20,16 @@ describe("connector network check", () => {
     expect(check("import https from 'node:https'")).toBe(true)
     expect(check("const net = await import('node:net')")).toBe(true)
     expect(check("new WebSocket('wss://x')")).toBe(true)
+  })
+})
+
+describe("connector import check", () => {
+  it("allows the SDK only", () => {
+    const d = mkdtempSync(path.join(tmpdir(), "bodash-imp-"))
+    writeFileSync(path.join(d, "a.ts"), 'import { defineConnector } from "@bodash/sdk"\nimport x from "@bodash/sdk/testing"\nimport z from "zod"')
+    writeFileSync(path.join(d, "b.ts"), 'import { store } from "@bodash/core/server"')
+    writeFileSync(path.join(d, "b.test.ts"), 'import { y } from "@bodash/core"')
+    expect(connectorInternalImports(d)).toEqual(["b.ts: @bodash/core/server"])
+    rmSync(d, { recursive: true, force: true })
   })
 })

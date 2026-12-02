@@ -20,7 +20,12 @@ import zlib from "node:zlib"
  *   (169.254.0.0/16 — EC2, ECS, GCP metadata — and fe80::/10), multicast,
  *   0.0.0.0/8, and the well-known metadata addresses of other clouds;
  * - private and loopback ranges (RFC 1918, 100.64/10, 127/8, ::1, fc00::/7, …)
- *   are refused unless an admin lists them in `BODASH_HTTP_ALLOW_PRIVATE`.
+ *   are refused unless an admin lists them in `BODASH_HTTP_ALLOW_PRIVATE`;
+ * - other spellings of an address (decimal `2852039166`, octal `0251.0376…`,
+ *   hex, IPv4 inside IPv6) end up as the same address: the URL parser
+ *   normalises IPv4 literals, and the IPv6 forms are unwrapped here;
+ * - proxy variables are ignored (own agents): through a proxy the check would
+ *   see the proxy, not the target.
  */
 
 export const ENV_HTTP_ALLOW_PRIVATE = "BODASH_HTTP_ALLOW_PRIVATE"
@@ -153,11 +158,18 @@ export interface SafeFetchOptions {
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
+
+/** Credentials go with a redirect only to the same origin: scheme, host and port (https → http on the same host drops them too). */
+export const keepsCredentials = (from: URL, to: URL) => from.origin === to.origin
 const CREDENTIAL_HEADERS = ["authorization", "cookie", "proxy-authorization"]
 
 export function createSafeFetch(opts: SafeFetchOptions = {}) {
   const { allowPrivate = [], maxRedirects = 5, maxBytes = 25 * 1024 * 1024, timeoutMs = 30_000 } = opts
   const resolve = opts.lookup ?? (dns.lookup as unknown as LookupFn)
+
+  // Own agents: proxy variables (HTTP(S)_PROXY, NODE_USE_ENV_PROXY) never apply. Through a proxy the guard would
+  // see the proxy's address, not the target's, so connectors connect directly (docs/DEPLOY.md › Outbound requests).
+  const agents = { "http:": new http.Agent({ keepAlive: true }), "https:": new https.Agent({ keepAlive: true }) }
 
   const guardedLookup: LookupFn = (hostname, options, cb) => {
     resolve(hostname, { ...options, all: true }, (err, addrs) => {
@@ -183,7 +195,8 @@ export function createSafeFetch(opts: SafeFetchOptions = {}) {
       const lib = url.protocol === "https:" ? https : http
       const out: Record<string, string> = {}
       headers.forEach((v, k) => (out[k] = v))
-      const req = lib.request(url, { method, headers: out, lookup: guardedLookup as never, timeout: timeoutMs, signal }, (res) => resolveReq({ res, url }))
+      const agent = agents[url.protocol as "http:" | "https:"]
+      const req = lib.request(url, { method, headers: out, lookup: guardedLookup as never, agent, timeout: timeoutMs, signal }, (res) => resolveReq({ res, url }))
       req.on("timeout", () => req.destroy(new Error(`Request to ${url.host} timed out after ${timeoutMs / 1000}s`)))
       req.on("error", reject)
       req.end(body)
@@ -223,7 +236,7 @@ export function createSafeFetch(opts: SafeFetchOptions = {}) {
         res.resume()
         if (hop >= maxRedirects) throw new Error(`More than ${maxRedirects} redirects from ${input}`)
         const next = new URL(location, url)
-        if (next.origin !== url.origin) for (const h of CREDENTIAL_HEADERS) headers.delete(h)
+        if (!keepsCredentials(url, next)) for (const h of CREDENTIAL_HEADERS) headers.delete(h)
         if (res.statusCode === 303 || ((res.statusCode === 301 || res.statusCode === 302) && method === "POST")) {
           method = "GET"
           body = undefined

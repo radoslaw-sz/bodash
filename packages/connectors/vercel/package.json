@@ -11,7 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@bodash/core": "workspace:*"
+    "@bodash/core": "workspace:*",
+    "@bodash/sdk": "workspace:*"
   },
   "devDependencies": {
     "@bodash/typescript-config": "workspace:*",

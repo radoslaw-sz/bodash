@@ -82,6 +82,10 @@ Every connector request goes through one guard (`ctx.http`, `packages/core/src/s
 - loopback and private ranges (10/8, 172.16/12, 192.168/16, 100.64/10, `fc00::/7`, …) are refused until you list
   the ranges you need in `BODASH_HTTP_ALLOW_PRIVATE` (e.g. an internal Jira). A malformed list fails loudly.
 
+Proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NODE_USE_ENV_PROXY`) are **ignored** for connector requests:
+through a proxy the guard would check the proxy's address instead of the target's. The instance needs direct
+egress to the APIs it reads (GitHub, Vercel, …). An egress proxy that checks targets itself is not supported yet.
+
 A connector that calls the global `fetch` bypasses this: `describeConnectorSources` (a test every connector carries) fails on it.
 
 ## Extensions and licensing
@@ -96,7 +100,8 @@ back; saving other widgets of such a view still works. Renaming a connector keep
 manifest moves views, connections and each repository's account pick to the new id.
 
 Paid features live in `ee/` ([ee/README.md](../ee/README.md)) and are unlocked by `BODASH_LICENSE_KEY`,
-verified offline. An expired key turns them read-only; the instance never fails on a licence.
+verified offline. After expiry they keep working for 14 days with a countdown banner, then turn read-only; the
+instance never fails on a licence.
 
 ## Several replicas
 

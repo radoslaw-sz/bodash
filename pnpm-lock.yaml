@@ -172,6 +172,9 @@ importers:
       '@bodash/core':
         specifier: workspace:*
         version: link:../../core
+      '@bodash/sdk':
+        specifier: workspace:*
+        version: link:../../sdk
     devDependencies:
       '@bodash/typescript-config':
         specifier: workspace:*
@@ -191,6 +194,9 @@ importers:
       '@bodash/core':
         specifier: workspace:*
         version: link:../../core
+      '@bodash/sdk':
+        specifier: workspace:*
+        version: link:../../sdk
     devDependencies:
       '@bodash/typescript-config':
         specifier: workspace:*
@@ -323,15 +329,9 @@ importers:
       '@bodash/core':
         specifier: workspace:*
         version: link:../core
-      '@bodash/ui-blocks':
-        specifier: workspace:*
-        version: link:../ui-blocks
       react:
         specifier: ^19
         version: 19.3.1
-      zod:
-        specifier: ^4
-        version: 4.6.7
     devDependencies:
       '@bodash/typescript-config':
         specifier: workspace:*
@@ -339,12 +339,18 @@ importers:
       '@types/node':
         specifier: ^20
         version: 20.19.43
+      '@types/react':
+        specifier: ^19
+        version: 19.3.3
       typescript:
         specifier: ^5
         version: 5.9.3
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(@types/node@20.19.43)(vite@8.4.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/store-postgres:
     dependencies:
@@ -457,6 +463,9 @@ importers:
       '@bodash/sandbox':
         specifier: workspace:*
         version: link:../sandbox
+      '@bodash/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       '@bodash/ui':
         specifier: workspace:*
         version: link:../ui

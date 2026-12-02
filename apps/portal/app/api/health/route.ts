@@ -14,7 +14,13 @@ function licenseSummary() {
   const l = getLicense()
   if (l.status === "none") return undefined
   if (l.status === "invalid") return { status: l.status, reason: l.reason }
-  return { status: l.status, customer: l.payload.customer, features: l.payload.features, expires: new Date(l.payload.exp * 1000).toISOString().slice(0, 10) }
+  return {
+    status: l.status,
+    customer: l.payload.customer,
+    features: l.payload.features,
+    expires: new Date(l.payload.exp * 1000).toISOString().slice(0, 10),
+    ...(l.status === "grace" ? { readOnlyInDays: l.readOnlyInDays } : {}),
+  }
 }
 
 /**

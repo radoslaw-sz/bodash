@@ -9,7 +9,6 @@
  * Chromium: BODASH_CHROMIUM, else the newest ~/.cache/ms-playwright/chromium-*.
  * Writes <out>/<block-id>-v<version>-<n>.png (default out: ./promotion-shots).
  */
-/* global process */
 /* eslint-disable turbo/no-undeclared-env-vars -- a dev script, not a build input */
 import { existsSync, mkdirSync, readdirSync } from "node:fs"
 import { homedir } from "node:os"

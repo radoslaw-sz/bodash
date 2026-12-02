@@ -2,6 +2,8 @@
  * @bodash/sdk: what an extension (a customer's own connector or block) may
  * import. Everything here is a public contract with semver (`SDK_VERSION`);
  * the packages behind it are the Portal's internals and may change freely.
+ * The built-in connectors and blocks import from here too, so the SDK cannot
+ * lack something a real connector or block needs.
  * `src/sdk.test.ts` freezes the list: adding a name is a minor, removing or
  * changing one a major.
  *
@@ -29,6 +31,7 @@ export type {
   NativeDimension,
   Query,
   ResourceParam,
+  ViewSpecInput,
 } from "@bodash/core"
 
 // ---- what connectors return
@@ -36,8 +39,8 @@ export { ENTITY_KINDS } from "@bodash/core"
 export type { Commit, Deployment, Entity, EntityKind, Issue, PipelineRun, Project, PullRequest } from "@bodash/core"
 
 // ---- blocks
-export { defineBlock } from "@bodash/ui-blocks"
-export type { BlockDefinition, BlockEnv, BlockInput, BlockRenderProps } from "@bodash/ui-blocks"
+export { defineBlock } from "./block"
+export type { BlockDefinition, BlockEnv, BlockInput, BlockRenderProps } from "./block"
 export type { BlockExample, BlockFieldRef, BlockInputSpec, BlockManifest } from "@bodash/core"
 
 // ---- the SDK itself

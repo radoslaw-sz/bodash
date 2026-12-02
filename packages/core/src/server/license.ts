@@ -8,12 +8,18 @@ import { createPublicKey, sign, verify, createPrivateKey } from "node:crypto"
  * server decides (`hasFeature`); the UI only hides things.
  *
  * Format: `bdsh_lic_<base64url(payload JSON)>.<base64url(signature)>`.
- * An expired key does not stop the instance: the feature turns read-only
- * (`featureAccess` → "read-only"), the data stays and stays visible.
+ * An expired key does not stop the instance. For LICENSE_GRACE_DAYS after the
+ * expiry everything keeps working and a banner counts down (a renewal
+ * forgotten on a Friday must not lock a team out on Monday — and the check
+ * depends on the system clock); after that the features turn read-only
+ * (`featureAccess` → "read-only"): the data stays and stays visible.
  */
 
 export const ENV_LICENSE_KEY = "BODASH_LICENSE_KEY"
 export const LICENSE_PREFIX = "bdsh_lic_"
+/** Days after expiry during which paid features keep working, with a banner. */
+export const LICENSE_GRACE_DAYS = 14
+const DAY_MS = 86_400_000
 
 export interface LicensePayload {
   customer: string
@@ -26,7 +32,9 @@ export interface LicensePayload {
 export type LicenseState =
   | { status: "none" }
   | { status: "valid"; payload: LicensePayload }
-  | { status: "expired"; payload: LicensePayload }
+  /** Expired less than LICENSE_GRACE_DAYS ago: still on; `readOnlyInDays` until the features turn read-only. */
+  | { status: "grace"; payload: LicensePayload; expiredDaysAgo: number; readOnlyInDays: number }
+  | { status: "expired"; payload: LicensePayload; expiredDaysAgo: number }
   | { status: "invalid"; reason: string }
 
 export type FeatureAccess = "on" | "read-only" | "off"
@@ -54,7 +62,11 @@ export function verifyLicense(key: string | undefined, publicKeyPem: string, now
     return { status: "invalid", reason: "malformed licence payload" }
   }
   if (typeof payload.customer !== "string" || !Array.isArray(payload.features) || typeof payload.exp !== "number") return { status: "invalid", reason: "malformed licence payload" }
-  return payload.exp * 1000 > now ? { status: "valid", payload } : { status: "expired", payload }
+  const expMs = payload.exp * 1000
+  if (expMs > now) return { status: "valid", payload }
+  const expiredDaysAgo = Math.floor((now - expMs) / DAY_MS)
+  const readOnlyAt = expMs + LICENSE_GRACE_DAYS * DAY_MS
+  return now < readOnlyAt ? { status: "grace", payload, expiredDaysAgo, readOnlyInDays: Math.ceil((readOnlyAt - now) / DAY_MS) } : { status: "expired", payload, expiredDaysAgo }
 }
 
 /** Issues a key (the maintainer's tool, `scripts/issue-license.mjs`; also used by tests). */
@@ -64,9 +76,18 @@ export function signLicense(payload: LicensePayload, privateKeyPem: string): str
 }
 
 export function featureAccess(state: LicenseState, feature: string): FeatureAccess {
-  if (state.status !== "valid" && state.status !== "expired") return "off"
+  if (state.status !== "valid" && state.status !== "grace" && state.status !== "expired") return "off"
   if (!state.payload.features.includes(feature) && !state.payload.features.includes("*")) return "off"
-  return state.status === "valid" ? "on" : "read-only"
+  return state.status === "expired" ? "read-only" : "on"
+}
+
+/** What the banner says, or undefined when there is nothing to say. */
+export function licenseNotice(state: LicenseState): string | undefined {
+  if (state.status === "grace")
+    return `The BoDash licence for ${state.payload.customer} expired ${state.expiredDaysAgo === 0 ? "today" : `${state.expiredDaysAgo} day(s) ago`}. Paid features keep working for ${state.readOnlyInDays} more day(s), then turn read-only — renew the key (BODASH_LICENSE_KEY).`
+  if (state.status === "expired")
+    return `The BoDash licence for ${state.payload.customer} expired ${state.expiredDaysAgo} days ago: paid features are read-only (nothing is lost). Renew the key (BODASH_LICENSE_KEY).`
+  return undefined
 }
 
 // ---- the process's licence ---------------------------------------------------------------

@@ -13,8 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@bodash/core": "workspace:*",
-    "@bodash/ui-blocks": "workspace:*"
+    "@bodash/core": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19",
@@ -23,7 +22,9 @@
   "devDependencies": {
     "@bodash/typescript-config": "workspace:*",
     "@types/node": "^20",
+    "@types/react": "^19",
     "typescript": "^5",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "zod": "^4.6.7"
   }
 }

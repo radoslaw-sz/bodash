@@ -1,7 +1,7 @@
 import http from "node:http"
 import type { AddressInfo } from "node:net"
 import { afterAll, describe, expect, it } from "vitest"
-import { BlockedAddressError, createSafeFetch, isAllowedAddress, parseAllowPrivate } from "./safe-fetch"
+import { BlockedAddressError, createSafeFetch, isAllowedAddress, keepsCredentials, parseAllowPrivate } from "./safe-fetch"
 
 const blocked = (ip: string, allow = "") => !isAllowedAddress(ip, parseAllowPrivate(allow)).ok
 
@@ -105,7 +105,43 @@ describe("safe fetch", () => {
     await expect(createSafeFetch()("http://localhost:9/")).rejects.toBeInstanceOf(BlockedAddressError)
   })
 
-  it("refuses other schemes", async () => {
-    await expect(createSafeFetch()("file:///etc/passwd")).rejects.toThrow(/only http and https/)
+  it("refuses other schemes before any DNS lookup", async () => {
+    const lookups: string[] = []
+    const f = createSafeFetch({ lookup: ((h: string, _o: unknown, cb: (e: Error | null, a: unknown) => void) => (lookups.push(h), cb(null, [{ address: "8.8.8.8", family: 4 }]))) as never })
+    for (const u of ["file:///etc/passwd", "ftp://evil.test/x", "gopher://evil.test/", "data:text/plain,hi"]) await expect(f(u)).rejects.toThrow(/only http and https/)
+    expect(lookups).toEqual([])
+  })
+
+  it("refuses the metadata address in every spelling (decimal, octal, hex, short, IPv6-wrapped)", async () => {
+    const f = createSafeFetch({ allowPrivate: parseAllowPrivate("10.0.0.0/8,127.0.0.0/8") })
+    for (const u of ["http://2852039166/", "http://0251.0376.0251.0376/", "http://0xa9fea9fe/", "http://169.254.43518/", "http://[::ffff:a9fe:a9fe]/", "http://[::ffff:169.254.169.254]/", "http://[fd00:ec2::254]/", "http://169.254.170.2/v2/credentials", "http://0.0.0.0/", "http://[fe80::1]/"])
+      await expect(f(u), u).rejects.toBeInstanceOf(BlockedAddressError)
+  })
+
+  it("treats IPv6 unique-local (fc00::/7) as private: refused until allowed", () => {
+    expect(isAllowedAddress("fd12:3456::1").ok).toBe(false)
+    expect(isAllowedAddress("fd12:3456::1", parseAllowPrivate("fd12:3456::/32")).ok).toBe(true)
+  })
+
+  it("drops credentials on a scheme change to the same host (https → http) as on a host change", () => {
+    expect(keepsCredentials(new URL("https://api.example.com/a"), new URL("https://api.example.com/b"))).toBe(true)
+    expect(keepsCredentials(new URL("https://api.example.com/a"), new URL("http://api.example.com/a"))).toBe(false)
+    expect(keepsCredentials(new URL("https://api.example.com/a"), new URL("https://api.example.com:8443/a"))).toBe(false)
+    expect(keepsCredentials(new URL("https://api.example.com/a"), new URL("https://evil.example.com/a"))).toBe(false)
+  })
+
+  it("ignores proxy variables: the request goes to the checked target, never to a proxy", async () => {
+    const proxy = await listen((_q, r) => r.end("proxied"))
+    const target = await listen((_q, r) => r.end("direct"))
+    const saved = { HTTP_PROXY: process.env.HTTP_PROXY, http_proxy: process.env.http_proxy, NODE_USE_ENV_PROXY: process.env.NODE_USE_ENV_PROXY }
+    process.env.HTTP_PROXY = process.env.http_proxy = `http://127.0.0.1:${proxy.port}`
+    process.env.NODE_USE_ENV_PROXY = "1"
+    try {
+      const res = await createSafeFetch({ allowPrivate: parseAllowPrivate("127.0.0.0/8") })(`http://127.0.0.1:${target.port}/`)
+      expect(await res.text()).toBe("direct")
+      expect(proxy.seen).toHaveLength(0)
+    } finally {
+      for (const [k, v] of Object.entries(saved)) v === undefined ? delete process.env[k] : (process.env[k] = v)
+    }
   })
 })
