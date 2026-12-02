@@ -21,13 +21,12 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | `@bodash/sdk` (own semver, extensions, namespaces, `renamedFrom`) | beta | `packages/sdk`, private until the extension flow ships |
 | Claude Code plugin + marketplace | stable | `plugins/bodash` |
 | Optional anonymous usage ping (off by default) | stable | docs/TELEMETRY.md |
-| Licence key, `ee/` boundary | stable (mechanism); no paid feature yet | `ee/README.md` |
-| Proactive mode / Slack, state history, users and roles, SSO | planned | `ee/` table |
+| Proactive mode / Slack, state history, users and roles, SSO | planned | none |
 | Delivery state (matrix, env diff, CVE × env, recommendation, `get_state`) | planned | none |
 | Chat with data in the Portal | planned (conversation happens in the agent) | none |
 | Remote HTTP MCP endpoint (`/mcp`) | planned | MCP is stdio |
 | View revisions, rollback, scratch views, per-view sharing, SSE live update, audit log | planned | none |
-| Root `LICENSE` | Apache 2.0; `ee/LICENSE` empty until commercial terms exist | repo root |
+| Root `LICENSE` | Apache 2.0 | repo root |
 
 ## Name and API mapping from the earlier plan
 

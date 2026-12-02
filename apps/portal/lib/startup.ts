@@ -24,7 +24,7 @@ export async function startup(): Promise<void> {
     process.exit(1)
   }
 
-  // Paid features (ee/) are unlocked by a licence key checked offline; an expired one makes them read-only, a bad one is logged and ignored.
+  // Licensed features are unlocked by a key checked offline; an expired one makes them read-only, a bad one is logged and ignored.
   const license = verifyLicense(process.env[ENV_LICENSE_KEY], LICENSE_PUBLIC_KEY)
   setLicense(license)
   if (license.status === "invalid") console.error(`[bodash] ${ENV_LICENSE_KEY} ignored: ${license.reason}`)

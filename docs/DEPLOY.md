@@ -46,7 +46,6 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
 | `BODASH_SANDBOX_ORIGIN` | A separate origin for sandbox frames (recommended; see docs/views-acceptance.md). |
 | `BODASH_HTTP_ALLOW_PRIVATE` | Comma-separated CIDRs (`10.20.0.0/16,192.168.1.5`) a connector may reach inside your network. Empty = none (see Outbound requests). |
 | `BODASH_EXTENSIONS_DIR` | Build time: a directory with `bodash.ext.json`, `connectors/`, `blocks/` to build into the image (your own connectors and blocks). |
-| `BODASH_LICENSE_KEY` | Unlocks paid features (`ee/`); checked offline. |
 | `BODASH_VERSION` | The image tag in compose (`bodash upgrade` edits it); inside the image, its release version. |
 | `BODASH_TELEMETRY` | `1` turns on the anonymous daily usage ping; off otherwise ([TELEMETRY.md](TELEMETRY.md)). |
 
@@ -88,7 +87,7 @@ egress to the APIs it reads (GitHub, Vercel, …). An egress proxy that checks t
 
 A connector that calls the global `fetch` bypasses this: `describeConnectorSources` (a test every connector carries) fails on it.
 
-## Extensions and licensing
+## Extensions
 
 Your own connectors and catalog blocks are code you review in git, built into your image
 (`BODASH_EXTENSIONS_DIR`, `apps/portal/scripts/gen-extensions.mjs`), under your namespace
@@ -98,10 +97,6 @@ Your own connectors and catalog blocks are code you review in git, built into yo
 `/api/health`), the instance keeps running, and the views that use it show "Widget needs updating" until it is
 back; saving other widgets of such a view still works. Renaming a connector keeps your data: `renamedFrom` in its
 manifest moves views, connections and each repository's account pick to the new id.
-
-Paid features live in `ee/` ([ee/README.md](../ee/README.md)) and are unlocked by `BODASH_LICENSE_KEY`,
-verified offline. After expiry they keep working for 14 days with a countdown banner, then turn read-only; the
-instance never fails on a licence.
 
 ## Several replicas
 

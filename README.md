@@ -28,7 +28,6 @@ The Portal itself never calls an AI model. It is a gateway: it holds your connec
 | Views from Claude Code | MCP tools `create_view`, `update_view`, `get_resource_data`, `update_dashboard`, `save_sandbox_block` and more. | stable |
 | Deployment | Docker image + Postgres, `npx bodash init/upgrade/backup/restore`, encrypted credentials, API tokens with scopes, several replicas. | stable |
 | Extensions | Your own connectors and blocks under your namespace, built into your image against `@bodash/sdk`. | beta (SDK is not published to npm yet) |
-| Paid features | `ee/` is reserved for them, unlocked by an offline-checked licence key. No paid feature ships yet. | planned |
 
 See [Roadmap](#roadmap) for what is not built.
 
@@ -122,7 +121,7 @@ Full model: [docs/DEPLOY.md](docs/DEPLOY.md#security-model).
 
 - **Connectors** (`defineConnector`): map a provider onto core entities, implement `bind.repo`, fetch through `ctx.http`. Ask the agent: `/mcp__bodash__build-connector <id>`.
 - **Blocks** (`defineBlock`): one file in `packages/ui-blocks/src/blocks/<id>.block.tsx`, then `pnpm --filter @bodash/ui-blocks gen`. The registry is generated and the catalog the agent sees updates itself.
-- **Your own, outside this repo**: write against `@bodash/sdk` and build into your image with `BODASH_EXTENSIONS_DIR` ([docs/DEPLOY.md](docs/DEPLOY.md#extensions-and-licensing)).
+- **Your own, outside this repo**: write against `@bodash/sdk` and build into your image with `BODASH_EXTENSIONS_DIR` ([docs/DEPLOY.md](docs/DEPLOY.md#extensions)).
 
 Architecture and conventions: [CLAUDE.md](CLAUDE.md), [docs/VISION.md](docs/VISION.md).
 
@@ -136,11 +135,9 @@ pnpm test && pnpm typecheck
 
 From a checkout, data lives in `.bodash/` with no auth; `pnpm bodash store import` moves it to Postgres.
 
-## Open core and licensing
+## License
 
-The core is public. `ee/` is reserved for paid features (planned: proactive notifications, state history, multiple users and roles, SSO) and is unlocked by `BODASH_LICENSE_KEY`, verified offline; open-source code never imports `ee/`. See [ee/README.md](ee/README.md).
-
-The open-source core is licensed under [Apache 2.0](LICENSE). `ee/` is outside that licence; its commercial terms are not written yet (`ee/LICENSE` is empty).
+[Apache 2.0](LICENSE).
 
 ## Roadmap
 
@@ -148,7 +145,7 @@ Not built yet, and not promised here as features:
 
 - **Delivery state**: service × environment matrix, diff between environments with commit classification, CVE × environment, promotion recommendation, `get_state` / `get_env_diff` tools.
 - **More integrations**: AWS (ECS, Lambda, ECR, Inspector), GCP, Azure, GitLab, security scanners (Snyk, Dependabot), Jira.
-- **Proactive mode** with Slack notifications, state history, multiple users and roles, SSO (paid, in `ee/`).
+- **Proactive mode** with Slack notifications, state history, multiple users and roles, SSO.
 - **Live updates** (SSE) in open tabs, view revision history and rollback, scratch views, per-view sharing.
 - **A remote HTTP MCP endpoint** (today MCP runs as a local stdio process over the HTTP API).
 - **Chat with your data** inside the Portal (today the conversation happens in your agent).

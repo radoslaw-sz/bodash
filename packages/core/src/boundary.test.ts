@@ -3,8 +3,8 @@ import path from "node:path"
 import { describe, expect, it } from "vitest"
 
 /**
- * The open-source code never imports `ee/` (ee/README.md): a build without
- * that directory must work. Scans every source file of the apps, packages
+ * The open-source code never imports `ee/`: a build without that
+ * directory must work. Scans every source file of the apps, packages
  * and the website.
  */
 

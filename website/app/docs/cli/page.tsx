@@ -36,8 +36,7 @@ export default function Cli() {
           [<C key="5">BODASH_URL</C>, "The URL people and tools reach the instance on."],
           [<C key="6">BODASH_SANDBOX_ORIGIN</C>, "A separate origin for sandbox frames (recommended)."],
           [<C key="7">BODASH_HTTP_ALLOW_PRIVATE</C>, "CIDRs a connector may reach inside your network."],
-          [<C key="8">BODASH_LICENSE_KEY</C>, "Unlocks paid features, checked offline."],
-          [<C key="9">BODASH_TELEMETRY</C>, "1 enables the anonymous daily usage ping; off by default."],
+          [<C key="8">BODASH_TELEMETRY</C>, "1 enables the anonymous daily usage ping; off by default."],
         ]}
       />
       <H2>Rotating the encryption key</H2>

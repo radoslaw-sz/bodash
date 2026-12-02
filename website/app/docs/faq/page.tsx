@@ -12,7 +12,7 @@ const items: [string, React.ReactNode][] = [
   ["The agent can't find a block that fits.", "It writes a sandbox block. If that proves useful it can be promoted into the catalog through a pull request."],
   ["Which clients work?", "Claude Code through the plugin; Cursor and other MCP clients through bodash mcp (stdio)."],
   ["Is there a remote MCP endpoint?", "Not yet. MCP runs as a local process over the Portal's HTTP API."],
-  ["What is paid?", "Nothing yet. The core is Apache 2.0; ee/ is reserved for future paid features."],
+  ["What licence is it under?", "Apache 2.0."],
   ["Does it send telemetry?", "Only if you turn on BODASH_TELEMETRY=1: an anonymous daily ping."],
 ]
 
