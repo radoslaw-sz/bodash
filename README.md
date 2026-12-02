@@ -72,7 +72,7 @@ Two ways:
 
 1. **Plugin** (works in any repo; MCP server and the `bodash-scan` skill):
    ```
-   /plugin marketplace add radoslaw-sz/devportal
+   /plugin marketplace add radoslaw-sz/bodash
    /plugin install bodash@bodash
    ```
    Set `BODASH_URL` and `BODASH_TOKEN` (Portal › Tokens).
