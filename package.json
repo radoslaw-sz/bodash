@@ -12,6 +12,7 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "bodash": "node apps/cli/bin/bodash.mjs",
+    "shots": "node apps/portal/scripts/site-shots.mjs",
     "version-packages": "changeset version && node scripts/stamp-plugin.mjs && pnpm install --lockfile-only"
   },
   "devDependencies": {

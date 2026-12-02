@@ -18,7 +18,13 @@ const fontMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: { default: "BoDash", template: "%s · BoDash" },
-  description: "AI-configurable developer dashboard. Public site mock.",
+  description:
+    "A self-hosted developer dashboard your coding agent configures. Live views of repos, CI and deployments for the whole team. Read-only, no YAML catalog.",
+  openGraph: {
+    title: "BoDash",
+    description: "A dashboard your agent can configure.",
+    images: [{ url: "/screenshots/dashboard.png", width: 2160, height: 1350 }],
+  },
 }
 
 export default function RootLayout({

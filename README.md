@@ -1,6 +1,25 @@
-# BoDash
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="docs/assets/logo.svg" alt="BoDash" width="260">
+  </picture>
+</p>
 
-**Ask your coding agent for a dashboard. See it in your browser in seconds.**
+<p align="center">
+  <strong>Ask your coding agent for a dashboard. See it in your browser in seconds.</strong>
+</p>
+
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#how-it-compares">Comparison</a> ·
+  <a href="docs/DEPLOY.md">Deploy</a> ·
+  <a href="LICENSE">Apache 2.0</a>
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/dashboard.png" alt="BoDash dashboard with pinned cards: open PRs, recent commits, CI health, review queue and Vercel deployments" width="900">
+</p>
 
 BoDash is a self-hosted developer dashboard that you configure by talking to Claude Code (or any MCP client). The agent scans your repository, proposes integrations, and builds views from a fixed set of blocks. The Portal shows them, always fresh, to your whole team.
 
@@ -11,6 +30,43 @@ The Portal itself never calls an AI model. It is a gateway: it holds your connec
 - **Answers vanish in the terminal.** An agent can tell you which PRs are stuck or what is deployed. You can't share that answer, and it is gone on the next prompt. A BoDash view stays on the dashboard and refreshes itself.
 - **Portals are heavy.** Backstage-style tools need a platform team, YAML catalogs and plugins. BoDash needs a Docker container and a conversation.
 - **Your keys, your servers.** Self-hosted, read-only integrations, and credentials that never reach the agent.
+
+## How it works
+
+```mermaid
+flowchart LR
+  you([You]) -- "“open PRs older than 3 days”" --> agent[Claude Code<br/>or any MCP client]
+  agent -- "MCP (stdio)<br/>create_view, update_dashboard…" --> portal
+  subgraph host [Your infrastructure]
+    portal[BoDash Portal<br/>validates · caches · renders]
+    secrets[(Credentials<br/>encrypted)]
+    portal --- secrets
+  end
+  portal -- "read-only" --> apis[GitHub · Vercel · …]
+  portal --> browser([Dashboard in the browser<br/>for the whole team])
+```
+
+1. **The agent discovers.** It reads your repository locally and reports what it found (`scan-repo` prompt); the Portal validates the result and shows which integrations are connected, available or proposed.
+2. **You connect.** Tokens go into a Portal form, never into chat.
+3. **The agent builds views** from a fixed set of blocks (or writes a sandboxed one when none fits). A view stores a *recipe* (source, range, transform), never data, so it is current every time someone opens it.
+4. **The team uses it.** Pin short cards to a drag-and-resize dashboard; no agent needed to look at it.
+
+The Portal never calls a model. All "smart" behaviour is a prompt the agent fetches from the Portal.
+
+## How it compares
+
+| | **BoDash** | Backstage | Port / Cortex / OpsLevel | Grafana |
+|---|---|---|---|---|
+| Hosting | Self-hosted (Docker + Postgres) | Self-hosted | SaaS (some self-hosted options) | Self-hosted or Grafana Cloud |
+| Who configures it | Your coding agent, in conversation | A platform team: YAML catalog, plugins, React code | Admins in a UI (blueprints, scorecards) | Dashboard authors: queries and panels |
+| Setup | `npx bodash init`, one container | Scaffold an app, wire plugins, build and deploy it | Sign up, install integrations | Install, add data sources |
+| A new view | One sentence to the agent | Write or install a plugin | Configure a blueprint or widget | Build a panel and query |
+| Data | Live provider APIs, read-only | Software catalog + plugins | Synced catalog entities | Data sources (metrics, logs, SQL) |
+| When nothing fits | The agent writes a sandboxed block; good ones are promoted to the catalog | Write a plugin | Limited to what the product offers | Panel plugins |
+| Agents and MCP | Core idea: the agent is the configuration interface | Via plugins | Varies by product | Varies |
+| Licence | Apache 2.0 | Apache 2.0 | Proprietary | AGPL-3.0 (OSS) |
+
+This is a summary of how each tool is typically used; check each product for current details. **Choose something else when** you need a large service catalog with ownership and scorecards for hundreds of services (Backstage, Port, Cortex, OpsLevel) or metrics and log observability (Grafana). BoDash is for a small to mid-sized team that wants live answers about repos, CI and deployments without running a platform project. It does not replace those tools; some teams run both.
 
 ## Features
 
@@ -30,6 +86,22 @@ The Portal itself never calls an AI model. It is a gateway: it holds your connec
 | Extensions | Your own connectors and blocks under your namespace, built into your image against `@bodash/sdk`. | beta (SDK is not published to npm yet) |
 
 See [Roadmap](#roadmap) for what is not built.
+
+### Screenshots
+
+Taken from the public demo's sample data (`pnpm shots` regenerates them).
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/view-ci-health.png" alt="CI health view with a runs-per-day chart"><br><sub><b>A view</b>: stat row, a chart built by a server-side transform, and a list.</sub></td>
+    <td width="50%"><img src="docs/assets/screenshots/view-review-queue.png" alt="Review queue view with tables"><br><sub><b>Tables with check status</b>, per-repository account pick.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/catalog.png" alt="Catalog of blocks and prompts the agent sees"><br><sub><b>The catalog</b>: what the agent sees through <code>list_catalog</code>.</sub></td>
+    <td width="50%"><img src="docs/assets/screenshots/setup.png" alt="Setup summary"><br><sub><b>Setup</b>: repositories, connections and views at a glance.</sub></td>
+  </tr>
+</table>
+
 
 ## Quickstart
 

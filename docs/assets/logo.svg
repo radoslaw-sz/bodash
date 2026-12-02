@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" role="img" aria-label="BoDash">
+  <rect x="0" y="0" width="56" height="56" fill="#14181f"/>
+  <rect x="9" y="9" width="19" height="38" fill="#f4f1ea"/>
+  <rect x="32" y="9" width="15" height="17" fill="#c4501a"/>
+  <rect x="32" y="30" width="15" height="17" fill="#f4f1ea"/>
+  <text x="72" y="38" font-family="'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" font-weight="500" letter-spacing="1" fill="#14181f">BoDash</text>
+</svg>

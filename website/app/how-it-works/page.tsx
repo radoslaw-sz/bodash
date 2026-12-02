@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 
+import { ArchitectureDiagram } from "@/components/architecture-diagram"
 import { appUrl } from "@/lib/app-url"
 
 export const metadata: Metadata = { title: "How it works" }
@@ -28,6 +29,9 @@ export default function HowItWorksPage() {
       <h1 className="mt-4 max-w-xl text-4xl leading-none font-medium tracking-tight">
         The site explains it. The app runs it.
       </h1>
+      <div className="border-ink/15 mt-10 border p-4 sm:p-6">
+        <ArchitectureDiagram />
+      </div>
       <ol className="divide-ink/15 border-ink/15 mt-12 divide-y border-y">
         {steps.map((step, index) => (
           <li key={step.title} className="grid gap-3 py-8 md:grid-cols-12">

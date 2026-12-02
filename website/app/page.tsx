@@ -1,5 +1,10 @@
 import Link from "next/link"
 
+import { ComparisonTable } from "@/components/comparison-table"
+import { CopyCommand } from "@/components/copy-command"
+import { HeroDemo } from "@/components/hero-demo"
+import { Reveal } from "@/components/reveal"
+import { ScreenshotTabs } from "@/components/screenshot-tabs"
 import { appUrl } from "@/lib/app-url"
 
 const points = [
@@ -20,10 +25,21 @@ const points = [
   },
 ]
 
+
+const features = [
+  { title: "Agent-led discovery", text: "The agent scans your repo, reports live progress and proposes integrations. The Portal validates the result; it never infers.", icon: "M4 4h16v12H4zM8 20h8M12 16v4" },
+  { title: "Views are recipes", text: "Source, date range and a server-side transform. Nothing is stored but the recipe, so every view is current when opened.", icon: "M4 6h16M4 12h10M4 18h6" },
+  { title: "Transforms on the server", text: "where, groupBy with time buckets, aggregate, sort, limit. Charts only draw; counting happens next to the data.", icon: "M4 20V10M10 20V4M16 20v-8M22 20H2" },
+  { title: "Sandbox blocks", text: "When no block fits, the agent writes one. It runs in an isolated iframe with no network, versioned on the server, and can be promoted to the catalog.", icon: "M8 4H4v4M16 4h4v4M8 20H4v-4M16 20h4v-4M9 9h6v6H9z" },
+  { title: "Cards for the team", text: "Pin short versions of views to a drag-and-resize dashboard. Looking at it needs no agent.", icon: "M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z" },
+  { title: "Your keys, your servers", text: "Read-only connectors, credentials encrypted in Postgres, scoped API tokens, an SSRF-safe outbound client.", icon: "M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z" },
+]
+
 export default function HomePage() {
   return (
     <main>
-      <section className="mx-auto max-w-5xl px-6 pt-16 pb-12">
+      <section className="mx-auto grid max-w-5xl items-center gap-12 px-6 pt-16 pb-14 lg:grid-cols-2">
+        <div>
         <p className="font-mono text-xs tracking-widest text-signal uppercase">
           Self-hosted · bring your own agent
         </p>
@@ -52,6 +68,8 @@ export default function HomePage() {
             How it works
           </Link>
         </div>
+        </div>
+        <HeroDemo />
       </section>
       <section className="border-ink/15 border-t">
         <ul className="mx-auto grid max-w-5xl md:grid-cols-3">
@@ -68,6 +86,74 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
+      </section>
+      <section className="border-ink/15 border-t">
+        <div className="mx-auto max-w-5xl px-6 py-16">
+          <Reveal>
+            <p className="font-mono text-xs tracking-widest text-signal uppercase">The product</p>
+            <h2 className="mt-3 max-w-xl text-3xl leading-tight font-medium tracking-tight">
+              What the agent builds, your team keeps.
+            </h2>
+            <p className="text-ink/75 mt-3 max-w-xl text-sm leading-relaxed">
+              Screenshots of the public demo (sample data for a fictional shop).
+            </p>
+          </Reveal>
+          <Reveal className="mt-8" delay={100}>
+            <ScreenshotTabs />
+          </Reveal>
+        </div>
+      </section>
+      <section className="border-ink/15 border-t">
+        <div className="mx-auto max-w-5xl px-6 py-16">
+          <Reveal>
+            <p className="font-mono text-xs tracking-widest text-signal uppercase">Features</p>
+            <h2 className="mt-3 text-3xl leading-tight font-medium tracking-tight">Small surface, sharp edges.</h2>
+          </Reveal>
+          <ul className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((f, i) => (
+              <li key={f.title}>
+                <Reveal delay={(i % 3) * 90}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className="text-signal size-7" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="square">
+                    <path d={f.icon} />
+                  </svg>
+                  <h3 className="mt-4 font-medium">{f.title}</h3>
+                  <p className="text-ink/75 mt-2 text-sm leading-relaxed">{f.text}</p>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <section className="border-ink/15 border-t">
+        <div className="mx-auto max-w-5xl px-6 py-16">
+          <Reveal>
+            <p className="font-mono text-xs tracking-widest text-signal uppercase">Comparison</p>
+            <h2 className="mt-3 max-w-xl text-3xl leading-tight font-medium tracking-tight">
+              A portal without the platform project.
+            </h2>
+          </Reveal>
+          <Reveal className="mt-8" delay={100}>
+            <ComparisonTable />
+          </Reveal>
+          <p className="text-ink/60 mt-5 max-w-2xl text-xs leading-relaxed">
+            Typical usage, not a feature audit; check each product for current details. Choose another tool when you need
+            a large service catalog with ownership and scorecards (Backstage, Port, Cortex, OpsLevel) or metrics and log
+            observability (Grafana). BoDash does not replace them, and some teams run both.
+          </p>
+        </div>
+      </section>
+      <section className="bg-ink text-paper">
+        <div className="mx-auto flex max-w-5xl flex-col items-start gap-6 px-6 py-16">
+          <h2 className="max-w-xl text-3xl leading-tight font-medium tracking-tight">
+            One command, one container, one conversation.
+          </h2>
+          <div className="[&_button]:bg-paper [&_button]:text-ink [&_button_span:first-child]:text-signal">
+            <CopyCommand command="npx bodash init" />
+          </div>
+          <Link href="/docs/quickstart" className="text-paper/80 hover:text-paper text-sm underline">
+            Read the quickstart
+          </Link>
+        </div>
       </section>
     </main>
   )
