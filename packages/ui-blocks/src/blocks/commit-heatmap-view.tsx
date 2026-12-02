@@ -6,14 +6,14 @@ import { cn } from "@bodash/ui/lib/utils"
 import { useInputQuery } from "../use-input-query"
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-export const HEATMAP_RANGES = ["7d", "30d", "90d"] as const
-
 export interface CommitHeatmapViewProps {
   /** Values of the time field of every row (the server passes only these). */
   times: unknown[]
   truncated?: boolean
   timeField: string
   range: string
+  /** Ranges the picker offers (defined in the block, see commit-heatmap.block.tsx). */
+  ranges: readonly string[]
   viewId?: string
   widgetId: string
 }
@@ -23,7 +23,7 @@ export interface CommitHeatmapViewProps {
  * re-reads the widget's own input through useInputQuery. Outside a saved
  * view the picker is shown but disabled.
  */
-export function CommitHeatmapView({ times: initial, truncated: initialTruncated, timeField, range: initialRange, viewId, widgetId }: CommitHeatmapViewProps) {
+export function CommitHeatmapView({ times: initial, truncated: initialTruncated, timeField, range: initialRange, ranges, viewId, widgetId }: CommitHeatmapViewProps) {
   const { query, enabled } = useInputQuery({ viewId, widgetId })
   const [range, setRange] = useState(initialRange)
   const [data, setData] = useState({ times: initial, truncated: initialTruncated })
@@ -58,7 +58,7 @@ export function CommitHeatmapView({ times: initial, truncated: initialTruncated,
     <TooltipProvider>
       <div className="space-y-2">
         <div className="flex items-center gap-1">
-          {HEATMAP_RANGES.map((r) => (
+          {ranges.map((r) => (
             <button
               key={r}
               type="button"
