@@ -32,7 +32,9 @@ Rules the rest of the Portal relies on:
 | Postgres: `connectPostgresStore(url, …)` | `@bodash/store-postgres` | `BODASH_DATABASE_URL` is set |
 | Connections from env: `createEnvConnectionStore` | `@bodash/core/server` | `BODASH_CONNECTIONS` is set (replaces `config.json` connections) |
 
-`describeStoreContract(name, make)` (`@bodash/core/testing`) runs the same scenarios against every implementation: CRUD, legacy view migration, 20 concurrent dashboard pins, 15 concurrent view saves, concurrent progress events, the quiet-run restart, state operations, connections, and the sandbox block contract (concurrent saves, never-reused numbers, limits).
+Every implementation takes `StoreOptions` (`createFileStore(dir, opts)`, `createMemoryStore(opts)`, `createPostgresStore(db, { connections, blocks })`): `blocks` (`BlockMigrations`: the catalog's promotions and which blocks exist) is consulted on every call, and views migrate with it on read and on save — promoted sandbox widgets move to the catalog block and back (`migratePromoted`, [views-acceptance.md](views-acceptance.md) › Promotion). `lib/store.ts` passes the one from `lib/plugins.ts`.
+
+`describeStoreContract(name, make)` (`@bodash/core/testing`; `make(opts?)` gets the `StoreOptions`) runs the same scenarios against every implementation: CRUD, legacy view migration, promoted sandbox blocks (promotion in widgets and cards, fallback, idempotence, `origin`, revert and round trip, with a catalog that changes between calls), 20 concurrent dashboard pins, 15 concurrent view saves, concurrent progress events, the quiet-run restart, state operations, connections, and the sandbox block contract (concurrent saves, never-reused numbers, limits).
 
 - `pnpm test` runs it on files, memory and Postgres in-process (PGlite).
 - With `BODASH_TEST_DATABASE_URL`, `packages/store-postgres/src/server.test.ts` also runs it on a real server. Each test gets its own schema and the pool has 8 connections, so the locks are really contended.
