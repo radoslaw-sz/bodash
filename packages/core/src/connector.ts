@@ -33,7 +33,15 @@ export interface ConnectorResource {
 }
 
 export interface ConnectorManifest {
+  /** Built-in: no dot (`github`). A customer's own: `<namespace>.<name>` (`acme.jira`) — see `Registry`. */
   id: string
+  /**
+   * Ids this connector used to have. Widgets, connections and repository picks
+   * stored under an old id follow it: views are rewritten on read and save
+   * (`migrateViewInput`), connections are moved once at start-up
+   * (`applyConnectorAliases`).
+   */
+  renamedFrom?: string[]
   name: string
   description: string
   /** Lucide icon name; UI decides how to render it. */

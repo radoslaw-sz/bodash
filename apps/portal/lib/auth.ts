@@ -1,5 +1,6 @@
 import {
   authConfig,
+  authenticateWithProviders,
   looksLikeToken,
   requiredScope,
   scopeAllows,
@@ -56,9 +57,11 @@ export interface RequestInfo {
   pathname: string
   cookie?: string
   authorization?: string | null
+  /** All request headers, for auth providers from `ee/` (SSO). */
+  headers?: Headers
 }
 
-export type Decision = { ok: true; via: "disabled" | "session" | "token"; scopes: readonly string[] } | { ok: false; status: 401 | 403; message: string }
+export type Decision = { ok: true; via: "disabled" | "session" | "token" | "provider"; scopes: readonly string[]; who?: string } | { ok: false; status: 401 | 403; message: string }
 
 export async function authorize(req: RequestInfo): Promise<Decision> {
   const { config, tokens } = state()
@@ -72,6 +75,12 @@ export async function authorize(req: RequestInfo): Promise<Decision> {
     if (!scopeAllows(token.scopes, needed)) return { ok: false, status: 403, message: `This token lacks the "${needed}" scope` }
     return { ok: true, via: "token", scopes: token.scopes }
   }
+  // An extra way to sign in (SSO from ee/), if one is registered: it brings its own scopes.
+  const who = req.headers ? await authenticateWithProviders({ method: req.method, pathname: req.pathname, headers: req.headers }) : null
+  if (who) {
+    const needed = req.pathname.startsWith("/api/") ? requiredScope(req.method, req.pathname) : "admin"
+    return scopeAllows(who.scopes, needed) ? { ok: true, via: "provider", scopes: who.scopes, who: who.name } : { ok: false, status: 403, message: `"${who.name}" lacks the "${needed}" scope` }
+  }
   return { ok: false, status: 401, message: "Sign in required" }
 }
 
@@ -81,6 +90,7 @@ export const requestInfo = (req: Request): RequestInfo => ({
   pathname: new URL(req.url).pathname,
   cookie: req.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`))?.[1],
   authorization: req.headers.get("authorization"),
+  headers: req.headers,
 })
 
 /** Rate-limit key of a client: the first hop of X-Forwarded-For (set it at your reverse proxy) or one shared bucket. */

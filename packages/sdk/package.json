@@ -1,0 +1,29 @@
+{
+  "name": "@bodash/sdk",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "description": "The public contract for BoDash connectors and blocks. Own semver: the Portal's internals may change, this does not (without a major).",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bodash/core": "workspace:*",
+    "@bodash/ui-blocks": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@bodash/typescript-config": "workspace:*",
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}

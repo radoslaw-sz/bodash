@@ -2,6 +2,7 @@ import "server-only"
 
 import { createHash } from "node:crypto"
 import { QueryBudgetError, type Credentials } from "@bodash/core"
+import { createSafeFetch, ENV_HTTP_ALLOW_PRIVATE, parseAllowPrivate } from "@bodash/core/server"
 
 /**
  * HTTP per connection (docs/SCOPE.md › Fetching). Connectors get it as
@@ -13,6 +14,11 @@ import { QueryBudgetError, type Credentials } from "@bodash/core"
  * - **Keyed by connection + credentials fingerprint**: data of one account never
  *   serves another, and changing a connection's credentials starts a new cache.
  * - **Concurrency limit per connection**: rate limits count per token, not per widget.
+ * - **No SSRF**: requests go through `safeFetch` (core `safe-fetch.ts`): loopback,
+ *   private ranges and cloud metadata addresses are refused after DNS resolution
+ *   and on every redirect, for every connector — also a customer's own. An admin
+ *   can allow internal ranges with `BODASH_HTTP_ALLOW_PRIVATE`; link-local
+ *   (metadata) stays unreachable.
  * - **Request budget per widget fetch**: network requests (incl. 304s) count;
  *   fresh cache hits do not. Over budget → `QueryBudgetError`.
  */
@@ -29,6 +35,10 @@ interface Entry {
   etag?: string
   at: number
 }
+
+/** One guard per process; a malformed allow list fails the first request loudly instead of silently opening or closing everything. */
+let guard: ReturnType<typeof createSafeFetch> | undefined
+const safeFetch: typeof fetch = (input, init) => (guard ??= createSafeFetch({ allowPrivate: parseAllowPrivate(process.env[ENV_HTTP_ALLOW_PRIVATE]) }))(input as string | URL, init)
 
 const cache = new Map<string, Entry>()
 const inflight = new Map<string, Promise<Entry>>()
@@ -86,7 +96,7 @@ export function connectionHttp(connection: string, credentials: Credentials | un
     const method = (init.method ?? "GET").toUpperCase()
     if (method !== "GET") {
       spend()
-      return gated(fp, () => fetch(input, { ...init, cache: "no-store" }))
+      return gated(fp, () => safeFetch(input, { ...init, cache: "no-store" }))
     }
     const key = `${fp} ${String(input)}`
     const cached = cache.get(key)
@@ -98,7 +108,7 @@ export function connectionHttp(connection: string, credentials: Credentials | un
     const request = gated(fp, async (): Promise<Entry> => {
       const headers = new Headers(init.headers)
       if (cached?.etag) headers.set("If-None-Match", cached.etag)
-      const res = await fetch(input, { ...init, headers, cache: "no-store" })
+      const res = await safeFetch(input, { ...init, headers, cache: "no-store" })
       if (res.status === 304 && cached) {
         const fresh = { ...cached, at: Date.now() }
         remember(key, fresh)

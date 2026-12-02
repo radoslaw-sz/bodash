@@ -4,3 +4,6 @@ export { createMemorySandboxBlockStore, createMemoryStore, DemoReadOnlyError, ty
 export * from "./env-connections"
 export * from "./secrets"
 export * from "./auth"
+export * from "./safe-fetch"
+export * from "./license"; export { LICENSE_PUBLIC_KEY } from "./license-key"
+export * from "./extension-points"

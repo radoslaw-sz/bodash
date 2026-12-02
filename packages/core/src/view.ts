@@ -128,6 +128,7 @@ export function migrateViewInput(raw: unknown, blocks?: BlockMigrations): unknow
     view = card && !rest.cards ? { ...rest, cards: [{ id: DEFAULT_CARD_ID, ...card }] } : rest
   }
   if (view.scope) view = { ...view, scope: migrateScope(view.scope) }
+  if (view.scope && blocks?.connectorAliases) view = { ...view, scope: renameScope(view.scope, blocks.connectorAliases) }
   const widgets = (list: unknown) => (Array.isArray(list) ? list.map((w) => migrateWidget(w, blocks)) : list)
   if ("widgets" in view) view = { ...view, widgets: widgets(view.widgets) }
   if (Array.isArray(view.cards)) view = { ...view, cards: view.cards.map((c) => (c && typeof c === "object" ? { ...c, widgets: widgets((c as { widgets?: unknown }).widgets) } : c)) }
@@ -136,7 +137,46 @@ export function migrateViewInput(raw: unknown, blocks?: BlockMigrations): unknow
 
 function migrateWidget(raw: unknown, blocks?: BlockMigrations): unknown {
   const w = migrateBlock(migrateWidgetSource(raw))
-  return blocks ? migratePromoted(w, blocks) : w
+  const renamed = blocks?.connectorAliases ? renameConnectors(w, blocks.connectorAliases) : w
+  return blocks ? migratePromoted(renamed, blocks) : renamed
+}
+
+/** `old.id:name` → `new.id:name` (connection ids and native dimension keys). */
+const renameConnectorPrefix = (id: string, aliases: Readonly<Record<string, string>>) => {
+  const at = id.indexOf(":")
+  const head = at < 0 ? id : id.slice(0, at)
+  return head in aliases ? aliases[head] + id.slice(head.length) : id
+}
+
+function renameScope(scope: unknown, aliases: Readonly<Record<string, string>>): unknown {
+  if (!scope || typeof scope !== "object") return scope
+  return Object.fromEntries(
+    Object.entries(scope).map(([dim, values]) => [
+      renameConnectorPrefix(dim, aliases),
+      dim === "connection" && Array.isArray(values) ? values.map((v) => (typeof v === "string" ? renameConnectorPrefix(v, aliases) : v)) : values,
+    ]),
+  )
+}
+
+function renameSource(source: unknown, aliases: Readonly<Record<string, string>>): unknown {
+  if (!source || typeof source !== "object") return source
+  const s = source as { connector?: unknown; scope?: unknown }
+  return {
+    ...s,
+    ...(typeof s.connector === "string" && s.connector in aliases ? { connector: aliases[s.connector] } : {}),
+    ...(s.scope ? { scope: renameScope(s.scope, aliases) } : {}),
+  }
+}
+
+/** A connector was renamed (`manifest.renamedFrom`): the widget's sources (and their scopes) follow. Idempotent. */
+function renameConnectors(raw: unknown, aliases: Readonly<Record<string, string>>): unknown {
+  if (!raw || typeof raw !== "object" || !Object.keys(aliases).length) return raw
+  const w = raw as { source?: unknown; sources?: Record<string, unknown> }
+  return {
+    ...w,
+    ...(w.source ? { source: renameSource(w.source, aliases) } : {}),
+    ...(w.sources && typeof w.sources === "object" ? { sources: Object.fromEntries(Object.entries(w.sources).map(([k, v]) => [k, renameSource(v, aliases)])) } : {}),
+  }
 }
 
 function migrateWidgetSource(raw: unknown): unknown {
@@ -260,6 +300,8 @@ export interface BlockPromotion {
  * read and save of a view (by every store and by `validateView`).
  */
 export interface BlockMigrations {
+  /** `{ oldConnectorId: currentId }` (`Registry.aliases()`): widgets and scopes that name an old connector follow it. */
+  connectorAliases?: Readonly<Record<string, string>>
   promotions: readonly BlockPromotion[]
   /** Whether a block id exists in this build's catalog. */
   known(block: string): boolean

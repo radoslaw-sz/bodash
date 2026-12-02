@@ -44,6 +44,9 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
 | `BODASH_CONNECTIONS` | Credentials as JSON from the environment (read-only in the UI, never stored). |
 | `BODASH_URL` | The URL people and tools reach the instance on. |
 | `BODASH_SANDBOX_ORIGIN` | A separate origin for sandbox frames (recommended; see docs/views-acceptance.md). |
+| `BODASH_HTTP_ALLOW_PRIVATE` | Comma-separated CIDRs (`10.20.0.0/16,192.168.1.5`) a connector may reach inside your network. Empty = none (see Outbound requests). |
+| `BODASH_EXTENSIONS_DIR` | Build time: a directory with `bodash.ext.json`, `connectors/`, `blocks/` to build into the image (your own connectors and blocks). |
+| `BODASH_LICENSE_KEY` | Unlocks paid features (`ee/`); checked offline. |
 | `BODASH_VERSION` | The image tag in compose (`bodash upgrade` edits it); inside the image, its release version. |
 | `BODASH_TELEMETRY` | `1` turns on the anonymous daily usage ping; off otherwise ([TELEMETRY.md](TELEMETRY.md)). |
 
@@ -65,6 +68,35 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
   has both the instance's environment and the database.
 - **`/api/health`** without a session or token returns only `ok` / `unhealthy`;
   details need a sign-in.
+
+## Outbound requests (SSRF)
+
+The Portal runs in your cloud, often with an IAM role, and connectors call URLs that come from data.
+Every connector request goes through one guard (`ctx.http`, `packages/core/src/server/safe-fetch.ts`):
+
+- the address is checked **when the socket connects**, against what the name resolves to at that moment, so
+  DNS rebinding does not work; IP literals are checked before connecting; every redirect hop is checked again
+  and credentials headers are dropped when a redirect leaves the origin;
+- **never reachable**, whatever you configure: link-local (`169.254.0.0/16`: EC2, ECS and GCP metadata, and
+  `fe80::/10`), multicast, `0.0.0.0/8`, and the metadata addresses of Azure, Alibaba, Oracle and AWS IPv6;
+- loopback and private ranges (10/8, 172.16/12, 192.168/16, 100.64/10, `fc00::/7`, …) are refused until you list
+  the ranges you need in `BODASH_HTTP_ALLOW_PRIVATE` (e.g. an internal Jira). A malformed list fails loudly.
+
+A connector that calls the global `fetch` bypasses this: `describeConnectorSources` (a test every connector carries) fails on it.
+
+## Extensions and licensing
+
+Your own connectors and catalog blocks are code you review in git, built into your image
+(`BODASH_EXTENSIONS_DIR`, `apps/portal/scripts/gen-extensions.mjs`), under your namespace
+(`acme.jira`, never a name BoDash uses). They are written against `@bodash/sdk`, whose version a
+`bodash.ext.json` (`{ "sdk": "^1", "namespace": "acme" }`) states. An extension that does not fit
+(another SDK major, a badly named id, a collision) is **switched off with a reason** (Setup and
+`/api/health`), the instance keeps running, and the views that use it show "Widget needs updating" until it is
+back; saving other widgets of such a view still works. Renaming a connector keeps your data: `renamedFrom` in its
+manifest moves views, connections and each repository's account pick to the new id.
+
+Paid features live in `ee/` ([ee/README.md](../ee/README.md)) and are unlocked by `BODASH_LICENSE_KEY`,
+verified offline. An expired key turns them read-only; the instance never fails on a licence.
 
 ## Several replicas
 

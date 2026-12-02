@@ -48,3 +48,4 @@ next-env.d.ts
 # bodash runtime state (views/scan/credentials live here)
 .bodash/
 plugins/bodash/dist/
+apps/portal/lib/extensions.gen.ts

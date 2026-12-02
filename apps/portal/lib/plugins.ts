@@ -1,7 +1,8 @@
-import { Registry, SANDBOX_BLOCK, strictAccepts, type BlockMigrations, type Connector } from "@bodash/core"
+import { Registry, registerExtensions, SANDBOX_BLOCK, SDK_VERSION, strictAccepts, type BlockMigrations, type Connector } from "@bodash/core"
 import { builtinBlocks, type BlockDefinition } from "@bodash/ui-blocks"
 import { githubConnector } from "@bodash/connector-github"
 import { vercelConnector } from "@bodash/connector-vercel"
+import { loadedExtensions } from "./extensions.gen"
 
 /**
  * The single place where plugins are wired into the Portal.
@@ -12,12 +13,22 @@ export const connectors = new Registry<Connector>("connector").register(githubCo
 export const blocks = new Registry<BlockDefinition>("block").register(...builtinBlocks)
 
 /**
+ * A customer's own connectors and blocks, built into this image (`lib/extensions.gen.ts`, from
+ * BODASH_EXTENSIONS_DIR). One that does not fit this build (another SDK, bad names, a collision)
+ * is switched off with a reason instead of stopping the instance; its views show "Widget needs updating".
+ */
+export const extensionReport = registerExtensions(connectors, blocks, loadedExtensions, SDK_VERSION)
+for (const r of extensionReport)
+  if (r.status === "disabled") console.error(`[bodash] extension "${r.namespace}" is switched off: ${r.reason}`)
+
+/**
  * Promoted sandbox blocks, from the catalog's `promotedFrom` (code, not data):
  * every store migrates views with it on read and save, and so does
- * validateView. A block missing from this build (a reverted promotion)
+ * validateView (and the renamed connectors' ids, `manifest.renamedFrom`). A block missing from this build (a reverted promotion)
  * switches its widgets back to the sandbox version they keep as `origin`.
  */
 export const blockMigrations: BlockMigrations = {
+  connectorAliases: connectors.aliases(),
   promotions: builtinBlocks.flatMap(({ manifest: m }) => (m.promotedFrom ? [{ to: m.id, ...m.promotedFrom, accepts: strictAccepts(m.props) }] : [])),
   known: (id) => blocks.get(id) !== undefined,
 }

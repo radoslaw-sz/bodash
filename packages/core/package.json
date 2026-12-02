@@ -9,7 +9,7 @@
     "./server": "./src/server/index.ts",
     "./sandbox": "./src/sandbox.ts",
     "./sandbox-limits": "./src/sandbox-limits.ts",
-    "./testing": "./src/server/store-contract.ts"
+    "./testing": "./src/server/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

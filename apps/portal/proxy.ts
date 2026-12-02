@@ -13,7 +13,7 @@ const PUBLIC = /^\/(login|api\/(health|version)|sandbox\/)/
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
   if (PUBLIC.test(pathname)) return NextResponse.next()
-  const decision = await authorize({ method: req.method, pathname, cookie: req.cookies.get("bodash_session")?.value, authorization: req.headers.get("authorization") })
+  const decision = await authorize({ method: req.method, pathname, cookie: req.cookies.get("bodash_session")?.value, authorization: req.headers.get("authorization"), headers: req.headers })
   if (decision.ok) return NextResponse.next()
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: decision.message }, { status: decision.status })
   const to = new URL("/login", req.url)

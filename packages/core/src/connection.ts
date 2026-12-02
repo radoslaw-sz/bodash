@@ -7,7 +7,8 @@ import { z } from "zod"
  * Portal forms — never through MCP — and live in `.bodash/config.json`.
  */
 export const ConnectionSchema = z.object({
-  id: z.string().regex(/^[a-z0-9][a-z0-9-]*:[a-z0-9][a-z0-9-]*$/, "'<connector>:<name>'"),
+  // The connector part may carry a namespace (`acme.jira:main`).
+  id: z.string().regex(/^[a-z0-9][a-z0-9.-]*:[a-z0-9][a-z0-9-]*$/, "'<connector>:<name>'"),
   connector: z.string().min(1),
   name: z.string().optional(),
   credentials: z.record(z.string(), z.string()),

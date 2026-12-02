@@ -75,6 +75,7 @@ import {
   widgetSources,
   type Range,
   DEMO_SCAN_RESULT,
+  disabledExtensionNote,
 } from "@bodash/core"
 import { isDemo, startDemoSeed } from "./demo"
 import { store } from "./store"
@@ -84,7 +85,7 @@ import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
 import { checkInputs, checkSandboxWidget, getSandboxBlockStore, promotedTo, sandboxLookup, type SandboxLookup } from "./sandbox"
 import { fetchCache, invalidate, widgetCache } from "./source-cache"
-import { blockMigrations, blocks, canQuery, connectors } from "./plugins"
+import { blockMigrations, blocks, canQuery, connectors, extensionReport } from "./plugins"
 
 /**
  * Gateway = the Portal's server-side API. Used by pages (directly) and by
@@ -444,7 +445,7 @@ export async function instantiateTemplate(templateId: string, input?: Scope, opt
 export async function setViewScope(viewId: string, patch: Scope) {
   const view = await store.views.get(viewId)
   if (!view) return { errors: [`unknown view "${viewId}"`] }
-  const result = await validateView({ ...view, scope: normalizeScope({ ...view.scope, ...patch }) })
+  const result = await validateView({ ...view, scope: normalizeScope({ ...view.scope, ...patch }) }, view)
   if ("errors" in result) return result
   return { view: await store.views.save(result.view) }
 }
@@ -460,6 +461,12 @@ export function viewRepositories(view: Pick<ViewSpec, "widgets" | "scope">, repo
   return repos.filter((r) => ids.has(r.id))
 }
 
+/** ` (extension "acme" is switched off: …)` when the id belongs to a customer extension that is not running. */
+const noteFor = (id: string) => {
+  const note = disabledExtensionNote(id, extensionReport)
+  return note ? ` (${note})` : ""
+}
+
 /**
  * Whether one widget fits the current catalog: its block and props, its
  * source's connector and resource, range and transform (fields exist, types
@@ -472,7 +479,7 @@ export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): stri
   const errors: string[] = []
   const block = blocks.get(w.block)
   const props = block?.manifest.props.safeParse(w.props ?? {})
-  if (!block) errors.push(`unknown block "${w.block}"`)
+  if (!block) errors.push(`unknown block "${w.block}"${noteFor(w.block)}`)
   else if (!props!.success) errors.push(`invalid props — ${props!.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`)
   // Blocks with named inputs: every input from its own source (main = `source`), as sandbox blocks.
   if (block?.manifest.inputs) {
@@ -483,7 +490,7 @@ export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): stri
   if (!w.source) return errors
   const c = connectors.get(w.source.connector)
   const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
-  if (!c) return [...errors, `unknown connector "${w.source.connector}"`]
+  if (!c) return [...errors, `unknown connector "${w.source.connector}"${noteFor(w.source.connector)}`]
   if (!r) return [...errors, `connector "${c.manifest.id}" has no resource "${w.source.resource}"`]
   const sourceErrors = validateSource(r.entity, w.source)
   errors.push(...sourceErrors.map((e) => `source.${e}`))
@@ -501,8 +508,13 @@ export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): stri
   return errors
 }
 
-/** Validates a view against the catalog (unknown blocks/connectors/resources/capabilities) and the scanned repositories. */
-export async function validateView(input: unknown): Promise<{ view: ViewSpec } | { errors: string[] }> {
+/**
+ * Validates a view against the catalog (unknown blocks/connectors/resources/capabilities) and the scanned repositories.
+ * With `existing` (the stored version, on update) a widget that did not change is not checked against the catalog
+ * again: one that no longer fits — say its extension is switched off — must not stop the others from being saved;
+ * it keeps showing "Widget needs updating" until someone changes it.
+ */
+export async function validateView(input: unknown, existing?: ViewSpec): Promise<{ view: ViewSpec } | { errors: string[] }> {
   // Agents with an older prompt may still send `source.repos` / `scope.repos` / `card`.
   const parsed = ViewSpecSchema.safeParse(migrateViewInput(input, blockMigrations))
   if (!parsed.success) return { errors: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`) }
@@ -537,15 +549,21 @@ export async function validateView(input: unknown): Promise<{ view: ViewSpec } |
     cardIds.add(c.id)
   }
   const all = [
-    ...parsed.data.widgets.map((w) => ({ w, at: `widget ${w.id}` })),
-    ...(parsed.data.cards ?? []).flatMap((c) => c.widgets.map((w) => ({ w, at: `card ${c.id} widget ${w.id}` }))),
+    ...parsed.data.widgets.map((w) => ({ w, at: `widget ${w.id}`, key: `/${w.id}` })),
+    ...(parsed.data.cards ?? []).flatMap((c) => c.widgets.map((w) => ({ w, at: `card ${c.id} widget ${w.id}`, key: `${c.id}/${w.id}` }))),
   ]
+  const stored = new Map<string, string>([
+    ...(existing?.widgets ?? []).map((w): [string, string] => [`/${w.id}`, JSON.stringify(w)]),
+    ...(existing?.cards ?? []).flatMap((c) => c.widgets.map((w): [string, string] => [`${c.id}/${w.id}`, JSON.stringify(w)])),
+  ])
   const sandbox = await sandboxLookup(all.map(({ w }) => w))
-  for (const { w, at } of all) {
-    errors.push(...checkWidget(w, sandbox).map((e) => `${at}: ${e}`))
+  for (const { w, at, key } of all) {
+    const unchanged = stored.get(key) === JSON.stringify(w)
+    if (!unchanged) errors.push(...checkWidget(w, sandbox).map((e) => `${at}: ${e}`))
     for (const [name, source] of widgetSources(w)) checkScope(`${at}: ${name === "main" ? "source" : `sources.${name}`}.scope`, source.scope)
-    for (const cap of w.requires ?? [])
-      if (!known.has(cap)) errors.push(`${at}: no connector provides capability "${cap}" (known: ${[...known].join(", ")})`)
+    if (!unchanged)
+      for (const cap of w.requires ?? [])
+        if (!known.has(cap)) errors.push(`${at}: no connector provides capability "${cap}" (known: ${[...known].join(", ")})`)
   }
   return errors.length ? { errors } : { view: parsed.data }
 }

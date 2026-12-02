@@ -1,6 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
-import { authConfig, createFileStore, dataDir, keyringFromEnv } from "@bodash/core/server"
+import { authConfig, createFileStore, dataDir, ENV_LICENSE_KEY, keyringFromEnv, LICENSE_PUBLIC_KEY, setLicense, verifyLicense } from "@bodash/core/server"
 import { createPostgresConnectionStore, ENV_DATABASE_URL, LOCK, migrate, type Db } from "@bodash/store-postgres"
 import { getDb } from "./db"
 import { ENV_DATABASE_URL_DIRECT, startListening } from "./listen"
@@ -23,6 +23,12 @@ export async function startup(): Promise<void> {
     console.error(`[bodash] ${(e as Error).message}`)
     process.exit(1)
   }
+
+  // Paid features (ee/) are unlocked by a licence key checked offline; an expired one makes them read-only, a bad one is logged and ignored.
+  const license = verifyLicense(process.env[ENV_LICENSE_KEY], LICENSE_PUBLIC_KEY)
+  setLicense(license)
+  if (license.status === "invalid") console.error(`[bodash] ${ENV_LICENSE_KEY} ignored: ${license.reason}`)
+  else if (license.status === "expired") console.warn(`[bodash] the licence for ${license.payload.customer} expired: paid features are read-only`)
 
   const db = getDb()
   if (!db) {

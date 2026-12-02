@@ -4,6 +4,7 @@ import { createEnvConnectionStore, createFileStore, createMemoryStore, ENV_CONNE
 import { createPostgresStore, ENV_DATABASE_URL } from "@bodash/store-postgres"
 import { getDb } from "./db"
 import { guardSeeded, isDemo } from "./demo"
+import { applyConnectorAliases } from "@bodash/core"
 import { blockMigrations } from "./plugins"
 
 /**
@@ -42,4 +43,12 @@ export const connectionsReadOnly = () => store.connections.readOnly
 
 // One instance per process, also across dev reloads of this module.
 const g = globalThis as { __bodashStore?: PortalStore }
-export const store: PortalStore = (g.__bodashStore ??= pick())
+export const store: PortalStore = (g.__bodashStore ??= created())
+
+/** Picks the store and, once per process, moves what a renamed connector left under its old id (connections, repository picks). */
+function created(): PortalStore {
+  const s = pick()
+  if (!isDemo() && Object.keys(blockMigrations.connectorAliases ?? {}).length)
+    void applyConnectorAliases(s, blockMigrations.connectorAliases!).catch((e: Error) => console.error(`[bodash] connector rename migration failed: ${e.message}`))
+  return s
+}

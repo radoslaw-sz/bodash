@@ -16,7 +16,7 @@ export async function PUT(req: NextRequest, ctx: RouteContext<"/api/views/[id]">
   const { id } = await ctx.params
   const existing = await store.views.get(id)
   const body = await req.json().catch(() => null)
-  const result = await validateView({ createdBy: existing?.createdBy ?? "ai", ...body, id })
+  const result = await validateView({ createdBy: existing?.createdBy ?? "ai", ...body, id }, existing)
   if ("errors" in result) return Response.json({ errors: result.errors }, { status: 422 })
   const view = await store.views.save(result.view)
   return Response.json({ view, url: `${portalUrl()}/views/${view.id}` })
