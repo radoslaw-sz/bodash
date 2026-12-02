@@ -1,26 +1,34 @@
 {
-  "name": "@bodash/cli",
-  "version": "0.0.0",
+  "name": "bodash",
+  "version": "0.1.0",
+  "private": false,
   "type": "module",
-  "private": true,
-  "description": "bodash CLI — headless discovery: runs `claude -p` with the Portal's scan prompt + JSON schema and submits the result.",
+  "description": "BoDash CLI: install and upgrade a BoDash instance (docker compose), the MCP server for Claude Code, headless repository scans.",
   "bin": {
-    "bodash": "./bin/bodash.mjs"
+    "bodash": "./dist/bodash.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.9.0"
   },
   "scripts": {
     "start": "tsx src/index.ts",
+    "bundle": "node scripts/bundle.mjs",
+    "prepack": "node scripts/bundle.mjs",
     "typecheck": "tsc --noEmit",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/bodash.mjs --external:pg-native --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
-  },
-  "dependencies": {
-    "@bodash/core": "workspace:*",
-    "@bodash/store-postgres": "workspace:*",
-    "tsx": "^4.23.15"
+    "test": "vitest run"
   },
   "devDependencies": {
+    "@bodash/core": "workspace:*",
+    "@bodash/mcp": "workspace:*",
+    "@bodash/store-postgres": "workspace:*",
     "@bodash/typescript-config": "workspace:*",
     "@types/node": "^20",
     "esbuild": "^0.28.2",
-    "typescript": "^5"
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
   }
 }

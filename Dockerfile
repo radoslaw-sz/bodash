@@ -20,7 +20,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch
 FROM deps AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --offline
-RUN pnpm --filter "@bodash/portal..." build && pnpm --filter @bodash/cli bundle
+RUN pnpm --filter "@bodash/portal..." build && pnpm --filter bodash bundle
 
 FROM node:${NODE_VERSION}-slim AS runtime
 ARG BODASH_VERSION=dev

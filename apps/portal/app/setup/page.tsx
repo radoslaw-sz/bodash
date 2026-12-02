@@ -4,6 +4,7 @@ import { Button } from "@bodash/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { Capabilities } from "@/components/capabilities"
 import { PageHeader } from "@/components/page-header"
+import { TelemetryCard } from "@/components/telemetry-card"
 import { RepoMark } from "@/components/repo-identity"
 import { ConnectorStatusBadge } from "@/components/status-badge"
 import { getDiscovery, listRepositories, listTemplates, listViews, templateIdOf } from "@/lib/gateway"
@@ -158,6 +159,8 @@ export default async function SetupPage() {
             ))}
           </CardContent>
         </Card>
+
+        <TelemetryCard />
       </div>
     </>
   )

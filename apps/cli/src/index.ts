@@ -1,6 +1,10 @@
 /**
  * bodash CLI.
  *
+ *   bodash init             install an instance here: docker-compose.yml + .env with generated secrets, start it, create a token, print the MCP command
+ *   bodash upgrade          back up, then move the instance to this CLI's version (or --to)
+ *   bodash backup | restore <file>   pg_dump + the .env, kept in separate files
+ *   bodash mcp              the MCP server for Claude Code (stdio); BODASH_URL, BODASH_TOKEN
  *   bodash scan [dir]       headless discovery: Portal prompt + JSON schema → `claude -p` → POST /api/scan
  *   bodash prompt <name>    print a rendered Portal prompt (for agents without MCP, or to paste)
  *   bodash discovery        print the merged discovery (connected / available / proposed)
@@ -17,9 +21,16 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
+import { backup, init, restore, upgrade, type InstallFlags } from "./install"
+import { CLI_VERSION } from "./version"
 import { createPortalClient, PortalError, type Discovery, type SubmitScanResponse } from "@bodash/core"
 
 const USAGE = `Usage:
+  bodash init [--dir D] [--port N] [--url URL] [--telemetry | --no-telemetry] [--yes] [--dry-run]
+  bodash upgrade [--dir D] [--to VERSION] [--dry-run]
+  bodash backup [--dir D]
+  bodash restore <backup.sql> [--dir D] --yes
+  bodash mcp
   bodash scan [dir] [--portal URL] [--dry-run] [--no-progress] [--model M] [--claude-bin PATH]
   bodash prompt <name> [--arg key=value ...] [--portal URL]
   bodash discovery [--portal URL]
@@ -59,7 +70,15 @@ const { values, positionals } = parseArgs({
     from: { type: "string" },
     force: { type: "boolean", default: false },
     scopes: { type: "string" },
+    dir: { type: "string" },
+    port: { type: "string" },
+    url: { type: "string" },
+    to: { type: "string" },
+    telemetry: { type: "boolean", default: false },
+    "no-telemetry": { type: "boolean", default: false },
+    yes: { type: "boolean", short: "y", default: false },
     help: { type: "boolean", short: "h", default: false },
+    version: { type: "boolean", short: "v", default: false },
   },
 })
 
@@ -72,15 +91,19 @@ const PROGRESS_TOOL = "mcp__bodash__report_scan_progress"
 
 /**
  * MCP config exposing the bodash server to the headless agent so it can
- * report live progress. Prefers the TypeScript source (always current), falls
- * back to the bundled plugin server.
+ * report live progress. From a checkout it runs the TypeScript
+ * source; the published CLI runs itself with `mcp`.
  */
 function progressMcpConfig(): string | undefined {
+  // The published CLI carries the MCP server: run this very file with `mcp`.
+  if (CLI_VERSION !== "dev") {
+    const env = { BODASH_URL: portal.baseUrl, ...(process.env.BODASH_TOKEN && { BODASH_TOKEN: process.env.BODASH_TOKEN }) }
+    return JSON.stringify({ mcpServers: { bodash: { command: process.execPath, args: [fileURLToPath(import.meta.url), "mcp"], env } } })
+  }
   const root = fileURLToPath(new URL("../../../", import.meta.url))
   const tsx = path.join(root, "apps/mcp/node_modules/tsx/dist/cli.mjs")
   const src = path.join(root, "apps/mcp/src/index.ts")
-  const bundle = path.join(root, "plugins/bodash/dist/mcp.mjs")
-  const args = existsSync(tsx) && existsSync(src) ? [tsx, src] : existsSync(bundle) ? [bundle] : undefined
+  const args = existsSync(tsx) && existsSync(src) ? [tsx, src] : undefined
   if (!args) return undefined
   return JSON.stringify({ mcpServers: { bodash: { command: process.execPath, args, env: { BODASH_URL: portal.baseUrl, ...(process.env.BODASH_TOKEN && { BODASH_TOKEN: process.env.BODASH_TOKEN }) } } } })
 }
@@ -259,8 +282,45 @@ async function secrets() {
   })
 }
 
-const commands: Record<string, () => Promise<void>> = { scan, prompt, discovery, store, migrate: migrateCommand, token, secrets }
+const installFlags = (): InstallFlags => ({
+  dir: values.dir,
+  port: values.port,
+  url: values.url,
+  telemetry: values.telemetry,
+  noTelemetry: values["no-telemetry"],
+  yes: values.yes,
+  dryRun: values["dry-run"],
+  to: values.to,
+  cwd: userCwd,
+  log,
+})
+
+/** The MCP server for Claude Code (stdio): `claude mcp add bodash -- npx -y bodash mcp`. Stays alive on stdin. */
+async function mcp() {
+  await import("@bodash/mcp/run")
+  await new Promise(() => {})
+}
+
+const commands: Record<string, () => Promise<void>> = {
+  init: () => init(installFlags()),
+  upgrade: () => upgrade(installFlags()),
+  backup: async () => void backup(installFlags()),
+  restore: () => restore(installFlags(), positionals[1]),
+  mcp,
+  scan,
+  prompt,
+  discovery,
+  store,
+  migrate: migrateCommand,
+  token,
+  secrets,
+}
 const command = commands[positionals[0] ?? ""]
+
+if (positionals[0] === "version" || values.version) {
+  console.log(CLI_VERSION)
+  process.exit(0)
+}
 
 if (values.help || !command) {
   console.log(USAGE)

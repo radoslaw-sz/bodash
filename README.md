@@ -6,6 +6,18 @@ See [docs/VISION.md](docs/VISION.md) and [CLAUDE.md](CLAUDE.md).
 
 The application (Portal, MCP, CLI, libraries) lives in `apps/` and `packages/`. The public site is a separate package in `website/`.
 
+## Install
+
+```bash
+npx bodash init       # docker-compose.yml + .env with generated secrets, starts it, prints the Claude Code command
+npx bodash upgrade    # backs up, then moves the instance to that CLI's version
+npx bodash backup     # pg_dump + the .env, in two separate files
+```
+
+`init` needs Docker; it asks for the port, the URL and (optionally) the anonymous usage ping, and ends with the `claude mcp add …` command carrying a narrow API token. Details, security model, several replicas, key rotation: [docs/DEPLOY.md](docs/DEPLOY.md). The CLI also carries the MCP server (`npx bodash mcp`).
+
+## Development (from a checkout)
+
 ```bash
 pnpm install
 pnpm dev            # app http://localhost:3000  ·  site http://localhost:3001
@@ -19,15 +31,15 @@ The Portal serves the `scan-repo` prompt + `ScanResult` JSON schema; the agent s
 
 1. **Claude Code plugin** (works in every repo — MCP server + `bodash-scan` skill):
    ```
-   pnpm build:plugin                              # bundles the MCP server into plugins/bodash/dist
-   /plugin marketplace add /path/to/bodash     # inside Claude Code
+   /plugin marketplace add radoslaw-sz/devportal     # inside Claude Code (or a path to this checkout)
    /plugin install bodash@bodash
+   # the plugin runs `npx bodash@<version> mcp`; set BODASH_URL and BODASH_TOKEN (Portal › Tokens)
    ```
    Then in any repo: "Scan this repo for BoDash" or `/mcp__bodash__scan-repo`.
 2. **MCP only** (Claude Code in this repo via `.mcp.json`, or Cursor with the same server config): `get_prompt('scan-repo')` → `submit_scan_result`.
 3. **Headless CLI** (CI, scripts) — runs `claude -p --json-schema` with read-only tools and submits the result:
    ```bash
-   pnpm bodash scan /path/to/repo [--dry-run] [--model sonnet]
+   npx bodash scan /path/to/repo [--dry-run] [--model sonnet]   # from a checkout: pnpm bodash scan …
    pnpm bodash discovery          # connected / available / proposed per repo
    pnpm bodash prompt scan-repo   # raw prompt, for agents without MCP
    ```

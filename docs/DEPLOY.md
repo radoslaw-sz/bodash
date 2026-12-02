@@ -9,9 +9,21 @@ dashboards, scans, tokens and encrypted credentials all live in the database.
 ## Quick start
 
 ```bash
-cp .env.example .env     # fill in the secrets (commands are in the file)
-docker compose up -d     # app on 127.0.0.1:3000 + Postgres
+npx bodash init          # writes docker-compose.yml + .env (generated secrets), starts it,
+                         # creates a first API token, prints the `claude mcp add …` command
 ```
+
+By hand instead: `cp .env.example .env`, fill in the secrets (the commands are in the file),
+`docker compose up -d` (app on 127.0.0.1:3000 + Postgres).
+
+| Command | What it does |
+|---|---|
+| `bodash init [--dir D] [--port N] [--url URL] [--telemetry\|--no-telemetry] [--yes] [--dry-run]` | Install an instance. |
+| `bodash upgrade [--to VERSION]` | Back up, set `BODASH_VERSION` (default: the CLI's own version), pull, restart, wait for health. Use `npx bodash@<version> upgrade` to pick a version. |
+| `bodash backup` | `pg_dump` and a copy of `.env` as **two files** in `backups/`; store them apart. |
+| `bodash restore <file.sql> --yes` | Replace the data with a dump (use the `.env` saved with it). |
+| `bodash token …`, `bodash secrets rotate`, `bodash migrate` | Run in the container: `docker compose exec app bodash …`. |
+| `bodash mcp` | The MCP server for Claude Code (`npx -y bodash@<version> mcp`). |
 
 Open http://localhost:3000, sign in with `BODASH_ADMIN_PASSWORD`, create a token
 under **Tokens** — the page prints the `claude mcp add …` command with it.
@@ -32,7 +44,8 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
 | `BODASH_CONNECTIONS` | Credentials as JSON from the environment (read-only in the UI, never stored). |
 | `BODASH_URL` | The URL people and tools reach the instance on. |
 | `BODASH_SANDBOX_ORIGIN` | A separate origin for sandbox frames (recommended; see docs/views-acceptance.md). |
-| `BODASH_VERSION` | Set by the image. |
+| `BODASH_VERSION` | The image tag in compose (`bodash upgrade` edits it); inside the image, its release version. |
+| `BODASH_TELEMETRY` | `1` turns on the anonymous daily usage ping; off otherwise ([TELEMETRY.md](TELEMETRY.md)). |
 
 ## Security model
 
@@ -69,9 +82,15 @@ with the dump is everything an attacker needs.
 
 ## Upgrades and rollback
 
+`npx bodash@<new version> upgrade` does all of it, including the backup. By hand:
+
 1. Back up (above).
 2. Set `BODASH_VERSION` to the new tag, `docker compose pull && docker compose up -d`.
 3. Migrations run at start-up (or `docker compose exec app bodash migrate`).
+
+A client of another API version fails with a clear message instead of odd errors:
+`bodash mcp` and the plugin compare `/api/version` at start-up. The plugin pins its client
+(`npx bodash@<version> mcp`), so keep it on the instance's version.
 
 Migrations only add (expand/contract), so the previous image keeps reading the
 data after a rollback; `/api/health` (signed in) then notes that the database is

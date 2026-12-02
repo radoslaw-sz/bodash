@@ -5,6 +5,11 @@
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "fixed": [["@bodash/portal", "@bodash/cli"]],
+  "fixed": [
+    [
+      "@bodash/portal",
+      "bodash"
+    ]
+  ],
   "ignore": []
 }

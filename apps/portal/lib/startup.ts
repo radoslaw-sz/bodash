@@ -4,6 +4,7 @@ import { authConfig, createFileStore, dataDir, keyringFromEnv } from "@bodash/co
 import { createPostgresConnectionStore, ENV_DATABASE_URL, LOCK, migrate, type Db } from "@bodash/store-postgres"
 import { getDb } from "./db"
 import { ENV_DATABASE_URL_DIRECT, startListening } from "./listen"
+import { startTelemetry } from "./telemetry"
 import { startupState } from "./startup-state"
 
 /**
@@ -38,6 +39,7 @@ export async function startup(): Promise<void> {
       else await importConfigFile(db, conns, state.notes)
     }
     startListening(process.env[ENV_DATABASE_URL_DIRECT] ?? process.env[ENV_DATABASE_URL]!)
+    startTelemetry(db)
   } catch (e) {
     state.errors.push(`start-up failed: ${(e as Error).message}`)
   }

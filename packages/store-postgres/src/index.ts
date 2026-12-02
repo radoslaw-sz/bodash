@@ -6,3 +6,4 @@ export { connectDb, connectPostgresStore, ENV_DATABASE_POOL_MAX, ENV_DATABASE_UR
 export { createPostgresConnectionStore, NOTIFY_CHANNEL, type PostgresConnectionStore } from "./connections"
 export { createLoginLimiter, createTokenStore, LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS, type ApiToken, type LoginLimiter, type TokenStore } from "./auth"
 export { listen } from "./listen"
+export { collectUsage, DEFAULT_TELEMETRY_URL, instanceId, sendPing, telemetryEnabled, type UsagePing } from "./usage"
