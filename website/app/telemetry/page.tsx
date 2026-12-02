@@ -7,7 +7,9 @@ const sent = [
   ["connections", "How many connections you have per built-in integration, e.g. { github: 2, vercel: 1 }. Integrations you wrote yourself are never listed."],
 ]
 
-const never = ["Names of repositories, views, people or accounts", "URLs, hostnames or IP addresses (the receiving server does not store them)", "Credentials, tokens or anything from your data sources"]
+const never = ["Names of repositories, views, people or accounts", "URLs or hostnames of your instance", "Credentials, tokens or anything from your data sources"]
+
+const receiverUrl = "https://github.com/radoslaw-sz/bodash-telemetry"
 
 export default function TelemetryPage() {
   return (
@@ -32,6 +34,22 @@ export default function TelemetryPage() {
       <ul className="mt-3 list-disc pl-5 text-sm">
         {never.map((n) => <li key={n}>{n}</li>)}
       </ul>
+      <h2 className="mt-10 text-xl font-medium">Where it goes</h2>
+      <div className="text-ink/80 mt-3 space-y-3 text-sm">
+        <p>
+          One HTTPS request to <code>telemetry.bodash.app</code>. The receiver is open source:{" "}
+          <a href={receiverUrl} className="underline">bodash-telemetry</a>. It keeps the counts above with the date
+          they arrived, one row per instance and one per instance per day, and nothing else.
+        </p>
+        <p>
+          Your IP address reaches the server, as with any request on the internet. Our code does not read, store or log
+          it. The receiver runs on Vercel, whose own request logs record request metadata, including the IP address,
+          as any host&apos;s logs do; those logs are covered by Vercel&apos;s privacy policy, not by us.
+        </p>
+        <p>
+          To send the ping somewhere else, or to your own receiver, set <code>BODASH_TELEMETRY_URL</code>.
+        </p>
+      </div>
       <p className="text-ink/80 mt-10 text-sm">
         We use the counts to see which versions are in use and whether instances grow beyond a first try.
         Turn it off any time with <code>BODASH_TELEMETRY=0</code>.
