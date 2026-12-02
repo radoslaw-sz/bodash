@@ -11,7 +11,7 @@
     "start": "next start",
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
-    "typecheck": "node scripts/gen-extensions.mjs && tsc --noEmit",
+    "typecheck": "node scripts/gen-extensions.mjs && next typegen && tsc --noEmit",
     "promotion-shots": "node scripts/promotion-shots.mjs"
   },
   "dependencies": {
