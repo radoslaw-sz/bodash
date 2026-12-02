@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Blocks, FolderGit2, LayoutDashboard, LayoutGrid, LayoutTemplate, Plug, Puzzle, Settings2, Shapes } from "lucide-react"
+import { Blocks, FolderGit2, KeyRound, LayoutDashboard, LayoutGrid, LayoutTemplate, Plug, Puzzle, Settings2, Shapes } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -13,10 +13,12 @@ import { Logo } from "@bodash/ui/components/logo"
 import { CollapsibleSidebarGroup } from "@/components/collapsible-sidebar-group"
 import { NavItem } from "@/components/nav-item"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { getAuthConfig } from "@/lib/auth"
 import { getCatalog, listViews, viewRequirements } from "@/lib/gateway"
 
 export async function AppSidebar() {
   const [views, catalog] = await Promise.all([listViews(), getCatalog()])
+  const authOn = getAuthConfig().enabled
   const missing = (v: (typeof views)[number]) => viewRequirements(v, catalog).filter((r) => !r.connected).map((r) => r.connector.name)
   return (
     <Sidebar>
@@ -57,6 +59,7 @@ export async function AppSidebar() {
             <NavItem href="/views" icon={<LayoutGrid />} label="Manage views" exact />
             <NavItem href="/connectors" icon={<Plug />} label="Connections" />
             <NavItem href="/catalog" icon={<Blocks />} label="Catalog" />
+            <NavItem href="/tokens" icon={<KeyRound />} label="Tokens" />
           </SidebarMenu>
         </CollapsibleSidebarGroup>
         {/* Everything the Portal can offer — not only what is connected or suggested for your repositories. */}
@@ -71,6 +74,11 @@ export async function AppSidebar() {
         <p className="px-2 text-xs text-muted-foreground">
           Configure from any MCP client — server <code>bodash</code>
         </p>
+        {authOn && (
+          <form action="/api/auth/logout" method="post" className="px-2">
+            <button className="text-xs text-muted-foreground underline hover:text-foreground">Sign out</button>
+          </form>
+        )}
       </SidebarFooter>
     </Sidebar>
   )

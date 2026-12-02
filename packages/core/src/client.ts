@@ -3,6 +3,8 @@
  * CLI. Uses only `fetch` — no Node APIs, no AI.
  */
 
+import { API_VERSION } from "./version"
+
 export const DEFAULT_PORTAL_URL = "http://localhost:3000"
 
 export class PortalError extends Error {
@@ -21,15 +23,28 @@ export interface PortalResponse<T = unknown> {
   body: T
 }
 
-export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL) {
+/**
+ * `token` is an API token (`bdsh_…`, created in the Portal › Tokens); the
+ * caller reads it from `BODASH_TOKEN`. Without it a Portal that has auth on
+ * answers 401, which this client turns into a message that says what to do.
+ */
+export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: { token?: string } = {}) {
   const base = baseUrl.replace(/\/$/, "")
+  const auth: Record<string, string> = opts.token ? { authorization: `Bearer ${opts.token}` } : {}
 
   async function request<T = unknown>(path: string, init?: RequestInit): Promise<PortalResponse<T>> {
     let res: Response
     try {
-      res = await fetch(`${base}${path}`, { ...init, headers: { "content-type": "application/json", ...init?.headers } })
+      res = await fetch(`${base}${path}`, { ...init, headers: { "content-type": "application/json", ...auth, ...init?.headers } })
     } catch {
-      throw new PortalError(`BoDash is not reachable at ${base}. Start it with \`pnpm dev\` in the bodash repo.`, 0, null)
+      throw new PortalError(`BoDash is not reachable at ${base}. Is it running? (\`docker compose up -d\`, or \`pnpm dev\` in the bodash repo)`, 0, null)
+    }
+    if (res.status === 401 && !res.redirected) {
+      throw new PortalError(
+        opts.token ? "BoDash rejected the token (invalid or revoked). Create a new one in the Portal › Tokens." : "BoDash needs an API token: create one in the Portal › Tokens and set BODASH_TOKEN.",
+        401,
+        null,
+      )
     }
     const body = res.status === 204 ? ("ok" as T) : ((await res.json().catch(() => ({}))) as T)
     return { ok: res.ok, status: res.status, body }
@@ -48,6 +63,23 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL) {
     put: <T = unknown>(path: string, body: unknown) => request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
     del: <T = unknown>(path: string) => request<T>(path, { method: "DELETE" }),
     query,
+    /**
+     * Fails with a clear message when the Portal speaks another API version
+     * (old CLI/MCP against a newer instance or the reverse). A Portal too old to
+     * answer /api/version is let through: nothing to compare with.
+     */
+    async checkCompatible(): Promise<void> {
+      const res = await request<{ apiVersion?: number }>("/api/version")
+      const theirs = res.body?.apiVersion
+      if (!res.ok || typeof theirs !== "number" || theirs === API_VERSION) return
+      throw new PortalError(
+        theirs > API_VERSION
+          ? `This client is older than the Portal (API ${API_VERSION} vs ${theirs}). Use the newest client: \`npx bodash@latest\`.`
+          : `This client is newer than the Portal (API ${API_VERSION} vs ${theirs}). Upgrade the instance (\`bodash upgrade\`) or pin the client to the instance's version: \`npx bodash@<version>\`.`,
+        0,
+        null,
+      )
+    },
     /** Rendered prompt text. Throws PortalError on failure. */
     async prompt(name: string, args?: Record<string, string | undefined>): Promise<string> {
       const res = await request<{ text?: string; error?: string }>(`/api/prompts/${encodeURIComponent(name)}${query(args)}`)

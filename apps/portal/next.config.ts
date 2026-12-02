@@ -1,3 +1,4 @@
+import path from "node:path"
 import type { NextConfig } from "next"
 
 /**
@@ -10,6 +11,12 @@ const sandboxOrigin = process.env.BODASH_SANDBOX_ORIGIN?.replace(/\/$/, "")
 const frameSrc = sandboxOrigin ? `frame-src ${sandboxOrigin}/sandbox/frame/` : "frame-src 'none'"
 
 const nextConfig: NextConfig = {
+  // The container image runs `node apps/portal/server.js` from the traced standalone output.
+  output: "standalone",
+  // The monorepo root, so workspace packages are traced into the standalone output.
+  outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
+  // The sandbox compiler (esbuild) is loaded at run time with its platform binary; the sandbox runtime assets are read from disk.
+  outputFileTracingIncludes: { "/**": ["../../node_modules/.pnpm/@esbuild+*/node_modules/@esbuild/**", "../../packages/sandbox/dist/**"] },
   transpilePackages: [
     "@bodash/ui",
     "@bodash/core",

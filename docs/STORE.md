@@ -13,7 +13,7 @@ Status: stage 4b (2026-12-01). All data is behind one interface (`PortalStore`),
 | `scans` | `list` (newest first), `get`, `save`, `delete` | `save` validates against `ScanResultSchema`. |
 | `progress` | `get`, `list`, `append`, `finish`, `delete` | `append` is atomic per repository. The run rules (`nextProgress`, `finishedProgress`) are shared pure functions. |
 | `state` | `get`, `setRepoConnection`, `setOnboardingSkipped`, `setDismissed`, `forgetConnection` | Each operation changes one fact, so there is no read-modify-write of the whole state. |
-| `connections` | `list`, `get`, `save`, `delete`, `configuredConnectorIds`, `readOnly?` | Credentials. Never in the database (see below). |
+| `connections` | `list`, `get`, `save`, `delete`, `configuredConnectorIds`, `readOnly?` | Credentials. Never in plain text in the database (see below). |
 | `sandboxBlocks` | `SandboxBlockStore` (`packages/core/src/sandbox.ts`) | Versions are append-only. A number is never reused, also after `removeVersion` or `remove`. |
 
 Rules the rest of the Portal relies on:
@@ -73,7 +73,7 @@ The schema lives in `packages/store-postgres/src/migrations.ts`. It is migrated 
 - `views.create` is `INSERT … ON CONFLICT DO NOTHING`.
 - A view is saved as a whole: when two instances save the same view, the last write wins.
 
-**Connections stay out of the database.** On a deployment, set `BODASH_CONNECTIONS` to a JSON list `[{ "id": "github:default", "connector": "github", "name": "…", "credentials": { "token": "…" } }]`. It is read-only in the Portal. Parse errors name the entry, never a value. Without it, connections come from the local `config.json`, which only makes sense on one machine.
+**Credentials never sit in the database in plain text.** Three sources, in this order: `BODASH_CONNECTIONS` (a JSON list `[{ "id": "github:default", "connector": "github", "name": "…", "credentials": { "token": "…" } }]`, read-only in the Portal, parse errors name the entry and never a value); with Postgres and `BODASH_ENCRYPTION_KEY`, the `connections` table, AES-256-GCM encrypted (`packages/core/src/server/secrets.ts`, `packages/store-postgres/src/connections.ts`; the record's immutable `uid` is the AAD, so renaming a connection id keeps it readable; `secret_ref = 'env:NAME'` points at an env variable holding the credentials as JSON); otherwise the local `config.json` (development; a production build with Postgres refuses it). Key handling, rotation and backup: [DEPLOY.md](DEPLOY.md). Writes send `pg_notify('bodash', 'connection:<id>')`, so other instances drop their caches.
 
 **Pooling.** Each process has one `pg` pool (`BODASH_DATABASE_POOL_MAX`, default 5). On serverless every instance has its own pool: keep `max` low and put a pooler in front (Neon, Supabase, PgBouncer).
 

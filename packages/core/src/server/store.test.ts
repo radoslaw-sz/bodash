@@ -1,8 +1,8 @@
-import { mkdtemp, readdir, stat, writeFile, chmod } from "node:fs/promises"
+import { mkdtemp, readdir, readFile, rm, stat, writeFile, chmod } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { beforeEach, describe, expect, it } from "vitest"
-import { createFileStore, writeFileAtomic } from "./store"
+import { createFileStore, VIEWS_VERSION, writeFileAtomic } from "./store"
 
 let dir: string
 beforeEach(async () => {
@@ -44,5 +44,22 @@ describe("views migration", () => {
     expect(JSON.parse(await readFile(path.join(dir, "views.json"), "utf8")).version).toBe(3)
     expect(JSON.parse(await readFile(path.join(dir, "views.v2.json"), "utf8"))).toEqual(old)
     expect((await readdir(dir)).sort()).toEqual(["views.json", "views.v2.json"])
+  })
+})
+
+describe("files from a newer BoDash", () => {
+  it("are not downgraded: read, but refuse to write over", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "bodash-newer-"))
+    try {
+      const newer = { version: VIEWS_VERSION + 1, views: [{ id: "a", title: "A", widgets: [], createdBy: "ai", updatedAt: "2026-01-01T00:00:00.000Z" }], future: true }
+      await writeFile(path.join(dir, "views.json"), JSON.stringify(newer))
+      const store = createFileStore(() => dir)
+      expect((await store.views.list()).map((v) => v.id)).toEqual(["a"])
+      expect(JSON.parse(await readFile(path.join(dir, "views.json"), "utf8")).version).toBe(VIEWS_VERSION + 1)
+      await expect(store.views.create({ id: "b", title: "B", widgets: [] })).rejects.toThrow(/newer BoDash/)
+      expect(JSON.parse(await readFile(path.join(dir, "views.json"), "utf8")).future).toBe(true)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

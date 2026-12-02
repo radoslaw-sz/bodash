@@ -44,6 +44,6 @@ In Claude Code try:
 
 The dashboard starts empty: add suggested views per repository from **Add repository** or **Views**, or let Claude Code create them.
 
-## Deploying with several instances
+## Deploying
 
-Locally the Portal keeps its data in `.bodash/`. A deployment with more than one instance needs Postgres: set `BODASH_DATABASE_URL` (and keep `BODASH_DATABASE_POOL_MAX` low behind a pooler). Credentials never go into the database: put them in `BODASH_CONNECTIONS` (JSON list of `{ id, connector, name?, credentials }`); the Connections page then shows them read-only. Move local data with `BODASH_DATABASE_URL=… pnpm bodash store import`. Details: [docs/STORE.md](docs/STORE.md).
+The official way to run the Portal is the container image with Postgres: `cp .env.example .env`, fill in the secrets, `docker compose up -d` (port on loopback, sign in with the admin password, create an API token under **Tokens**). Auth is always on in the image; credentials are stored **encrypted** in the database (`BODASH_ENCRYPTION_KEY`) or come from `BODASH_CONNECTIONS`. Several replicas, backup, upgrade, key rotation: [docs/DEPLOY.md](docs/DEPLOY.md). Storage details: [docs/STORE.md](docs/STORE.md). Move local data with `BODASH_DATABASE_URL=… pnpm bodash store import`.

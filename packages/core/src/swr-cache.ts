@@ -19,6 +19,8 @@ export interface Cached<T> {
 export interface SwrCache {
   cached<T>(key: string, policy: CachePolicy, loader: () => Promise<T>, opts?: { tags?: string[]; force?: boolean }): Promise<Cached<T>>
   invalidate(tag: string): void
+  /** Drops everything (another instance changed something and notifications may have been missed). */
+  clear(): void
   readonly size: number
 }
 
@@ -65,6 +67,9 @@ export function createSwrCache(opts: { maxEntries?: number; now?: () => number; 
     },
     invalidate(tag) {
       for (const [key, e] of entries) if (e.tags.has(tag)) entries.delete(key)
+    },
+    clear() {
+      entries.clear()
     },
     get size() {
       return entries.size

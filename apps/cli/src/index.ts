@@ -5,6 +5,9 @@
  *   bodash prompt <name>    print a rendered Portal prompt (for agents without MCP, or to paste)
  *   bodash discovery        print the merged discovery (connected / available / proposed)
  *   bodash store import     copy the local data (.bodash) into the Postgres store (BODASH_DATABASE_URL)
+ *   bodash migrate          apply database migrations (also done at start-up)
+ *   bodash token create|list|revoke   API tokens (run where BODASH_DATABASE_URL is set, e.g. in the container)
+ *   bodash secrets rotate   re-encrypt stored credentials with the current BODASH_ENCRYPTION_KEY
  *
  * The CLI contains no AI logic: the prompt and schema come from the Portal,
  * the model runs inside Claude Code.
@@ -21,8 +24,11 @@ const USAGE = `Usage:
   bodash prompt <name> [--arg key=value ...] [--portal URL]
   bodash discovery [--portal URL]
   bodash store import [--from DIR] [--force]
+  bodash migrate
+  bodash token create <name> [--scopes read,views:write,data:read,scan:write] | list | revoke <id>
+  bodash secrets rotate
 
-Env: BODASH_URL (default http://localhost:3000), BODASH_DATABASE_URL (store import)`
+Env: BODASH_URL (default http://localhost:3000), BODASH_TOKEN (API token), BODASH_DATABASE_URL (store import, migrate, token, secrets)`
 
 /** Read-only toolset for the headless scan agent. */
 const SCAN_ALLOWED_TOOLS = [
@@ -52,11 +58,12 @@ const { values, positionals } = parseArgs({
     arg: { type: "string", multiple: true, default: [] },
     from: { type: "string" },
     force: { type: "boolean", default: false },
+    scopes: { type: "string" },
     help: { type: "boolean", short: "h", default: false },
   },
 })
 
-const portal = createPortalClient(values.portal ?? process.env.BODASH_URL)
+const portal = createPortalClient(values.portal ?? process.env.BODASH_URL, { token: process.env.BODASH_TOKEN })
 const log = (msg: string) => process.stderr.write(msg + "\n")
 /** pnpm runs root scripts from the workspace root; INIT_CWD is where the user typed the command. */
 const userCwd = process.env.INIT_CWD ?? process.cwd()
@@ -75,7 +82,7 @@ function progressMcpConfig(): string | undefined {
   const bundle = path.join(root, "plugins/bodash/dist/mcp.mjs")
   const args = existsSync(tsx) && existsSync(src) ? [tsx, src] : existsSync(bundle) ? [bundle] : undefined
   if (!args) return undefined
-  return JSON.stringify({ mcpServers: { bodash: { command: process.execPath, args, env: { BODASH_URL: portal.baseUrl } } } })
+  return JSON.stringify({ mcpServers: { bodash: { command: process.execPath, args, env: { BODASH_URL: portal.baseUrl, ...(process.env.BODASH_TOKEN && { BODASH_TOKEN: process.env.BODASH_TOKEN }) } } } })
 }
 
 function runClaude(bin: string, args: string[], stdin: string, cwd: string): Promise<string> {
@@ -172,17 +179,24 @@ async function discovery() {
 /** Copies `.bodash` (or --from) into Postgres. Reads the files only; connections are not copied. */
 async function store() {
   if (positionals[1] !== "import") throw new Error("usage: bodash store import [--from DIR] [--force]")
-  const { createFileStore, findWorkspaceRoot } = await import("@bodash/core/server")
+  const { createFileStore, findWorkspaceRoot, keyringFromEnv } = await import("@bodash/core/server")
   const { connectPostgresStore, ENV_DATABASE_URL, importStore } = await import("@bodash/store-postgres")
   const url = process.env[ENV_DATABASE_URL]
   if (!url) throw new Error(`${ENV_DATABASE_URL} is not set`)
   const dir = path.resolve(userCwd, values.from ?? path.join(findWorkspaceRoot(userCwd), ".bodash"))
   if (!existsSync(dir)) throw new Error(`no data directory at ${dir}`)
   const from = createFileStore(() => dir)
-  const { store: to, db } = connectPostgresStore(url, { connections: from.connections })
+  // With an encryption key the credentials move too (encrypted); without one they stay where they are.
+  const keyring = keyringFromEnv()
+  const { store: to, db } = connectPostgresStore(url, keyring ? { keyring } : { connections: from.connections })
   try {
     log(`importing ${dir} → Postgres`)
     const r = await importStore(from, to, { force: values.force })
+    if (keyring) {
+      const found = await from.connections.list()
+      for (const c of found) await to.connections.save(c)
+      log(`✓ ${found.length} connection(s), encrypted`)
+    }
     log(`✓ ${r.views} views, ${r.dashboardCards} dashboard cards, ${r.scans} scans, ${r.sandboxBlocks} sandbox blocks (${r.sandboxVersions} versions), ${r.dismissed} dismissed, ${r.repoConnections} repository picks`)
     for (const s of r.skipped) log(`  not copied: ${s}`)
   } finally {
@@ -190,7 +204,62 @@ async function store() {
   }
 }
 
-const commands: Record<string, () => Promise<void>> = { scan, prompt, discovery, store }
+/** Opens the database named by BODASH_DATABASE_URL for the commands that work on it directly. */
+async function withDb<T>(fn: (db: import("@bodash/store-postgres").Db) => Promise<T>): Promise<T> {
+  const { connectDb, ENV_DATABASE_URL, migrate } = await import("@bodash/store-postgres")
+  const url = process.env[ENV_DATABASE_URL]
+  if (!url) throw new Error(`${ENV_DATABASE_URL} is not set (run this where the instance's environment is, e.g. \`docker compose exec app bodash …\`)`)
+  const db = connectDb(url, 2)
+  try {
+    await migrate(db)
+    return await fn(db)
+  } finally {
+    await db.close()
+  }
+}
+
+async function migrateCommand() {
+  await withDb(async () => undefined)
+  log("✓ database is up to date")
+}
+
+async function token() {
+  const sub = positionals[1]
+  const { parseScopes, DEFAULT_TOKEN_SCOPES } = await import("@bodash/core/server")
+  const { createTokenStore } = await import("@bodash/store-postgres")
+  await withDb(async (db) => {
+    const tokens = createTokenStore(db)
+    if (sub === "create") {
+      const name = positionals[2]
+      if (!name) throw new Error("usage: bodash token create <name> [--scopes a,b]")
+      const scopes = values.scopes ? parseScopes(values.scopes) : DEFAULT_TOKEN_SCOPES
+      const { secret } = await tokens.create(name, scopes)
+      log(`✓ token "${name}" (${scopes.join(", ")}): shown once, store it safely`)
+      console.log(secret)
+    } else if (sub === "list") {
+      for (const t of await tokens.list()) console.log(`${t.id}  ${t.name.padEnd(24)} ${t.scopes.join(",")}${t.revokedAt ? "  (revoked)" : ""}  last used ${t.lastUsedAt ?? "never"}`)
+    } else if (sub === "revoke") {
+      if (!positionals[2]) throw new Error("usage: bodash token revoke <id>")
+      log((await tokens.revoke(positionals[2])) ? "✓ revoked" : "no such active token")
+    } else throw new Error("usage: bodash token create <name> | list | revoke <id>")
+  })
+}
+
+async function secrets() {
+  if (positionals[1] !== "rotate") throw new Error("usage: bodash secrets rotate")
+  const { keyringFromEnv } = await import("@bodash/core/server")
+  const { createPostgresConnectionStore } = await import("@bodash/store-postgres")
+  const ring = keyringFromEnv()
+  if (!ring) throw new Error("BODASH_ENCRYPTION_KEY is not set")
+  await withDb(async (db) => {
+    const conns = createPostgresConnectionStore(db, ring)
+    const n = await conns.rotate()
+    log(`✓ re-encrypted ${n} connection(s) with key ${ring.currentId}`)
+    log(`records per key: ${JSON.stringify(await conns.keyReport())} — when only ${ring.currentId} remains, remove BODASH_ENCRYPTION_KEYS_OLD and restart`)
+  })
+}
+
+const commands: Record<string, () => Promise<void>> = { scan, prompt, discovery, store, migrate: migrateCommand, token, secrets }
 const command = commands[positionals[0] ?? ""]
 
 if (values.help || !command) {

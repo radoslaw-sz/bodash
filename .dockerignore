@@ -1,0 +1,16 @@
+.git
+.github
+.bodash
+.env
+.env.*
+!.env.example
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+coverage
+plugins/bodash/dist
+*.md
+!**/AGENTS.md
+!README.md
+docs

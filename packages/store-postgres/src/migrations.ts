@@ -4,7 +4,8 @@ import type { Db } from "./db"
  * Schema migrations, applied in order on first use. Several instances may
  * start at once: the advisory lock makes one of them migrate while the others
  * wait, then find nothing left to do. Never edit a migration that shipped —
- * add the next one.
+ * add the next one. Migrations only add (expand/contract): a column or table
+ * goes away in a later release, so the previous version still reads the data.
  */
 export const MIGRATIONS: { version: number; name: string; sql: string }[] = [
   {
@@ -61,10 +62,44 @@ export const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: "connections, api tokens, login attempts",
+    // Expand-only (a previous version keeps reading the data). `uid` is the AAD of the credentials: it never changes, so renaming a connection's `id` keeps them readable.
+    sql: `
+      create table connections (
+        id          text primary key,
+        uid         uuid not null unique default gen_random_uuid(),
+        connector   text not null,
+        name        text,
+        config      jsonb not null default '{}',
+        secret_ct   bytea,
+        secret_iv   bytea,
+        key_id      text,
+        secret_ref  text,
+        updated_at  timestamptz not null default now()
+      );
+      create table api_tokens (
+        id            uuid primary key default gen_random_uuid(),
+        name          text not null,
+        hash          text not null unique,
+        scopes        text[] not null,
+        created_at    timestamptz not null default now(),
+        last_used_at  timestamptz,
+        revoked_at    timestamptz
+      );
+      create table login_attempts (
+        key            text primary key,
+        failures       integer not null,
+        window_start   timestamptz not null,
+        blocked_until  timestamptz
+      );
+    `,
+  },
 ]
 
 /** Advisory lock keys (first int: BoDash; second: what is locked). */
-export const LOCK = { app: 0x0b0da5, migrate: 1, dashboard: 2, progress: 3, sandbox: 4 } as const
+export const LOCK = { app: 0x0b0da5, migrate: 1, dashboard: 2, progress: 3, sandbox: 4, importConfig: 5 } as const
 
 export async function migrate(db: Db): Promise<void> {
   await db.transaction(async (tx) => {

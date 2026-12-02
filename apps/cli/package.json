@@ -3,13 +3,14 @@
   "version": "0.0.0",
   "type": "module",
   "private": true,
-  "description": "bodash CLI \u2014 headless discovery: runs `claude -p` with the Portal's scan prompt + JSON schema and submits the result.",
+  "description": "bodash CLI — headless discovery: runs `claude -p` with the Portal's scan prompt + JSON schema and submits the result.",
   "bin": {
     "bodash": "./bin/bodash.mjs"
   },
   "scripts": {
     "start": "tsx src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "bundle": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --outfile=dist/bodash.mjs --external:pg-native --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
     "@bodash/core": "workspace:*",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@bodash/typescript-config": "workspace:*",
     "@types/node": "^20",
+    "esbuild": "^0.28.2",
     "typescript": "^5"
   }
 }

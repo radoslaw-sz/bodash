@@ -41,6 +41,9 @@ export interface Budget {
 
 export const newBudget = (max = REQUEST_BUDGET): Budget => ({ max, used: 0 })
 
+/** Drops the cached responses (a connection changed on another instance). */
+export const clearHttpCache = () => cache.clear()
+
 // ---- concurrency gate per connection ------------------------------------------
 
 const gates = new Map<string, { active: number; queue: (() => void)[] }>()

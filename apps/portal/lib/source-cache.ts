@@ -32,3 +32,9 @@ export function invalidate(tag: string) {
   widgetCache.invalidate(tag)
   fetchCache.invalidate(tag)
 }
+
+/** Drops both layers entirely — used when another instance announced a change (or notifications were missed). */
+export function clearAll() {
+  widgetCache.clear()
+  fetchCache.clear()
+}

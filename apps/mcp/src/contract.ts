@@ -66,9 +66,9 @@ export function buildContract(remote: CatalogContract | undefined): ContractSche
 }
 
 /** Fetches the Portal's contract (2 s timeout); undefined when the Portal is not reachable. */
-export async function fetchContract(portalUrl: string): Promise<CatalogContract | undefined> {
+export async function fetchContract(portalUrl: string, token?: string): Promise<CatalogContract | undefined> {
   try {
-    const res = await fetch(new URL("/api/catalog", portalUrl), { signal: AbortSignal.timeout(2000) })
+    const res = await fetch(new URL("/api/catalog", portalUrl), { signal: AbortSignal.timeout(2000), headers: token ? { authorization: `Bearer ${token}` } : {} })
     return res.ok ? ((await res.json()) as CatalogContract) : undefined
   } catch {
     return undefined

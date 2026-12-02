@@ -124,6 +124,8 @@ export function createFileStore(dirOf: () => string = dataDir, opts: StoreOption
     const raw = await readRaw(dirOf(), "views.json")
     if (raw === undefined) return []
     const { version, views } = ViewsFileSchema.parse(raw)
+    // A file from a newer BoDash is read as far as this build understands it, never rewritten (that would downgrade it).
+    if (version !== undefined && version > VIEWS_VERSION) return views
     if (version !== VIEWS_VERSION) {
       const backup = path.join(dirOf(), `views.v${version ?? 1}.json`)
       if (!existsSync(backup)) await writeFileAtomic(backup, JSON.stringify(raw, null, 2) + "\n")
@@ -131,7 +133,12 @@ export function createFileStore(dirOf: () => string = dataDir, opts: StoreOption
     }
     return views
   }
-  const writeViews = (views: ViewSpec[]) => write("views.json", { version: VIEWS_VERSION, views })
+  const writeViews = async (views: ViewSpec[]) => {
+    const current = ((await readRaw(dirOf(), "views.json")) as { version?: number } | undefined)?.version
+    if (current !== undefined && current > VIEWS_VERSION)
+      throw new Error(`views.json was written by a newer BoDash (format ${current}, this build writes ${VIEWS_VERSION}). Upgrade BoDash instead of saving over it.`)
+    await write("views.json", { version: VIEWS_VERSION, views })
+  }
 
   // ---- dashboard
   const readDashboard = () => json("dashboard.json", DashboardSchema.nullable(), null)
@@ -196,7 +203,9 @@ export function createFileStore(dirOf: () => string = dataDir, opts: StoreOption
   async function readConfig(): Promise<Config> {
     const raw = await readRaw(dirOf(), "config.json")
     if (raw === undefined) return { version: CONFIG_VERSION, connections: [] }
-    if ((raw as { version?: unknown }).version === CONFIG_VERSION) return ConfigSchema.parse(raw)
+    const found = (raw as { version?: unknown }).version
+    if (found === CONFIG_VERSION) return ConfigSchema.parse(raw)
+    if (typeof found === "number" && found > CONFIG_VERSION) throw new Error(`config.json was written by a newer BoDash (format ${found}); upgrade BoDash.`)
     const v1 = ConfigV1Schema.parse(raw)
     const config: Config = {
       version: CONFIG_VERSION,

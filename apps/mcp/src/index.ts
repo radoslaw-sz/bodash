@@ -11,10 +11,17 @@ import { createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, 
 import { z } from "zod"
 import { buildContract, fetchContract } from "./contract"
 
-const portal = createPortalClient(process.env.BODASH_URL)
+const portal = createPortalClient(process.env.BODASH_URL, { token: process.env.BODASH_TOKEN })
 const PORTAL = portal.baseUrl
+// A client and a Portal on different API versions fail here with a clear message, not with odd 400s later.
+await portal.checkCompatible().catch((err: Error) => {
+  if (err instanceof PortalError && err.status === 0 && /client is (older|newer)/.test(err.message)) {
+    console.error(`[bodash] ${err.message}`)
+    process.exit(1)
+  }
+})
 // View tool schemas come from the Portal itself (loose: unknown fields pass through to the Portal, which validates).
-const contract = buildContract(await fetchContract(PORTAL))
+const contract = buildContract(await fetchContract(PORTAL, process.env.BODASH_TOKEN))
 
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean }
 

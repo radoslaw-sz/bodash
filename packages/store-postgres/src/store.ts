@@ -20,6 +20,8 @@ import {
   type BlockMigrations,
   type ViewSpec,
 } from "@bodash/core"
+import type { Keyring } from "@bodash/core/server"
+import { createPostgresConnectionStore } from "./connections"
 import type { Db, Queryable } from "./db"
 import { LOCK, migrate } from "./migrations"
 
@@ -29,7 +31,9 @@ import { LOCK, migrate } from "./migrations"
  * run under advisory locks, sandbox block versions under one lock (numbers
  * never reused — removed versions keep their row with `deleted_at`), and
  * `views.create` refuses a taken id. Connections (credentials) never go into
- * the database: the caller passes a ConnectionStore (env or local file).
+ * the database in plain text: the caller passes either a ConnectionStore (env,
+ * local file) or a `keyring`, and credentials are then stored encrypted
+ * (./connections.ts).
  * The schema is migrated on first use (./migrations.ts).
  */
 
@@ -43,10 +47,14 @@ const lockKey = (s: string) => {
   return h | 0
 }
 
+const missingKeyring = (): never => {
+  throw new Error("Postgres store needs connections: pass a ConnectionStore (BODASH_CONNECTIONS) or an encryption key (BODASH_ENCRYPTION_KEY)")
+}
+
 const json = (v: unknown) => JSON.stringify(v)
 const lock = (tx: Queryable, what: number) => tx.query("select pg_advisory_xact_lock($1, $2)", [LOCK.app, what])
 
-export function createPostgresStore(db: Db, opts: { connections: ConnectionStore; blocks?: BlockMigrations }): PortalStore {
+export function createPostgresStore(db: Db, opts: { connections?: ConnectionStore; keyring?: Keyring; blocks?: BlockMigrations }): PortalStore {
   let ready: Promise<void> | undefined
   /** Migrates once per process before the first query; a failed attempt is retried by the next call. */
   const init = () => (ready ??= migrate(db).catch((err) => ((ready = undefined), Promise.reject(err))))
@@ -217,7 +225,7 @@ export function createPostgresStore(db: Db, opts: { connections: ConnectionStore
         await q("delete from repo_connections where connection_id = $1", [connectionId])
       },
     },
-    connections: opts.connections,
+    connections: opts.connections ?? createPostgresConnectionStore(db, opts.keyring ?? missingKeyring(), init),
     sandboxBlocks,
   }
 }
