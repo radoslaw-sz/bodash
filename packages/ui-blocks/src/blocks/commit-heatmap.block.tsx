@@ -1,12 +1,14 @@
 import { z } from "zod"
 import { defineBlock } from "../define"
 import { commits } from "../fixtures"
-import { CommitHeatmapView, HEATMAP_RANGES } from "./commit-heatmap-view"
+import { CommitHeatmapView } from "./commit-heatmap-view"
+
+const RANGES = ["7d", "30d", "90d"] as const
 
 const props = z.object({
   timeField: z.string().default("timestamp").describe("Date field of the rows to place on the grid, e.g. timestamp (commits) or createdAt"),
   range: z
-    .enum(HEATMAP_RANGES)
+    .enum(RANGES)
     .optional()
     .describe("Range the picker starts at (default 30d); match it with source.range. Picking another one re-reads the source with that range (≤ 90 days)."),
 })
@@ -40,6 +42,7 @@ export default defineBlock({
       truncated={truncated}
       timeField={p.timeField}
       range={p.range ?? "30d"}
+      ranges={RANGES}
       viewId={env?.viewId}
       widgetId={widget.id}
     />
