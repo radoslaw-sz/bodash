@@ -1,6 +1,6 @@
 {
   "name": "@bodash/sdk",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
   "description": "The public contract for BoDash connectors and blocks. Own semver: the Portal's internals may change, this does not (without a major).",

@@ -4,7 +4,7 @@ import { buildBlock } from "./build-block"
 import { buildConnector } from "./build-connector"
 import type { Discovery } from "../discovery"
 import { ENTITY_KINDS, type EntityKind } from "../entities"
-import { TIME_FIELD } from "../fields"
+import { TIME_FIELD, type FieldMeta } from "../fields"
 import type { Repository } from "../repository"
 import { INTEGRATION_CATEGORIES, type ScanResult } from "../scan"
 
@@ -40,19 +40,19 @@ export interface PromptDefinition {
 
 const json = (v: unknown) => "```json\n" + JSON.stringify(v, null, 2) + "\n```"
 
-/** Fields per entity kind, one line each: `name: type — description`. */
-const fieldList = (catalog: Catalog) =>
-  json(
-    Object.fromEntries(
-      Object.entries(catalog.fields).map(([kind, fields]) => [
-        kind,
-        fields.map(
-          (f) =>
-            `${f.name}${f.optional ? "?" : ""}: ${f.type === "enum" && f.values ? `enum(${f.values.join("|")})` : f.type}${f.description ? ` — ${f.description}` : ""}${f.name === TIME_FIELD[kind as EntityKind] ? " (range default)" : ""}`,
-        ),
-      ]),
-    ),
-  )
+/** Fields every entity kind has (listed once in the prompts). */
+const COMMON_FIELDS = new Set(["id", "provider", "url"])
+
+/** Fields per entity kind, one line each (`name: type — description`); the common ones once. Compact: create-view has a size budget. */
+const fieldList = (catalog: Catalog) => {
+  const line = (f: FieldMeta) => `${f.name}${f.optional ? "?" : ""}: ${f.type === "enum" && f.values ? `enum(${f.values.join("|")})` : f.type}${f.description ? ` — ${f.description}` : ""}`
+  const kinds = Object.entries(catalog.fields)
+  const common = kinds[0]?.[1].filter((f) => COMMON_FIELDS.has(f.name)) ?? []
+  return [
+    `Every kind has ${common.map((f) => `\`${f.name}${f.optional ? "?" : ""}\``).join(", ")} (link to the item at the provider).`,
+    ...kinds.map(([kind, fields]) => `\n**${kind}** (range default: \`${TIME_FIELD[kind as EntityKind]}\`)\n${fields.filter((f) => !COMMON_FIELDS.has(f.name)).map((f) => `- ${line(f)}`).join("\n")}`),
+  ].join("\n")
+}
 
 type JsonSchema = {
   type?: string | string[]
@@ -105,19 +105,40 @@ export function propsOutline(schema: unknown): string {
 const FORMATS_LEGEND =
   "Format (\`format\` in props): text; number; date ('Nov 30'); relative ('3d ago'); duration (seconds → '2m 5s'); link (text linking to the \`href\` field, default 'url'); badge (status pill; colour from \`tones\`: value → Tone, else the usual status colours); Tone = neutral | success | danger | warning | info; avatar (user login with picture); code (monospace, e.g. SHAs). Default follows the field type: date → relative, duration → duration, user → avatar, enum → badge, url → link, number → number."
 
-const blockList = (catalog: Catalog) =>
+/** How the agent gets a block's props: the second step of create-view (and suggest-views). */
+const blockDetailsCall = (example: string) => `get_prompt('create-view', { blocks: '${example}' })`
+
+/**
+ * The block catalog, step one: what each block is for and which shapes it takes — enough to choose.
+ * Props and examples come in step two (`blockDetails`), only for the blocks the agent picked, so the
+ * prompt does not grow with every block in the catalog.
+ */
+const blockCatalog = (catalog: Catalog) =>
   [
-    FORMATS_LEGEND,
-    ...catalog.blocks.map((b) =>
+    `To choose: what each block shows and which data shape it takes. **Before writing widgets, get the props of the blocks you picked** with \`${blockDetailsCall("table,chart")}\` — their props, formats and an example each. Never guess props.`,
+    ...catalog.blocks.map((b) => `### \`${b.id}\` — shapes: ${b.shapes.join(", ")}${Array.isArray(b.accepts) && b.accepts.length ? `; entities: ${b.accepts.join(", ")}` : ""}\n${b.description}`),
+  ].join("\n\n")
+
+/** Step two: props (outline), formats and an example of the named blocks. */
+function blockDetails(catalog: Catalog, ids: string[]): string {
+  const known = new Map(catalog.blocks.map((b) => [b.id, b]))
+  const unknown = ids.filter((id) => !known.has(id))
+  const found = ids.filter((id) => known.has(id)).map((id) => known.get(id)!)
+  return [
+    `# Block details: ${found.map((b) => b.id).join(", ") || "none"}`,
+    "Props of the blocks you picked for create-view; widgets must use exactly these (BoDash checks them when the view is saved).",
+    ...(unknown.length ? [`Unknown block ids: ${unknown.join(", ")}. Blocks: ${[...known.keys()].join(", ")}.`] : []),
+    ...(found.length ? [FORMATS_LEGEND] : []),
+    ...found.map((b) =>
       [
-        `### \`${b.id}\` — shapes: ${b.shapes.join(", ")}${Array.isArray(b.accepts) && b.accepts.length ? `; entities: ${b.accepts.join(", ")}` : ""}`,
-        b.description,
+        `## \`${b.id}\` — shapes: ${b.shapes.join(", ")}`,
         "Props:",
         propsOutline(b.propsSchema),
         ...(b.example ? [`Example props: \`${JSON.stringify(b.example)}\``] : []),
       ].join("\n"),
     ),
   ].join("\n\n")
+}
 
 /** ViewSpec in brief — the full JSON schema travels with the create_view / update_view tools (and list_catalog). */
 const VIEW_OUTLINE = `## ViewSpec (outline; the \`create_view\` tool carries the full JSON schema)
@@ -149,7 +170,7 @@ A widget's \`source\` can narrow and reshape its data before the block renders i
 - Field names must exist (fields below); props that reference fields (table columns, chart series) must name fields of the output — for series that is \`bucket\` and the aggregates' \`as\`.
 - Try a source before saving: \`get_resource_data\` with the same \`range\` / \`transform\` returns the shape and rows.
 
-Choosing a block: (1) a catalog block that fits — \`list\` for a feed (commits, runs), \`table\` for columns to compare or a ranking, \`timeline\` for a history, \`grouped-list\` for items under headings (per day, per environment), \`stat\` / \`stat-row\` for KPIs; (2) \`chart\` for anything over time or per category (series; pie / radial for shares of a few categories); (3) a **sandbox block** (block \`sandbox\`) when nothing above can express it — heatmaps, graphs, joins of several sources: reuse a saved one (list below) or write one with \`get_prompt('build-sandbox-block', { id, purpose })\`; (4) a sandbox block that proved itself and is useful for everyone: offer to promote it to the catalog with \`get_prompt('build-block', { id })\` (a PR in the bodash repository; its widgets then switch by themselves). Promoted blocks are catalog blocks below (their widgets carry \`origin\` — keep it). Never invent block ids. Each block below has an \`example\` of its props.
+Choosing a block: (1) a catalog block that fits — \`list\` for a feed (commits, runs), \`table\` for columns to compare or a ranking, \`timeline\` for a history, \`grouped-list\` for items under headings (per day, per environment), \`stat\` / \`stat-row\` for KPIs; (2) \`chart\` for anything over time or per category (series; pie / radial for shares of a few categories); (3) a **sandbox block** (block \`sandbox\`) when nothing above can express it — heatmaps, graphs, joins of several sources: reuse a saved one (list below) or write one with \`get_prompt('build-sandbox-block', { id, purpose })\`; (4) a sandbox block that proved itself and is useful for everyone: offer to promote it to the catalog with \`get_prompt('build-block', { id })\` (a PR in the bodash repository; its widgets then switch by themselves). Promoted blocks are catalog blocks below (their widgets carry \`origin\` — keep it). Never invent block ids.
 
 Examples:
 - PRs open longer than 3 days: \`{ "connector": "github", "resource": "pull-requests", "params": { "state": "open" }, "transform": { "where": [{ "field": "createdAt", "op": "lt", "value": "-3d" }], "sort": "createdAt" } }\` + block \`table\` with columns title (link), author, createdAt (relative), checks (badge).
@@ -279,7 +300,7 @@ ${
 ${json(catalog.connectors.map((c) => ({ id: c.id, status: c.status, capabilities: c.capabilities, templates: c.templates, resources: c.resources.map((r) => ({ id: r.id, entity: r.entity, params: r.params?.map((p) => p.key) })) })))}
 
 ## Blocks
-${blockList(catalog)}
+${blockCatalog(catalog)}
 
 ## Saved sandbox blocks
 Use with \`{ "block": "sandbox", "source": <input main>, "sources": { "<input>": … }, "props": { "blockId", "version", "props": { … } } }\` (version pinned).
@@ -304,11 +325,12 @@ ${DATA_RULES}
 const createView: PromptDefinition = {
   name: "create-view",
   description: "Rules for turning a user request (e.g. 'show JIRA tasks linked to commits') into a ViewSpec.",
-  render: ({ catalog, portalUrl, repositories }) => `# Task: build a BoDash view from the user's request
+  args: [{ name: "blocks", description: "Block ids, comma-separated (e.g. 'table,chart'): returns only their props and examples — the second step, once you picked blocks" }],
+  render: ({ catalog, portalUrl, repositories, args }) => args.blocks ? blockDetails(catalog, args.blocks.split(",").map((id) => id.trim()).filter(Boolean)) : `# Task: build a BoDash view from the user's request
 
 1. Decide which repositories each widget reads (list below): one, several or all (\`"*"\`). Ask if unclear.
 2. Pick connector resources that provide the needed entities (catalog below).
-3. Shape the data with \`range\` / \`transform\` when the request needs filtering, grouping or counting, and pick blocks that accept the resulting entities and shape (rules below). If no block fits, say so — do not invent block ids.
+3. Shape the data with \`range\` / \`transform\` when the request needs filtering, grouping or counting, and pick blocks that accept the resulting entities and shape (rules below). If no block fits, say so — do not invent block ids. Then get the props of the picked blocks: ${blockDetailsCall("<id>,<id>")}.
 4. Design the view's \`cards\` (rules below): the first card is the main one; add more only when they answer a different question.
 5. Build the full ViewSpec (widgets + cards) and call \`create_view\` (or \`get_view\` → \`update_view\` to change an existing one — send the full spec, cards included). Fix any errors it returns and call it again.
 6. Put the view on the dashboard: \`update_dashboard\` with \`pin: <view id>\` (+ \`card: <card id>\`, default = the first card) — the main card unless the user said otherwise, extra cards only when asked. Skip this step if the user does not want it on the dashboard. To move or resize cards: \`get_dashboard\` → \`update_dashboard\` with the full \`layout\`.
@@ -328,7 +350,7 @@ Entities carry \`refs\` (e.g. JIRA keys in commit messages, commit SHAs on deplo
 ${VIEW_OUTLINE}
 
 ## Blocks
-${blockList(catalog)}
+${blockCatalog(catalog)}
 
 ## Saved sandbox blocks
 Use with \`{ "block": "sandbox", "source": <input main>, "sources": { "<input>": … }, "props": { "blockId", "version", "props": { … } } }\` (version pinned).

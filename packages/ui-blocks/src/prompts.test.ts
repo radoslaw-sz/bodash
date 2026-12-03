@@ -30,13 +30,41 @@ const ctx = (args: Record<string, string> = {}): PromptContext => ({
 })
 
 describe("prompts with the real block catalog", () => {
-  it("create-view stays within its budget and shows block examples", () => {
+  it("create-view lists every block to choose from, without props, within its budget", () => {
     const text = getPrompt("create-view")!.render(ctx())
-    expect(new TextEncoder().encode(text).length).toBeLessThan(28_000)
-    expect(text).toContain("Example props:")
+    // Worst case: 20 saved sandbox blocks with long descriptions. Props come in step two, so new blocks barely grow it.
+    expect(new TextEncoder().encode(text).length).toBeLessThan(22_000)
     for (const b of builtinBlocks) expect(text).toContain(`### \`${b.manifest.id}\``)
+    expect(text).not.toContain("Example props:")
+    expect(text).not.toContain("Props:")
+    expect(text).toContain("get_prompt('create-view', { blocks: 'table,chart' })")
     expect(text).toContain("build-sandbox-block")
     expect(text).toContain("`custom-block-19` v3") // newest sandbox blocks are listed
+  })
+  it("create-view with blocks returns only their props, formats and examples", () => {
+    const text = getPrompt("create-view")!.render(ctx({ blocks: "table, chart" }))
+    expect(new TextEncoder().encode(text).length).toBeLessThan(4_000)
+    expect(text).toContain("## `table`")
+    expect(text).toContain("## `chart`")
+    expect(text).not.toContain("## `list`")
+    expect(text.match(/Example props:/g)).toHaveLength(2)
+    expect(text).toContain("Format (`format` in props)")
+    expect(text).not.toContain("# Task: build a BoDash view")
+  })
+  it("every block's details carry its props and example", () => {
+    const text = getPrompt("create-view")!.render(ctx({ blocks: builtinBlocks.map((b) => b.manifest.id).join(",") }))
+    for (const b of builtinBlocks) expect(text).toContain(`## \`${b.manifest.id}\``)
+    expect(text.match(/Example props:/g)).toHaveLength(builtinBlocks.length)
+  })
+  it("create-view with an unknown block names the known ones", () => {
+    const text = getPrompt("create-view")!.render(ctx({ blocks: "heatmapz" }))
+    expect(text).toContain("Unknown block ids: heatmapz")
+    expect(text).toContain("table")
+  })
+  it("suggest-views lists blocks the same way", () => {
+    const text = getPrompt("suggest-views")!.render(ctx())
+    expect(text).not.toContain("Example props:")
+    expect(text).toContain("get_prompt('create-view', { blocks: 'table,chart' })")
   })
   it("create-view leaves promoted sandbox blocks out (their catalog block is listed instead)", () => {
     const catalog = buildCatalog([], builtinBlocks.map((b) => b.manifest), () => "not-connected", sandboxBlocks, (id) => (id === "custom-block-19" ? "custom-19" : undefined))

@@ -36,7 +36,7 @@ export type {
 
 // ---- what connectors return
 export { ENTITY_KINDS } from "@bodash/core"
-export type { Commit, Deployment, Entity, EntityKind, Issue, PipelineRun, Project, PullRequest } from "@bodash/core"
+export type { Commit, Deployment, Entity, EntityKind, ErrorEntity, Issue, Monitor, PipelineRun, Project, PullRequest } from "@bodash/core"
 
 // ---- blocks
 export { defineBlock } from "./block"

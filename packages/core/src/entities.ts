@@ -53,9 +53,7 @@ export const PullRequestSchema = z.object({
   requestedReviewers: z
     .number()
     .optional()
-    .describe(
-      "Pending review requests: people and teams asked to review who have not reviewed yet (GitHub drops a reviewer from the request once they review). 0 does not mean the PR was reviewed — nobody may have been asked.",
-    ),
+    .describe("Pending review requests: people / teams asked to review who have not yet (a review removes the request). 0 does not mean reviewed — nobody may have been asked."),
   createdAt: date("When the PR was opened"),
   updatedAt: date("Last activity on the PR"),
 })
@@ -107,6 +105,49 @@ export const IssueSchema = z.object({
   updatedAt: date("Last update"),
 })
 
+/**
+ * What actually runs, part 1: one grouped error from error tracking (a Sentry
+ * issue, a Rollbar item, a Bugsnag error) — many occurrences of the same
+ * error, not a single event. `refs` carry the commit SHA / release it is tied to.
+ */
+export const ErrorSchema = z.object({
+  ...base,
+  kind: z.literal("error"),
+  title: text("Error type and message"),
+  culprit: text("Where it happens: function, file or route").optional(),
+  project: text("Project / service"),
+  environment: text("Environment").optional(),
+  level: z.enum(["fatal", "error", "warning", "info"]).describe("Severity"),
+  status: z.enum(["unresolved", "resolved", "ignored"]).describe("Triage status"),
+  events: z.number().describe("Occurrences since first seen"),
+  users: z.number().optional().describe("Users affected since first seen"),
+  release: text("Release it was first seen in").optional(),
+  assignee: user("Assignee").optional(),
+  firstSeen: date("First occurrence (range on it: new errors)"),
+  lastSeen: date("Last occurrence"),
+})
+
+/**
+ * What actually runs, part 2: one monitor and its current state — an uptime
+ * or health check of a URL / host, a cron or heartbeat check (Better Stack,
+ * UptimeRobot, Checkly, Sentry Crons, Pingdom…). A snapshot, one row per
+ * monitor; outages over time are not modelled yet.
+ */
+export const MonitorSchema = z.object({
+  ...base,
+  kind: z.literal("monitor"),
+  name: text("Monitor name"),
+  type: z.enum(["http", "tcp", "dns", "ping", "browser", "cron", "heartbeat", "other"]).describe("Check type"),
+  target: text("What is checked: URL, host:port or job").optional(),
+  status: z.enum(["up", "down", "degraded", "paused", "pending"]).describe("Current state (pending = not checked yet)"),
+  service: text("Service / project").optional(),
+  environment: text("Environment").optional(),
+  responseMs: z.number().optional().describe("Last response time, ms"),
+  uptimePct: z.number().optional().describe("Uptime over the last 30 days, %"),
+  statusSince: date("When the current status began").optional(),
+  lastCheckedAt: date("Last run (never ran: when created)"),
+})
+
 export const EntitySchema = z.discriminatedUnion("kind", [
   CommitSchema,
   PullRequestSchema,
@@ -114,6 +155,8 @@ export const EntitySchema = z.discriminatedUnion("kind", [
   DeploymentSchema,
   ProjectSchema,
   IssueSchema,
+  ErrorSchema,
+  MonitorSchema,
 ])
 
 export type Commit = z.infer<typeof CommitSchema>
@@ -122,6 +165,8 @@ export type PipelineRun = z.infer<typeof PipelineRunSchema>
 export type Deployment = z.infer<typeof DeploymentSchema>
 export type Project = z.infer<typeof ProjectSchema>
 export type Issue = z.infer<typeof IssueSchema>
+export type ErrorEntity = z.infer<typeof ErrorSchema>
+export type Monitor = z.infer<typeof MonitorSchema>
 export type Entity = z.infer<typeof EntitySchema>
 export type EntityKind = Entity["kind"]
 
@@ -132,4 +177,6 @@ export const ENTITY_KINDS = [
   "deployment",
   "project",
   "issue",
+  "error",
+  "monitor",
 ] as const satisfies readonly EntityKind[]

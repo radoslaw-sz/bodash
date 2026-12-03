@@ -35,7 +35,8 @@ const dotClass: Record<Tone, string> = {
   info: "bg-info",
 }
 
-const STATUS_TONE: Record<string, Tone> = {
+/** Tone of the usual status values of every entity kind (`badge`, `StatusPill`) — a test keeps it complete. */
+export const STATUS_TONE: Record<string, Tone> = {
   success: "success",
   ready: "success",
   passing: "success",
@@ -52,6 +53,18 @@ const STATUS_TONE: Record<string, Tone> = {
   closed: "neutral",
   cancelled: "neutral",
   canceled: "neutral",
+  // errors (status, level)
+  unresolved: "danger",
+  resolved: "success",
+  ignored: "neutral",
+  fatal: "danger",
+  warning: "warning",
+  info: "info",
+  // monitors
+  up: "success",
+  down: "danger",
+  degraded: "warning",
+  paused: "neutral",
 }
 
 export const toneOf = (status: string): Tone => STATUS_TONE[status] ?? "neutral"

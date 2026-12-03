@@ -33,6 +33,17 @@ export const projects = [
   { ...base("p1", "vercel"), kind: "project", name: "storefront", framework: "nextjs", repo: "acme/storefront", productionUrl: "https://shop.acme.dev", updatedAt: ago(25) },
 ]
 
+export const errors = [
+  { ...base("e1", "sentry"), kind: "error", title: "TypeError: Cannot read properties of undefined (reading 'total')", culprit: "app/checkout/page.tsx in CartSummary", project: "storefront", environment: "production", level: "error", status: "unresolved", events: 214, users: 87, release: "storefront@2026.11.30", firstSeen: ago(25), lastSeen: ago(3), url: "https://acme.sentry.io/issues/1" },
+  { ...base("e2", "sentry"), kind: "error", title: "TimeoutError: payment provider did not answer in 10s", culprit: "POST /api/checkout", project: "storefront", environment: "production", level: "warning", status: "resolved", events: 9, users: 6, firstSeen: ago(3 * 1440), lastSeen: ago(1500), url: "https://acme.sentry.io/issues/2" },
+]
+
+export const monitors = [
+  { ...base("m1", "betterstack"), kind: "monitor", name: "Storefront home", type: "http", target: "https://shop.acme.dev", status: "up", service: "storefront", environment: "production", responseMs: 182, uptimePct: 99.95, statusSince: ago(6 * 1440), lastCheckedAt: ago(1) },
+  { ...base("m2", "betterstack"), kind: "monitor", name: "Checkout API", type: "http", target: "https://shop.acme.dev/api/health", status: "down", service: "storefront", environment: "production", responseMs: 10_000, uptimePct: 99.2, statusSince: ago(12), lastCheckedAt: ago(1) },
+  { ...base("m3", "betterstack"), kind: "monitor", name: "Nightly export", type: "cron", target: "export-orders", status: "paused", service: "backoffice", lastCheckedAt: ago(2 * 1440) },
+]
+
 /** A day series (commits per day). */
 export const perDay = [
   { bucket: "2026-11-26", commits: 4 },

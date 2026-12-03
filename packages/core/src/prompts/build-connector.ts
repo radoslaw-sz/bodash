@@ -51,7 +51,7 @@ function extension(namespace: string, name: string): Layout {
     setup: `**Extension.** In \`${dir}\` (a pnpm workspace package — \`extensions/*\` is in \`pnpm-workspace.yaml\`); if it exists, add to it:
    - \`package.json\`: name \`${pkg}\`, \`private\`, \`"type": "module"\`, scripts \`typecheck\` (\`tsc --noEmit\`) and \`test\` (\`vitest run\`), dependency \`"@bodash/sdk": "workspace:*"\`, devDependencies as vercel's;
    - \`tsconfig.json\`: \`{ "extends": "@bodash/typescript-config/library.json", "include": ["connectors", "blocks"] }\`;
-   - \`bodash.ext.json\`: \`{ "sdk": "^${SDK_VERSION.split(".")[0]}", "namespace": "${namespace}" }\`;
+   - \`bodash.ext.json\`: \`{ "sdk": "^${SDK_VERSION.split(".").slice(0, 2).join(".")}", "namespace": "${namespace}" }\` (the SDK this checkout has — the entity kinds and types the connector uses exist from it on);
    - \`connectors/${name}.ts\`: the connector, \`export default defineConnector(...)\` — every \`.ts\` file directly in \`connectors/\` is loaded as a connector, so its other modules (\`live.ts\`, \`mock.ts\`) and tests go in \`connectors/${name}/\`.
    Ids carry the namespace: the connector \`${namespace}.${name}\` (widgets' \`source.connector\` too), dimensions \`${namespace}.${name}:<name>\` in scopes, template ids \`${namespace}-…\`.`,
     register: `**Install**: \`pnpm install\` (links \`@bodash/sdk\` into the extension). Nothing to register: \`${env}\` makes the Portal import every connector in \`${dir}/connectors\`.`,

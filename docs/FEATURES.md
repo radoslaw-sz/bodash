@@ -8,6 +8,7 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | GitHub: commits, pull-requests (+checks), workflow-runs; native dimension `workflow` | stable | `packages/connectors/github` |
 | Vercel: projects, deployments; native dimension `target` | stable | `packages/connectors/vercel` |
 | AWS, GCP, Azure, GitLab, Snyk, Dependabot, Jira | planned | none |
+| Entity kinds: commit, pull-request, pipeline-run, deployment, project; `issue`, `error` (grouped errors), `monitor` (uptime / health / cron checks) have no built-in connector yet | stable (schemas) | `core/entities.ts` |
 | ViewSpec, range, transform, derived shape, `checkWidget` | stable | `core/view.ts`, `transform.ts` |
 | Blocks: table, list, grouped-list, timeline, stat, stat-row, chart, note, commit-heatmap, ref-graph, sandbox | stable | `packages/ui-blocks` |
 | Sandbox blocks (iframe, CSP, versioned, `portal.query` for own inputs) | stable | `packages/sandbox` |
@@ -18,7 +19,7 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | CLI `bodash`: `init`, `upgrade`, `backup`, `restore`, `mcp`, `scan`, `store import`, `migrate`, `token`, `secrets rotate` | stable | `apps/cli` |
 | Docker image + Postgres, encrypted credentials, API tokens with scopes, multi-replica | stable | `Dockerfile`, `store-postgres`, docs/DEPLOY.md |
 | SSRF guard for connectors | stable | `core/server/safe-fetch.ts` |
-| `@bodash/sdk` (own semver, extensions, namespaces, `renamedFrom`) | beta | `packages/sdk`, private until the extension flow ships |
+| `@bodash/sdk` 1.1 (own semver, extensions, namespaces, `renamedFrom`; 1.1 adds the `error` and `monitor` kinds) | beta | `packages/sdk`, private (not on npm); extensions live in `extensions/<namespace>` of a bodash checkout |
 | Claude Code plugin + marketplace | stable | `plugins/bodash` |
 | Optional anonymous usage ping (off by default) | stable | docs/TELEMETRY.md |
 | Proactive mode / Slack, state history, users and roles, SSO | planned | none |

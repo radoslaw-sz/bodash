@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { buildCatalog } from "../catalog"
 import type { CatalogConnector } from "../catalog"
 import type { Discovery } from "../discovery"
+import { SDK_VERSION } from "../sdk-version"
 import { getPrompt, type PromptContext } from "./index"
 
 const ctx = (args: Record<string, string>, discovery: Discovery = { connectors: [] } as never): PromptContext => ({
@@ -63,7 +64,7 @@ describe("build-connector prompt", () => {
     expect(text).toContain('id: "acme.render"')
     expect(text).toContain("`connectors/render.ts`: the connector, `export default defineConnector(...)`")
     expect(text).toContain("extensions/acme/connectors/render/live.ts")
-    expect(text).toContain('{ "sdk": "^1", "namespace": "acme" }')
+    expect(text).toContain(`{ "sdk": "^${SDK_VERSION.split(".").slice(0, 2).join(".")}", "namespace": "acme" }`)
     expect(text).toContain("bodash-extension-acme")
     expect(text).toContain("BODASH_EXTENSIONS_DIR=extensions/acme pnpm --filter @bodash/portal test")
     expect(text).toContain("--build-arg BODASH_EXTENSIONS_DIR=extensions/acme")

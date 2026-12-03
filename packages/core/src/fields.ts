@@ -2,7 +2,9 @@ import { z } from "zod"
 import {
   CommitSchema,
   DeploymentSchema,
+  ErrorSchema,
   IssueSchema,
+  MonitorSchema,
   PipelineRunSchema,
   ProjectSchema,
   PullRequestSchema,
@@ -35,6 +37,8 @@ const SCHEMAS: Record<EntityKind, z.ZodObject> = {
   deployment: DeploymentSchema,
   project: ProjectSchema,
   issue: IssueSchema,
+  error: ErrorSchema,
+  monitor: MonitorSchema,
 }
 
 /** Not addressable by transforms: the discriminator, Portal bookkeeping and list-valued fields. */
@@ -92,4 +96,6 @@ export const TIME_FIELD: Record<EntityKind, string> = {
   deployment: "createdAt",
   project: "updatedAt",
   issue: "updatedAt",
+  error: "lastSeen",
+  monitor: "lastCheckedAt",
 }
