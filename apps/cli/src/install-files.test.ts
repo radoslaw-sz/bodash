@@ -45,8 +45,8 @@ describe("upgrade edits", () => {
 describe("mcp command", () => {
   it("pins the client to the instance's version", () => {
     expect(mcpAddCommand({ url: "http://localhost:3000", token: "bdsh_x", cliVersion: "1.4.2" })).toBe(
-      "claude mcp add bodash -e BODASH_URL=http://localhost:3000 -e BODASH_TOKEN=bdsh_x -- npx -y bodash@1.4.2 mcp",
+      "claude mcp add bodash -e BODASH_URL=http://localhost:3000 -e BODASH_TOKEN=bdsh_x -- npx -y @bodash-app/cli@1.4.2 mcp",
     )
-    expect(mcpAddCommand({ url: "u", token: "t", cliVersion: "dev" })).toContain("npx -y bodash mcp")
+    expect(mcpAddCommand({ url: "u", token: "t", cliVersion: "dev" })).toContain("npx -y @bodash-app/cli mcp")
   })
 })

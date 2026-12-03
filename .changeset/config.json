@@ -8,7 +8,7 @@
   "fixed": [
     [
       "@bodash/portal",
-      "bodash"
+      "@bodash-app/cli"
     ]
   ],
   "ignore": []

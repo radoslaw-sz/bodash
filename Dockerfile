@@ -23,7 +23,7 @@ ARG BODASH_EXTENSIONS_DIR=
 ENV BODASH_EXTENSIONS_DIR=${BODASH_EXTENSIONS_DIR}
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --offline
-RUN pnpm --filter "@bodash/portal..." build && pnpm --filter bodash bundle
+RUN pnpm --filter "@bodash/portal..." build && pnpm --filter @bodash-app/cli bundle
 
 FROM node:${NODE_VERSION}-slim AS runtime
 ARG BODASH_VERSION=dev

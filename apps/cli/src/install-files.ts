@@ -107,7 +107,7 @@ export function customImageOrg(env: Record<string, string>): string | undefined 
 export const publicUrl = (port: number) => `http://localhost:${port}`
 
 export function mcpAddCommand(o: { url: string; token: string; cliVersion: string }): string {
-  const pkg = o.cliVersion === "dev" ? "bodash" : `bodash@${o.cliVersion}`
+  const pkg = o.cliVersion === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${o.cliVersion}`
   return `claude mcp add bodash -e BODASH_URL=${o.url} -e BODASH_TOKEN=${o.token} -- npx -y ${pkg} mcp`
 }
 

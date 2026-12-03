@@ -25,7 +25,7 @@ jobs:
           tag="${GITHUB_REF_NAME#v}"
           cli=$(node -p "require('./apps/cli/package.json').version")
           portal=$(node -p "require('./apps/portal/package.json').version")
-          [ "$tag" = "$cli" ] && [ "$tag" = "$portal" ] || { echo "tag $tag, bodash $cli, @bodash/portal $portal must be equal (run pnpm version-packages)"; exit 1; }
+          [ "$tag" = "$cli" ] && [ "$tag" = "$portal" ] || { echo "tag $tag, @bodash-app/cli $cli, @bodash/portal $portal must be equal (run pnpm version-packages)"; exit 1; }
 
   build:
     needs: versions
@@ -79,8 +79,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm, registry-url: "https://registry.npmjs.org" }
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter bodash test
-      - run: pnpm --filter bodash publish --access public --no-git-checks --provenance
+      - run: pnpm --filter @bodash-app/cli test
+      - run: pnpm --filter @bodash-app/cli publish --access public --no-git-checks --provenance
         env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
 
   github-release:

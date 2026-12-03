@@ -34,7 +34,7 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 
 ## Name and API mapping from the earlier plan
 
-- Product "Devportal/Portal CLI `devportal`" → BoDash, `npx bodash`.
+- Product "Devportal/Portal CLI `devportal`" → BoDash, `npx @bodash-app/cli`.
 - Planned `PUT /api/views/:slug`, `/api/views/preview`, `GET /api/events`, `/mcp` → today `POST/PUT /api/views[/:id]`, `GET /api/data/:connector/:resource` (preview = `get_resource_data`), no SSE, stdio MCP.
 - Token scopes planned (`views:read`, `data:preview`, `blocks:write`) → today `read`, `views:write`, `data:read`, `scan:write`, `admin`.
 - `defineBlock` has `shapes` (not `accepts`) and `manifest` + `Component`.

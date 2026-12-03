@@ -74,8 +74,8 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: {
       if (!res.ok || typeof theirs !== "number" || theirs === API_VERSION) return
       throw new PortalError(
         theirs > API_VERSION
-          ? `This client is older than BoDash (API ${API_VERSION} vs ${theirs}). Use the newest client: \`npx bodash@latest\`.`
-          : `This client is newer than BoDash (API ${API_VERSION} vs ${theirs}). Upgrade the instance (\`bodash upgrade\`) or pin the client to the instance's version: \`npx bodash@<version>\`.`,
+          ? `This client is older than BoDash (API ${API_VERSION} vs ${theirs}). Use the newest client: \`npx @bodash-app/cli@latest\`.`
+          : `This client is newer than BoDash (API ${API_VERSION} vs ${theirs}). Upgrade the instance (\`bodash upgrade\`) or pin the client to the instance's version: \`npx @bodash-app/cli@<version>\`.`,
         0,
         null,
       )

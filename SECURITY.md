@@ -21,7 +21,7 @@ We ask that you keep the details private until a fixed release is out, or 90 day
 
 ## Supported versions
 
-BoDash is pre-1.0: only the **latest release** gets security fixes. Upgrade with `npx bodash@latest upgrade`.
+BoDash is pre-1.0: only the **latest release** gets security fixes. Upgrade with `npx @bodash-app/cli@latest upgrade`.
 
 ## Scope
 

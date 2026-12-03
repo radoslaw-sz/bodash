@@ -295,7 +295,7 @@ const installFlags = (): InstallFlags => ({
   log,
 })
 
-/** The MCP server for Claude Code (stdio): `claude mcp add bodash -- npx -y bodash mcp`. Stays alive on stdin. */
+/** The MCP server for Claude Code (stdio): `claude mcp add bodash -- npx -y @bodash-app/cli mcp`. Stays alive on stdin. */
 async function mcp() {
   await import("@bodash/mcp/run")
   await new Promise(() => {})

@@ -9,8 +9,8 @@ export default function Cli() {
     <>
       <PageTitle eyebrow="Docs">CLI reference</PageTitle>
       <P>
-        The npm package <C>bodash</C> installs and runs an instance, and is the MCP server for
-        Claude Code. Use <C>npx bodash@&lt;version&gt; …</C> to pick a version.
+        The npm package <C>@bodash-app/cli</C> (command <C>bodash</C>) installs and runs an instance, and is the MCP server for
+        Claude Code. Use <C>npx @bodash-app/cli@&lt;version&gt; …</C> to pick a version.
       </P>
       <Table
         head={["Command", "What it does"]}

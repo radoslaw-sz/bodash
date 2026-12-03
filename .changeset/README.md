@@ -1,6 +1,6 @@
 # Changesets
 
-One release version for the product: the image and the `bodash` npm package
+One release version for the product: the image and the `@bodash-app/cli` npm package
 share it (`fixed` group in `config.json`), so `bodash init` can pick the image
 tag from its own version. `@bodash/sdk` (a later phase) gets its own semver.
 

@@ -9,7 +9,7 @@ dashboards, scans, tokens and encrypted credentials all live in the database.
 ## Quick start
 
 ```bash
-npx bodash init          # writes docker-compose.yml + .env (generated secrets), starts it,
+npx @bodash-app/cli init          # writes docker-compose.yml + .env (generated secrets), starts it,
                          # creates a first API token, prints the `claude mcp add …` command
 ```
 
@@ -19,11 +19,11 @@ By hand instead: `cp .env.example .env`, fill in the secrets (the commands are i
 | Command | What it does |
 |---|---|
 | `bodash init [--dir D] [--port N] [--url URL] [--telemetry\|--no-telemetry] [--yes] [--dry-run]` | Install an instance. |
-| `bodash upgrade [--to VERSION]` | Back up, set `BODASH_VERSION` (default: the CLI's own version), pull, restart, wait for health. Use `npx bodash@<version> upgrade` to pick a version. |
+| `bodash upgrade [--to VERSION]` | Back up, set `BODASH_VERSION` (default: the CLI's own version), pull, restart, wait for health. Use `npx @bodash-app/cli@<version> upgrade` to pick a version. |
 | `bodash backup` | `pg_dump` and a copy of `.env` as **two files** in `backups/`; store them apart. |
 | `bodash restore <file.sql> --yes` | Replace the data with a dump (use the `.env` saved with it). |
 | `bodash token …`, `bodash secrets rotate`, `bodash migrate` | Run in the container: `docker compose exec app bodash …`. |
-| `bodash mcp` | The MCP server for Claude Code (`npx -y bodash@<version> mcp`). |
+| `bodash mcp` | The MCP server for Claude Code (`npx -y @bodash-app/cli@<version> mcp`). |
 
 Open http://localhost:3000, sign in with `BODASH_ADMIN_PASSWORD`, create a token
 under **Tokens** — the page prints the `claude mcp add …` command with it.
@@ -130,7 +130,7 @@ docker build --build-arg BODASH_EXTENSIONS_DIR=extensions/acme --build-arg BODAS
 ```
 
 To upgrade: check out the new version, run the checks, rebuild with the new tag, then
-`npx bodash upgrade --to 0.3.0-acme` (backup, switch, restart; an image that exists only on this machine is not
+`npx @bodash-app/cli upgrade --to 0.3.0-acme` (backup, switch, restart; an image that exists only on this machine is not
 pulled). With `BODASH_IMAGE_ORG` set to your organization, `bodash upgrade` without `--to` stops and says this
 instead of moving the instance to the official image, which would drop your extension.
 
@@ -150,7 +150,7 @@ with the dump is everything an attacker needs.
 
 ## Upgrades and rollback
 
-`npx bodash@<new version> upgrade` does all of it, including the backup. By hand:
+`npx @bodash-app/cli@<new version> upgrade` does all of it, including the backup. By hand:
 
 1. Back up (above).
 2. Set `BODASH_VERSION` to the new tag, `docker compose pull && docker compose up -d`.
@@ -158,7 +158,7 @@ with the dump is everything an attacker needs.
 
 A client of another API version fails with a clear message instead of odd errors:
 `bodash mcp` and the plugin compare `/api/version` at start-up. The plugin pins its client
-(`npx bodash@<version> mcp`), so keep it on the instance's version.
+(`npx @bodash-app/cli@<version> mcp`), so keep it on the instance's version.
 
 Migrations only add (expand/contract), so the previous image keeps reading the
 data after a rollback; `/api/health` (signed in) then notes that the database is

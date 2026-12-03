@@ -8,7 +8,7 @@ import { createToken, type CreateTokenState } from "@/app/tokens/actions"
 import { CopyButton } from "./copy-button"
 
 export function TokenForm({ url, version }: { url: string; version: string }) {
-  const pkg = version === "dev" ? "bodash" : `bodash@${version}`
+  const pkg = version === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${version}`
   const [state, action, pending] = useActionState<CreateTokenState, FormData>(createToken, {})
   return (
     <div className="space-y-4">

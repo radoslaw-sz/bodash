@@ -59,7 +59,7 @@ The Portal never calls a model. All "smart" behaviour is a prompt the agent fetc
 |---|---|---|---|---|
 | Hosting | Self-hosted (Docker + Postgres) | Self-hosted | SaaS (some self-hosted options) | Self-hosted or Grafana Cloud |
 | Who configures it | Your coding agent, in conversation | A platform team: YAML catalog, plugins, React code | Admins in a UI (blueprints, scorecards) | Dashboard authors: queries and panels |
-| Setup | `npx bodash init`, one container | Scaffold an app, wire plugins, build and deploy it | Sign up, install integrations | Install, add data sources |
+| Setup | `npx @bodash-app/cli init`, one container | Scaffold an app, wire plugins, build and deploy it | Sign up, install integrations | Install, add data sources |
 | A new view | One sentence to the agent | Write or install a plugin | Configure a blueprint or widget | Build a panel and query |
 | Data | Live provider APIs, read-only | Software catalog + plugins | Synced catalog entities | Data sources (metrics, logs, SQL) |
 | When nothing fits | The agent writes a sandboxed block; good ones are promoted to the catalog | Write a plugin | Limited to what the product offers | Panel plugins |
@@ -83,7 +83,7 @@ This is a summary of how each tool is typically used; check each product for cur
 | Dashboard and cards | Every view has short "cards" you pin to a drag-and-resize dashboard. | stable |
 | Caching | Stale-while-revalidate per widget and per fetch plan, ETags, rate-limit budget; widgets show "updated X ago". | stable |
 | Views from Claude Code | MCP tools `create_view`, `update_view`, `get_resource_data`, `update_dashboard`, `save_sandbox_block` and more. | stable |
-| Deployment | Docker image + Postgres, `npx bodash init/upgrade/backup/restore`, encrypted credentials, API tokens with scopes, several replicas. | stable |
+| Deployment | Docker image + Postgres, `npx @bodash-app/cli init/upgrade/backup/restore`, encrypted credentials, API tokens with scopes, several replicas. | stable |
 | Extensions | Your own connectors and blocks under your namespace, built into your image against `@bodash/sdk`. | beta (SDK is not published to npm yet) |
 
 See [Roadmap](#roadmap) for what is not built.
@@ -109,7 +109,7 @@ Taken from the public demo's sample data (`pnpm shots` regenerates them).
 You need Docker and Node 20.9+.
 
 ```bash
-npx bodash init
+npx @bodash-app/cli init
 ```
 
 This writes `docker-compose.yml` and a `.env` with generated secrets, starts BoDash and Postgres, creates a first API token and prints the command to connect Claude Code:
@@ -131,9 +131,9 @@ The agent reports progress live in the browser. Add your provider token (GitHub,
 Manage the instance:
 
 ```bash
-npx bodash upgrade     # backup, then move to this CLI's version
-npx bodash backup      # pg_dump and .env as two separate files
-npx bodash restore <file.sql> --yes
+npx @bodash-app/cli upgrade     # backup, then move to this CLI's version
+npx @bodash-app/cli backup      # pg_dump and .env as two separate files
+npx @bodash-app/cli restore <file.sql> --yes
 ```
 
 Details, configuration variables and key rotation: [docs/DEPLOY.md](docs/DEPLOY.md).
@@ -148,9 +148,9 @@ Two ways:
    /plugin install bodash@bodash
    ```
    Set `BODASH_URL` and `BODASH_TOKEN` (Portal › Tokens).
-2. **MCP only**: `claude mcp add` with `npx -y bodash mcp`, `BODASH_URL` and `BODASH_TOKEN`. Cursor and other MCP clients use the same server.
+2. **MCP only**: `claude mcp add` with `npx -y @bodash-app/cli mcp`, `BODASH_URL` and `BODASH_TOKEN`. Cursor and other MCP clients use the same server.
 
-To run discovery from CI or scripts: `npx bodash scan <dir>` (runs `claude -p` read-only and submits the result).
+To run discovery from CI or scripts: `npx @bodash-app/cli scan <dir>` (runs `claude -p` read-only and submits the result).
 
 The MCP server is a thin client over the Portal's HTTP API. To work with several instances (local and production), register one MCP entry per instance with its own URL and token.
 

@@ -34,7 +34,7 @@ export function HowToScan() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Code>{`claude mcp add bodash -e BODASH_URL=${url} -e BODASH_TOKEN=<token> -- npx -y bodash mcp`}</Code>
+            <Code>{`claude mcp add bodash -e BODASH_URL=${url} -e BODASH_TOKEN=<token> -- npx -y @bodash-app/cli mcp`}</Code>
           </CardContent>
         </Card>
         <Card size="sm">
@@ -43,7 +43,7 @@ export function HowToScan() {
             <CardDescription>Reads the repository locally (<code>claude -p</code>) and submits the result here:</CardDescription>
           </CardHeader>
           <CardContent>
-            <Code>{`BODASH_URL=${url} BODASH_TOKEN=<token> npx bodash scan <repo-dir>`}</Code>
+            <Code>{`BODASH_URL=${url} BODASH_TOKEN=<token> npx @bodash-app/cli scan <repo-dir>`}</Code>
           </CardContent>
         </Card>
       </div>

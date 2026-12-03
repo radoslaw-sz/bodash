@@ -10,7 +10,7 @@ export default function Quickstart() {
       <PageTitle eyebrow="Docs">Quickstart</PageTitle>
       <P>You need Docker and Node 20.9+.</P>
       <H2>1. Install</H2>
-      <Code>{`npx bodash init`}</Code>
+      <Code>{`npx @bodash-app/cli init`}</Code>
       <P>
         Writes <code>docker-compose.yml</code> and a <code>.env</code> with generated secrets,
         starts BoDash and Postgres, creates a first API token and prints the command that
@@ -22,7 +22,7 @@ export default function Quickstart() {
 /plugin install bodash@bodash`}</Code>
       <P>
         Set <code>BODASH_URL</code> and <code>BODASH_TOKEN</code> (Portal › Tokens). Without the
-        plugin, use <code>claude mcp add</code> with <code>npx -y bodash mcp</code>. Cursor and
+        plugin, use <code>claude mcp add</code> with <code>npx -y @bodash-app/cli mcp</code>. Cursor and
         other MCP clients use the same server.
       </P>
       <H2>3. Scan and ask</H2>

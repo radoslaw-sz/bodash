@@ -148,7 +148,7 @@ export default function HomePage() {
             One command, one container, one conversation.
           </h2>
           <div className="[&_button]:bg-paper [&_button]:text-ink [&_button_span:first-child]:text-signal">
-            <CopyCommand command="npx bodash init" />
+            <CopyCommand command="npx @bodash-app/cli init" />
           </div>
           <Link href="/docs/quickstart" className="text-paper/80 hover:text-paper text-sm underline">
             Read the quickstart
