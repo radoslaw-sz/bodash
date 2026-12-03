@@ -80,8 +80,12 @@ jobs:
         with: { node-version: 22, cache: pnpm, registry-url: "https://registry.npmjs.org" }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @bodash-app/cli test
-      - run: pnpm --filter @bodash-app/cli publish --access public --no-git-checks --provenance
-        env: { NODE_AUTH_TOKEN: "${{ secrets.NPM_TOKEN }}" }
+      # Trusted Publishing (OIDC): npm trusts this workflow (set on npmjs.com › @bodash-app/cli › Settings), no
+      # token is stored, and the package gets provenance. Needs npm ≥ 11.5.1. pnpm packs (runs prepack = the
+      # bundle, rewrites workspace: ranges), npm publishes the tarball.
+      - run: npm install -g npm@^11.5.1
+      - run: mkdir -p "$RUNNER_TEMP/pack" && pnpm --filter @bodash-app/cli pack --pack-destination "$RUNNER_TEMP/pack"
+      - run: npm publish "$RUNNER_TEMP"/pack/*.tgz --access public --provenance
 
   github-release:
     needs: [manifest, npm]
