@@ -2,7 +2,7 @@
   "name": "@bodash/typescript-config",
   "version": "0.0.0",
   "private": true,
-  "license": "PROPRIETARY",
+  "license": "Apache-2.0",
   "publishConfig": {
     "access": "public"
   }

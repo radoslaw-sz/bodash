@@ -224,4 +224,4 @@ Not built yet, and not promised here as features:
 
 ## Contributing
 
-Connectors and blocks are the easiest contributions; each carries tests (`describeConnectorSources`, block snapshot tests). Run `pnpm lint typecheck test` before a PR.
+Connectors and blocks are the easiest contributions; each carries tests (`describeConnectorSources`, block snapshot tests). Run `pnpm lint && pnpm typecheck && pnpm test` before a PR.

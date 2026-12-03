@@ -1,7 +1,7 @@
 # Deploying BoDash
 
 The official way to run the Portal is the container image
-(`ghcr.io/<org>/bodash`) with Postgres. The container is stateless: views,
+(`ghcr.io/radoslaw-sz/bodash`) with Postgres. The container is stateless: views,
 dashboards, scans, tokens and encrypted credentials all live in the database.
 (`pnpm dev` from a checkout keeps working for development, with files in
 `.bodash/` and no auth.)
