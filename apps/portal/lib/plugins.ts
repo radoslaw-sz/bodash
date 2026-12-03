@@ -3,6 +3,7 @@ import { builtinBlocks, type BlockDefinition } from "@bodash/ui-blocks"
 import { githubConnector } from "@bodash/connector-github"
 import { vercelConnector } from "@bodash/connector-vercel"
 import { sentryConnector } from "@bodash/connector-sentry"
+import { awsConnector } from "@bodash/connector-aws"
 import { supabaseConnector } from "@bodash/connector-supabase"
 import { loadedExtensions } from "./extensions.gen"
 
@@ -10,7 +11,7 @@ import { loadedExtensions } from "./extensions.gen"
  * The single place where plugins are wired into the Portal.
  * Adding a connector = add a package under packages/connectors and register it here.
  */
-export const connectors = new Registry<Connector>("connector").register(githubConnector, vercelConnector, supabaseConnector, sentryConnector)
+export const connectors = new Registry<Connector>("connector").register(githubConnector, vercelConnector, supabaseConnector, sentryConnector, awsConnector)
 
 export const blocks = new Registry<BlockDefinition>("block").register(...builtinBlocks)
 

@@ -20,6 +20,7 @@
     "@bodash/connector-supabase": "workspace:*",
     "@bodash/connector-vercel": "workspace:*",
     "@bodash/connector-sentry": "workspace:*",
+    "@bodash/connector-aws": "workspace:*",
     "@bodash/core": "workspace:*",
     "@bodash/sandbox": "workspace:*",
     "@bodash/store-postgres": "workspace:*",

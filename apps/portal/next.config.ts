@@ -27,6 +27,7 @@ const nextConfig: NextConfig = {
     "@bodash/connector-github",
     "@bodash/connector-vercel",
     "@bodash/connector-sentry",
+    "@bodash/connector-aws",
     "@bodash/connector-supabase",
   ],
   // The sandbox block compiler runs esbuild's native binary.
