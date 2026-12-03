@@ -1,0 +1,23 @@
+{
+  "name": "@bodash/connector-gitlab",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@bodash/core": "workspace:*",
+    "@bodash/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@bodash/typescript-config": "workspace:*",
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4.1.12"
+  }
+}

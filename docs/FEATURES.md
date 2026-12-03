@@ -7,8 +7,11 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | Repo discovery (`scan-repo`, live progress, `submit_scan_result`, proposals → `build-connector`) | stable | `core/prompts`, `/api/scan*`, plugin skill `bodash-scan`, `bodash scan` |
 | GitHub: commits, pull-requests (+checks), workflow-runs; native dimension `workflow` | stable | `packages/connectors/github` |
 | Vercel: projects, deployments; native dimension `target` | stable | `packages/connectors/vercel` |
-| AWS, GCP, Azure, GitLab, Snyk, Dependabot, Jira | planned | none |
-| Entity kinds: commit, pull-request, pipeline-run, deployment, project; `issue`, `error` (grouped errors), `monitor` (uptime / health / cron checks) have no built-in connector yet | stable (schemas) | `core/entities.ts` |
+| GitLab (gitlab.com or self-managed): commits, merge-requests (+pipeline status), pipelines, deployments | beta (not run against a live GitLab) | `packages/connectors/gitlab` |
+| Sentry: errors (grouped issues), projects; native dimension `environment` | beta (not run against a live Sentry) | `packages/connectors/sentry` |
+| AWS: CodePipeline runs, ECS deployments, CloudWatch alarms (own SigV4; one account + region per connection) | beta (not run against a live AWS account; CloudWatch's Query protocol is not in AWS's docs as read) | `packages/connectors/aws` |
+| GCP, Azure, Snyk, Dependabot, Jira | planned | none |
+| Entity kinds: commit, pull-request, pipeline-run, deployment, project; `error` (Sentry) and `monitor` (AWS alarms) have a built-in connector; `issue` has none yet | stable (schemas) | `core/entities.ts` |
 | ViewSpec, range, transform, derived shape, `checkWidget` | stable | `core/view.ts`, `transform.ts` |
 | Blocks: table, list, grouped-list, timeline, stat, stat-row, chart, note, commit-heatmap, ref-graph, sandbox | stable | `packages/ui-blocks` |
 | Sandbox blocks (iframe, CSP, versioned, `portal.query` for own inputs) | stable | `packages/sandbox` |
