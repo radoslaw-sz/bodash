@@ -1,9 +1,8 @@
 /**
- * Where `ee/` (and later any extension) plugs into the Portal without core
- * importing it. Core defines the point and consults it; whatever is
- * registered is empty in the open-source build. Add a point when the first
- * feature needs it, not before (notifiers and state history will come with
- * the features that use them).
+ * Where an extension plugs into the Portal without core importing it. Core
+ * defines the point and consults it; nothing is registered by default. Add a
+ * point when the first feature needs it, not before (notifiers and state
+ * history will come with the features that use them).
  */
 
 export interface AuthRequest {

@@ -1,5 +1,5 @@
 import { API_VERSION } from "@bodash/core"
-import { getLicense, keyringFromEnv } from "@bodash/core/server"
+import { keyringFromEnv } from "@bodash/core/server"
 import { createPostgresConnectionStore, MIGRATIONS } from "@bodash/store-postgres"
 import { authorize, requestInfo } from "@/lib/auth"
 import { getDb } from "@/lib/db"
@@ -8,20 +8,6 @@ import { startupState } from "@/lib/startup-state"
 import { APP_VERSION } from "@/lib/version"
 
 export const dynamic = "force-dynamic"
-
-/** Who the licence is for and until when: never the key. */
-function licenseSummary() {
-  const l = getLicense()
-  if (l.status === "none") return undefined
-  if (l.status === "invalid") return { status: l.status, reason: l.reason }
-  return {
-    status: l.status,
-    customer: l.payload.customer,
-    features: l.payload.features,
-    expires: new Date(l.payload.exp * 1000).toISOString().slice(0, 10),
-    ...(l.status === "grace" ? { readOnlyInDays: l.readOnlyInDays } : {}),
-  }
-}
 
 /**
  * Liveness for orchestrators: 200 `{ status: "ok" }`, or 503 when the
@@ -60,7 +46,6 @@ export async function GET(req: Request) {
       migrations: db ? { applied: migrated, expected: MIGRATIONS.length } : undefined,
       encryption: ring ? { currentKey: ring.currentId, recordsPerKey: keys } : undefined,
       extensions: extensionReport.length ? extensionReport : undefined,
-      license: licenseSummary(),
       errors,
       notes,
     },

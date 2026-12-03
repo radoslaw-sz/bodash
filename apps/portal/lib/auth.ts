@@ -57,7 +57,7 @@ export interface RequestInfo {
   pathname: string
   cookie?: string
   authorization?: string | null
-  /** All request headers, for auth providers from `ee/` (SSO). */
+  /** All request headers, for registered auth providers (e.g. SSO). */
   headers?: Headers
 }
 
@@ -75,7 +75,7 @@ export async function authorize(req: RequestInfo): Promise<Decision> {
     if (!scopeAllows(token.scopes, needed)) return { ok: false, status: 403, message: `This token lacks the "${needed}" scope` }
     return { ok: true, via: "token", scopes: token.scopes }
   }
-  // An extra way to sign in (SSO from ee/), if one is registered: it brings its own scopes.
+  // An extra way to sign in (e.g. SSO), if one is registered: it brings its own scopes.
   const who = req.headers ? await authenticateWithProviders({ method: req.method, pathname: req.pathname, headers: req.headers }) : null
   if (who) {
     const needed = req.pathname.startsWith("/api/") ? requiredScope(req.method, req.pathname) : "admin"

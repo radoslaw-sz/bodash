@@ -9,7 +9,6 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { FirstRun } from "@/components/first-run"
 import { ThemeProvider } from "@/components/theme-provider"
 import { appearanceClass } from "@/lib/appearance"
-import { getLicense, licenseNotice } from "@bodash/core/server"
 import { isDemo } from "@/lib/demo"
 import { store } from "@/lib/gateway"
 
@@ -47,10 +46,6 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                       Public demo · sample data for acme/storefront · read-only
                     </p>
                   )}
-                  {(() => {
-                    const notice = licenseNotice(getLicense())
-                    return notice ? <p role="status" className="border-b bg-destructive/10 px-6 py-2 text-sm">{notice}</p> : null
-                  })()}
                   {children}
                 </SidebarInset>
               </SidebarProvider>
