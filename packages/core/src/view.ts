@@ -49,7 +49,7 @@ export const WidgetSchema = z.object({
   origin: z
     .object({ blockId: z.string(), version: z.number().int().min(1) })
     .optional()
-    .describe("Set by the Portal: the sandbox block version this widget was promoted from. Keep it as is."),
+    .describe("Set by BoDash: the sandbox block version this widget was promoted from. Keep it as is."),
 })
 
 export const CardSizeSchema = z.object({
@@ -83,7 +83,7 @@ export const ViewSpecSchema = z.object({
   title: z.string().min(1),
   description: z.string().optional(),
   scope: ScopeSchema.optional().describe("Default scope for the widgets' data sources, per dimension (e.g. { repo: [...] }); omitted = everything"),
-  templateId: z.string().optional().describe("Template this view was created from (set by the Portal)"),
+  templateId: z.string().optional().describe("Template this view was created from (set by BoDash)"),
   widgets: z.array(WidgetSchema),
   cards: z
     .array(ViewCardSchema)

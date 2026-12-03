@@ -38,7 +38,7 @@ export const EvidenceSchema = z.object({
 
 export const DetectedIntegrationSchema = z.object({
   connector: connectorId.describe(
-    "Connector id. Use the catalog id when the Portal supports it; otherwise a short lowercase id such as 'aws', 'sentry', 'jira'.",
+    "Connector id. Use the catalog id when BoDash supports it; otherwise a short lowercase id such as 'aws', 'sentry', 'jira'.",
   ),
   category: IntegrationCategorySchema,
   confidence: z.enum(["high", "medium", "low"]),
@@ -90,7 +90,7 @@ export const ConnectorProposalSchema = z.object({
   description: z.string().describe("What the connector would show in BoDash and why it is useful for this repo"),
   docsUrl: z.string().optional().describe("Official API docs URL"),
   credentialsUrl: z.string().optional().describe("Where the user creates a token"),
-  credentials: z.array(ProposedCredentialSchema).describe("Fields the user would fill in the Portal form (descriptions only)"),
+  credentials: z.array(ProposedCredentialSchema).describe("Fields the user would fill in the BoDash form (descriptions only)"),
   resources: z.array(ProposedResourceSchema).min(1),
 })
 
@@ -106,16 +106,16 @@ export const ScanResultSchema = z.object({
     name: z.string().describe("Human-readable name, e.g. 'acme/storefront'"),
     remotes: z.array(z.object({ name: z.string(), url: z.string() })).default([]),
     defaultBranch: z.string().optional(),
-    headSha: z.string().optional().describe("Output of `git rev-parse HEAD` — lets the Portal flag the scan as stale once the repo moves on"),
+    headSha: z.string().optional().describe("Output of `git rev-parse HEAD` — lets BoDash flag the scan as stale once the repo moves on"),
   }),
   apps: z.array(DetectedAppSchema).default([]),
   integrations: z.array(DetectedIntegrationSchema).default([]),
   proposals: z
     .array(ConnectorProposalSchema)
     .default([])
-    .describe("One proposal per detected integration that has NO connector in the Portal catalog yet"),
+    .describe("One proposal per detected integration that has NO connector in the BoDash catalog yet"),
   notes: z.array(z.string()).default([]).describe("Anything else worth knowing (monorepo tool, unusual setup, uncertainties)"),
-  scannedAt: z.string().optional().describe("Leave empty — set by the Portal"),
+  scannedAt: z.string().optional().describe("Leave empty — set by BoDash"),
 })
 
 export type IntegrationCategory = z.infer<typeof IntegrationCategorySchema>
@@ -172,7 +172,7 @@ export function checkScan(scan: ScanResult, knownConnectorIds: Iterable<string>)
 
   const checkValue = (where: string, value: string) => {
     const reason = looksLikeSecret(value)
-    if (reason) errors.push(`${where}: looks like a secret (${reason}). Remove it — secrets are entered by the user in the Portal, never sent by the agent.`)
+    if (reason) errors.push(`${where}: looks like a secret (${reason}). Remove it — secrets are entered by the user in BoDash, never sent by the agent.`)
   }
   scan.repo.remotes.forEach((r, i) => checkValue(`repo.remotes.${i}.url`, r.url))
   scan.integrations.forEach((integ, i) => {
@@ -189,13 +189,13 @@ export function checkScan(scan: ScanResult, knownConnectorIds: Iterable<string>)
     seen.add(integ.connector)
   })
   scan.proposals.forEach((p, i) => {
-    if (known.has(p.id)) errors.push(`proposals.${i}: connector "${p.id}" already exists in the Portal — remove the proposal and keep only the integration.`)
+    if (known.has(p.id)) errors.push(`proposals.${i}: connector "${p.id}" already exists in BoDash — remove the proposal and keep only the integration.`)
     if (!detected.has(p.id)) warnings.push(`proposals.${i}: "${p.id}" has no matching entry in integrations.`)
   })
   const proposed = new Set(scan.proposals.map((p) => p.id))
   for (const integ of scan.integrations) {
     if (!known.has(integ.connector) && !proposed.has(integ.connector))
-      warnings.push(`integration "${integ.connector}" has no connector in the Portal and no proposal — consider adding one to proposals.`)
+      warnings.push(`integration "${integ.connector}" has no connector in BoDash and no proposal — consider adding one to proposals.`)
   }
   return { errors, warnings }
 }

@@ -41,7 +41,7 @@ export function ViewRequirements({ requirements }: { requirements: ViewRequireme
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-medium">Showing sample data — {names} {missing.length === 1 ? "is" : "are"} not connected</p>
           <p className="text-muted-foreground">
-            Connect now or any time later; the view switches to live data as soon as credentials are saved. Credentials stay in the Portal — never sent to the AI.
+            Connect now or any time later; the view switches to live data as soon as credentials are saved. Credentials stay in BoDash — never sent to the AI.
           </p>
         </div>
         <RequirementChips requirements={requirements} />

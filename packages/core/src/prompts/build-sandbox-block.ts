@@ -69,7 +69,7 @@ export default function CommitHeatmap({ props, inputs }: BlockProps<{ timeField?
 
 export const buildSandboxBlock: PromptDefinition = {
   name: "build-sandbox-block",
-  description: "Write a custom block (React code) that the Portal compiles and renders in an isolated frame — for views no catalog block can show (heatmaps, graphs, joins across sources). No repository or PR needed.",
+  description: "Write a custom block (React code) that BoDash compiles and renders in an isolated frame — for views no catalog block can show (heatmaps, graphs, joins across sources). No repository or PR needed.",
   args: [
     { name: "id", description: "Block id, kebab-case, e.g. 'commit-heatmap' (an existing id adds a version)" },
     { name: "purpose", description: "What it should show, e.g. 'commits per weekday × hour'" },
@@ -96,7 +96,7 @@ A TSX module with \`export default function Block({ props, inputs, theme })\`:
 Imports — only these (anything else fails to compile):
 ${SANDBOX_ALLOWED_IMPORTS.map((m) => `\`${m}\``).join(", ")}
 - \`@bodash/sandbox\`: \`usePortal()\`, \`timeAgo(iso)\`, \`duration(sec)\`, \`formatNumber(n)\`, \`formatDate(iso)\`, \`tones\` (neutral/success/danger/warning/info → CSS colours), \`chartColor(i)\`, types \`BlockProps<P>\`, \`Input\`, \`Range\`.
-- \`@bodash/ui/components/*\`: the Portal's shadcn components (Card…, Badge, Table…, Tooltip + TooltipProvider, Tabs, Progress, ScrollArea, Separator, Skeleton, Avatar, chart: ChartContainer / ChartTooltip / ChartLegend with \`ChartConfig\`); \`@bodash/ui/lib/utils\` → \`cn\`.
+- \`@bodash/ui/components/*\`: BoDash's shadcn components (Card…, Badge, Table…, Tooltip + TooltipProvider, Tabs, Progress, ScrollArea, Separator, Skeleton, Avatar, chart: ChartContainer / ChartTooltip / ChartLegend with \`ChartConfig\`); \`@bodash/ui/lib/utils\` → \`cn\`.
 - \`recharts\` 3 for anything chart-like (\`isAnimationActive={false}\`).
 
 Styling: Tailwind classes (compiled when you save, arbitrary values like \`grid-cols-[2.5rem_repeat(24,minmax(0,1fr))]\` work) with the theme tokens: \`bg-card\`, \`bg-muted\`, \`text-muted-foreground\`, \`border-border\`, \`text-success\` / \`text-destructive\` / \`text-warning\` / \`text-info\`, \`bg-chart-1\`…\`5\`; in inline styles \`var(--chart-1)\`, \`var(--success)\`, \`var(--muted)\`. The frame is transparent inside the widget's card; its height follows the content.

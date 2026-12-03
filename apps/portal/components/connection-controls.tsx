@@ -34,7 +34,7 @@ export function RemoveConnectionButton({ id, label, fallback, repos }: { id: str
         <AlertDialogHeader>
           <AlertDialogTitle>Remove the account “{label}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            Its credentials are deleted from the Portal.{" "}
+            Its credentials are deleted from BoDash.{" "}
             {fallback
               ? `${repos ? `${repos} ${repos === 1 ? "repository reads" : "repositories read"} through it and will switch to ${fallback}. ` : ""}Views narrowed to this account will show an error until you change their scope.`
               : "It is the integration's only account — views fall back to sample data."}

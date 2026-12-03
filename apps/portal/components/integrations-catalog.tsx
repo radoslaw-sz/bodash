@@ -105,7 +105,7 @@ export async function IntegrationsCatalog({ mode }: { mode: CatalogMode }) {
         title={mode === "all" ? "Browse integrations" : "Integrations"}
         description={
           mode === "all"
-            ? "Every integration the Portal knows, best matches for your repositories first. Connecting one creates a Connection (credentials + capabilities) shared by all repositories."
+            ? "Every integration BoDash knows, best matches for your repositories first. Connecting one creates a Connection (credentials + capabilities) shared by all repositories."
             : "Integrations you have connected and the ones your repositories suggest."
         }
         actions={
@@ -130,7 +130,7 @@ export async function IntegrationsCatalog({ mode }: { mode: CatalogMode }) {
         {mode === "all" ? (
           <>
             <Section mode={mode} title="Matches your repositories" hint="Found by repository scans — connected first, then by confidence." items={matched} />
-            <Section mode={mode} title="More integrations" hint="Available in the Portal, not found in any scanned repository." items={others} />
+            <Section mode={mode} title="More integrations" hint="Available in BoDash, not found in any scanned repository." items={others} />
           </>
         ) : (
           <>

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@bodash/connector-github": "workspace:*",
+    "@bodash/connector-supabase": "workspace:*",
     "@bodash/connector-vercel": "workspace:*",
     "@bodash/core": "workspace:*",
     "@bodash/sandbox": "workspace:*",

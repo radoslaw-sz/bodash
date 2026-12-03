@@ -41,7 +41,7 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: {
     }
     if (res.status === 401 && !res.redirected) {
       throw new PortalError(
-        opts.token ? "BoDash rejected the token (invalid or revoked). Create a new one in the Portal › Tokens." : "BoDash needs an API token: create one in the Portal › Tokens and set BODASH_TOKEN.",
+        opts.token ? "BoDash rejected the token (invalid or revoked). Create a new one in BoDash › Tokens." : "BoDash needs an API token: create one in BoDash › Tokens and set BODASH_TOKEN.",
         401,
         null,
       )
@@ -74,8 +74,8 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: {
       if (!res.ok || typeof theirs !== "number" || theirs === API_VERSION) return
       throw new PortalError(
         theirs > API_VERSION
-          ? `This client is older than the Portal (API ${API_VERSION} vs ${theirs}). Use the newest client: \`npx bodash@latest\`.`
-          : `This client is newer than the Portal (API ${API_VERSION} vs ${theirs}). Upgrade the instance (\`bodash upgrade\`) or pin the client to the instance's version: \`npx bodash@<version>\`.`,
+          ? `This client is older than BoDash (API ${API_VERSION} vs ${theirs}). Use the newest client: \`npx bodash@latest\`.`
+          : `This client is newer than BoDash (API ${API_VERSION} vs ${theirs}). Upgrade the instance (\`bodash upgrade\`) or pin the client to the instance's version: \`npx bodash@<version>\`.`,
         0,
         null,
       )

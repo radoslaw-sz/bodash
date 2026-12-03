@@ -26,6 +26,7 @@ const nextConfig: NextConfig = {
     "@bodash/store-postgres",
     "@bodash/connector-github",
     "@bodash/connector-vercel",
+    "@bodash/connector-supabase",
   ],
   // The sandbox block compiler runs esbuild's native binary.
   serverExternalPackages: ["esbuild"],

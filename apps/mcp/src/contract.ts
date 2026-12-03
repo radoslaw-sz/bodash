@@ -51,9 +51,9 @@ export function buildContract(remote: CatalogContract | undefined): ContractSche
   const src = live ?? built
   let warning: string | undefined
   if (!live)
-    warning = "The Portal was not reachable when this MCP server started, so it uses its built-in view schema, which may be older than the Portal's. Unknown fields still pass through; reconnect the MCP server once the Portal runs."
+    warning = "BoDash was not reachable when this MCP server started, so it uses its built-in view schema, which may be older than BoDash's. Unknown fields still pass through; reconnect the MCP server once BoDash runs."
   else if (remote?.schemaHash && remote.schemaHash !== built.schemaHash)
-    warning = `This MCP server was built for view schema ${built.schemaHash}, the Portal${remote.version ? ` ${remote.version}` : ""} has ${remote.schemaHash}. Tool schemas come from the Portal, so this works; update the BoDash plugin to match.`
+    warning = `This MCP server was built for view schema ${built.schemaHash}, BoDash${remote.version ? ` ${remote.version}` : ""} has ${remote.schemaHash}. Tool schemas come from BoDash, so this works; update the BoDash plugin to match.`
   return {
     viewSpec: zodFromJson(src.viewSpec),
     viewSpecUpdate: zodFromJson(withoutId(src.viewSpec)),

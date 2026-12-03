@@ -34,7 +34,7 @@ export default async function PromotionPage(props: { params: Promise<{ id: strin
                 v{p.version} · {p.example}
               </h2>
               {p.missing ? (
-                <p className="text-sm text-destructive">Version {p.version} of &quot;{found.from}&quot; is not in this Portal&apos;s store.</p>
+                <p className="text-sm text-destructive">Version {p.version} of &quot;{found.from}&quot; is not in this instance&apos;s store.</p>
               ) : (
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid grid-cols-12 gap-3" data-side="sandbox">

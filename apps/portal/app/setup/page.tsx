@@ -55,7 +55,7 @@ export default async function SetupPage() {
 
   return (
     <>
-      <PageHeader title="Setup" description="What the Portal knows about your work: scanned repositories, connections and views." />
+      <PageHeader title="Setup" description="What BoDash knows about your work: scanned repositories, connections and views." />
       <div className="space-y-6 p-6">
         <div className="grid gap-4 lg:grid-cols-3">
           <SummaryCard icon={<FolderGit2 className="size-4" />} title="Repositories" count={repos.length} href="/repositories">
@@ -144,10 +144,10 @@ export default async function SetupPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Bot className="size-4" /> Talk to the Portal from your AI agent
+              <Bot className="size-4" /> Talk to BoDash from your AI agent
             </CardTitle>
             <CardDescription>
-              The Portal has no AI inside. Any agent that speaks MCP — Claude Code, Cursor, the Claude Code plugin or the{" "}
+              BoDash has no AI inside. Any agent that speaks MCP — Claude Code, Cursor, the Claude Code plugin or the{" "}
               <code>bodash</code> CLI — can scan repositories, read the catalog of connectors &amp; blocks and create views.
             </CardDescription>
           </CardHeader>

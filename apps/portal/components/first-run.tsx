@@ -18,7 +18,7 @@ export async function FirstRun() {
             <div className="flex items-center gap-1">
               <ThemeToggle />
               <form action={skipOnboarding}>
-                <Button type="submit" size="sm" variant="ghost" className="text-muted-foreground" title="Open the Portal now — add repositories and integrations later">
+                <Button type="submit" size="sm" variant="ghost" className="text-muted-foreground" title="Open BoDash now — add repositories and integrations later">
                   Skip for now
                 </Button>
               </form>
@@ -26,7 +26,7 @@ export async function FirstRun() {
           </div>
           <h1 className="text-3xl font-semibold tracking-tight">Welcome to BoDash</h1>
           <p className="max-w-2xl text-muted-foreground">
-            The Portal has no AI inside — discovery is done by your AI agent. Scan a repository with one of the options
+            BoDash has no AI inside — discovery is done by your AI agent. Scan a repository with one of the options
             below; the dashboard unlocks as soon as the first scan result arrives — or skip and set things up later.
           </p>
         </div>

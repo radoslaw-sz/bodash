@@ -163,7 +163,7 @@ async function scan() {
   const res = await portal.post<SubmitScanResponse>("/api/scan", result)
   const body = res.body
   if (!body.ok) {
-    log("✗ Portal rejected the scan:")
+    log("✗ BoDash rejected the scan:")
     for (const e of body.errors) log(`  - ${e}`)
     process.stdout.write(JSON.stringify(result, null, 2) + "\n")
     process.exitCode = 2

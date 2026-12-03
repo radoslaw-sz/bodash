@@ -141,7 +141,7 @@ const VIEW_OUTLINE = `## ViewSpec (outline; the \`create_view\` tool carries the
 \`\`\``
 
 const DATA_RULES = `## Shaping data (range, transform)
-A widget's \`source\` can narrow and reshape its data before the block renders it — the Portal runs this server side on every open, so the view stays live. Never put data into a spec, only the recipe.
+A widget's \`source\` can narrow and reshape its data before the block renders it — BoDash runs this server side on every open, so the view stays live. Never put data into a spec, only the recipe.
 - \`range\`: time window on one date field — \`{ "last": "30d" }\` (whole days incl. today) or \`{ "since": "-7d", "until": "now" }\`; \`field\` picks the date field (default: the one marked "range default" below, e.g. \`{ "field": "updatedAt", "last": "7d" }\` = PRs active this week). \`where\` bounds on that field narrow what is fetched too (createdAt lt '-3d' → only PRs older than 3 days are paged, oldest first). Connectors page through everything (capped; the widget then warns "truncated") when the result depends on it: a range, a where bound on the range field, or groupBy / aggregate. Otherwise (no range, or only plain filters like status in [failure]) the newest page (~30 items) is read and counts show "N+". **If the user wants the complete result of a filter (all failed runs, every PR with failing checks), add a range** (e.g. \`{ "last": "7d" }\`) — without one the filter only sees the newest items. Prefer short ranges — every page costs API quota.
 - \`transform\` (closed set, all optional): \`where\` (all must hold; ops eq, ne, in, nin, lt, lte, gt, gte, contains; date values ISO or relative '-3d'), \`groupBy\` ({ field, bucket: hour|day|week|month for date fields }), \`aggregate\` ([{ op: count|sum|avg|min|max, field (not for count), where (optional, per metric), as }]), \`sort\` ('-field' = descending), \`limit\`.
 - The data **shape** follows from the transform: no groupBy → **list** (entities); groupBy + aggregate → **series** (rows \`{ bucket, <as>: number }\`; empty time buckets inside the range are 0); groupBy alone → grouped (no block renders it yet). A block's \`shapes\` must include it.
@@ -170,7 +170,7 @@ const CATEGORY_GUIDE: Record<(typeof INTEGRATION_CATEGORIES)[number], string> = 
 
 const scanRepo: PromptDefinition = {
   name: "scan-repo",
-  description: "Scan the current repository (discovery): apps, deploy targets and integrations; propose connectors the Portal does not have yet.",
+  description: "Scan the current repository (discovery): apps, deploy targets and integrations; propose connectors BoDash does not have yet.",
   args: [{ name: "output", description: "'mcp' (default): submit via the submit_scan_result tool; 'stdout': reply with the JSON only (headless CLI)." }],
   render: ({ catalog, args }) => {
     const stdout = args.output === "stdout"
@@ -195,18 +195,18 @@ ${INTEGRATION_CATEGORIES.map((c) => `   - \`${c}\`: ${CATEGORY_GUIDE[c]}`).join(
 6. **Proposals**: for every integration whose id is NOT in the list of supported connectors below, add a \`proposals\` entry describing the connector BoDash should get: credentials the user would need (field descriptions only), resources with the entity kind they map to (existing kinds: ${ENTITY_KINDS.join(", ")}), official docs URL. Do not add proposals for supported connectors.
 
 ## Progress reporting (live)
-The user watches the scan live in the Portal. If the tool \`report_scan_progress\` is available:
+The user watches the scan live in BoDash. If the tool \`report_scan_progress\` is available:
 - Call it **immediately when a step finishes, before you start reading files for the next step** — one call per step, never batched or saved for the end, never in parallel with other calls. Reporting all steps at the end defeats the purpose.
 - \`step\`: \`repo\` (step 1) → \`apps\` (2) → \`deploy\` (3) → \`integrations\` (4–5) → \`proposals\` (6); \`repoId\` = the \`repo.id\` from step 1 (same in every call and in the final result).
 - \`message\`: one sentence; \`findings\`: what this step found, e.g. \`{ "kind": "app", "label": "apps/web", "detail": "Next.js" }\`, \`{ "kind": "integration", "label": "vercel", "detail": ".vercel/project.json" }\`.
 - Names and paths only, never secret values. If you have to abort, call it once more with \`error\` set.
 If the tool is not available, skip this section.
 
-## Connectors the Portal supports (use exactly these ids)
+## Connectors BoDash supports (use exactly these ids)
 ${json(hints)}
 
 ## Rules
-- NEVER include secrets, tokens, passwords, private keys or full connection strings anywhere — the Portal rejects results that look like secrets.
+- NEVER include secrets, tokens, passwords, private keys or full connection strings anywhere — BoDash rejects results that look like secrets.
 - One entry per integration id; merge evidence from multiple apps (list them in \`appPaths\`).
 - Prefer fewer, well-evidenced integrations over guesses. Put uncertainties in \`notes\`.
 
@@ -217,7 +217,7 @@ ${
   stdout
     ? "Reply with the JSON object only (no prose, no code fence)."
     : `Call the MCP tool \`submit_scan_result\` with \`{ "result": <the object> }\`. If it returns errors, fix them and submit again.
-Then tell the user, briefly: which integrations are available in the Portal, which were proposed as new connectors, and that credentials are entered in the Portal (tool \`request_credentials\`), never in the chat.`
+Then tell the user, briefly: which integrations are available in BoDash, which were proposed as new connectors, and that credentials are entered in BoDash (tool \`request_credentials\`), never in the chat.`
 }`
   },
 }
@@ -238,7 +238,7 @@ const SCOPE_RULES = `## Scope (what a widget reads from)
 - \`scope\` on the view is the default: each dimension a widget sets replaces the view's for that dimension; a dimension set nowhere = \`"*"\`.
 - Native dimensions \`<connector>:<name>\` come from a connector's \`dimensions\` in the catalog (e.g. \`vercel:target\`: production / preview, \`github:workflow\`: workflow files like \`ci.yml\`). They filter only that connector's resources that take the matching param; other widgets ignore them (and say so). Prefer them over hard-coding the same filter in \`params\`.
 - A view may mix repositories (e.g. "open PRs across all repos" next to "deployments of the storefront") — pick the scope per widget.
-- Leave repo / project params OUT of widget sources: the Portal fills them per repository through each connector. Filters (branch, state, environment) go into params.
+- Leave repo / project params OUT of widget sources: BoDash fills them per repository through each connector. Filters (branch, state, environment) go into params.
 - \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.`
 
 const CARD_RULES = `## Cards (short versions on the main dashboard)
@@ -350,7 +350,7 @@ const buildConnector: PromptDefinition = {
   render: ({ discovery, catalog, args }) => {
     const id = args.id ?? ""
     const entry = discovery.connectors.find((c) => c.id === id)
-    if (catalog.connectors.some((c) => c.id === id)) return `Connector "${id}" already exists in the Portal — nothing to build.`
+    if (catalog.connectors.some((c) => c.id === id)) return `Connector "${id}" already exists in BoDash — nothing to build.`
     if (!entry?.proposal) {
       const proposed = discovery.connectors.filter((c) => c.proposal).map((c) => c.id)
       return `No proposal for connector "${id}". Proposed connectors: ${proposed.length ? proposed.join(", ") : "none — run the scan-repo prompt first"}.`
@@ -379,7 +379,7 @@ ${json(entry.usages.map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers:
    - \`fetch\` calls the real API from \`src/live.ts\` when \`ctx.mode === "live"\` (credentials saved) and serves mocks otherwise; API docs: (${entry.proposal.docsUrl ?? "see docs"}). Fetch one page per call and return \`{ data, truncated }\` — \`truncated: true\` when the API announces more (next link / cursor), so stat cards show "30+" instead of a wrong count. Make every HTTP call through \`ctx.http\` (not the global \`fetch\`) — it shares a cache per connection, revalidates with ETag, rate-limits and enforces the widget's request budget; never swallow a \`QueryBudgetError\` (\`isQueryBudgetError\`). Per-item detail requests (N+1) only for the first \`ctx.hint.limit\` items.
 3. Register it: \`apps/portal/lib/plugins.ts\`, \`transpilePackages\` in \`apps/portal/next.config.ts\`, dependency in \`apps/portal/package.json\`, then \`pnpm install\`.
 4. Run \`pnpm typecheck\` and fix errors.
-5. Tell the user the connector now shows as "available" in the Portal (Integrations, and the repository on Repositories) and they can enter credentials there.`
+5. Tell the user the connector now shows as "available" in BoDash (Integrations, and the repository on Repositories) and they can enter credentials there.`
   },
 }
 

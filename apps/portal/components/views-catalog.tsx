@@ -96,7 +96,7 @@ export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
         title={mode === "all" ? "Browse views" : "Views"}
         description={
           mode === "all"
-            ? "Every view template the Portal has, grouped by integration — best matches for your repositories first. Preview any of them (sample data until its integration is connected) and add it to your dashboard."
+            ? "Every view template BoDash has, grouped by integration — best matches for your repositories first. Preview any of them (sample data until its integration is connected) and add it to your dashboard."
             : "Views suggested for your repositories and connected integrations — the ones already added show “Added”."
         }
         actions={

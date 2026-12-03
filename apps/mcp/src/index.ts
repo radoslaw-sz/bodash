@@ -43,10 +43,10 @@ const server = new McpServer(
   { name: "bodash", version: "0.0.1" },
   {
     instructions:
-      "BoDash is a developer dashboard configured by you. It never runs AI itself. " +
+      `BoDash (${PORTAL}) is a developer dashboard configured by you. It never runs AI itself. ` +
       "Discovery/onboarding: get_prompt('scan-repo') → follow it, calling report_scan_progress after each step → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
-      "Connectors the Portal does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the bodash repo. " +
-      "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; leave repo/project params out, the Portal fills them per repository. " +
+      "Connectors BoDash does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the bodash repo. " +
+      "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; leave repo/project params out, BoDash fills them per repository. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
       "What no catalog block can show (heatmaps, graphs, joins of sources): a sandbox block — get_prompt('build-sandbox-block') → save_sandbox_block → a widget with block 'sandbox'. " +
       "Every view has one or more short versions (`cards[]`, each 1–3 compact widgets) shown on the main dashboard at / — put one there with update_dashboard (pin + card), arrange cards with update_dashboard (layout). " +
@@ -144,7 +144,7 @@ server.registerTool(
   {
     title: "Report scan progress (discovery)",
     description:
-      "While running the scan-repo task, report each finished step and what it found so the user sees live progress in the Portal. " +
+      "While running the scan-repo task, report each finished step and what it found so the user sees live progress in BoDash. " +
       "Call it right after each step finishes and BEFORE starting the next one (repo → apps → deploy → integrations → proposals) — never batch the calls at the end. submit_scan_result marks the scan as done. " +
       "Names and paths only — never secret values. Set `error` only if you abort the scan.",
     inputSchema: ScanProgressEventSchema.shape,
@@ -157,7 +157,7 @@ server.registerTool(
   {
     title: "Submit repository scan result (discovery)",
     description:
-      "Store the result of the scan-repo task in the Portal (upsert per repo.id). The Portal validates it and rejects anything that looks like a secret; on errors fix them and resubmit. Returns which connectors are available / proposed and next steps.",
+      "Store the result of the scan-repo task in BoDash (upsert per repo.id). BoDash validates it and rejects anything that looks like a secret; on errors fix them and resubmit. Returns which connectors are available / proposed and next steps.",
     inputSchema: { result: ScanResultSchema },
   },
   async ({ result }) => call(() => portal.post("/api/scan", result)),
@@ -184,7 +184,7 @@ server.registerTool(
   "request_credentials",
   {
     title: "Ask the user for connector credentials",
-    description: "Returns a Portal URL where the user enters credentials. Secrets must never be passed through the AI — do not ask the user to paste tokens into the chat.",
+    description: "Returns a BoDash URL where the user enters credentials. Secrets must never be passed through the AI — do not ask the user to paste tokens into the chat.",
     inputSchema: { connector: z.string().optional() },
   },
   async ({ connector }) =>
@@ -212,7 +212,7 @@ server.registerTool(
   "create_view",
   {
     title: "Create a view",
-    description: "Create a dashboard view. The Portal validates blocks, connectors, resources and props and returns errors to fix.",
+    description: "Create a dashboard view. BoDash validates blocks, connectors, resources and props and returns errors to fix.",
     inputSchema: { spec: contract.viewSpec },
   },
   async ({ spec }) => viewCall(() => portal.post("/api/views", spec)),

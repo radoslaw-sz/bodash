@@ -99,7 +99,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
         </ul>
       </Section>
 
-      <Section title="Connect" hint="Supported by the Portal — enter credentials to see live data. Credentials stay in the Portal, never in the chat." count={available.length}>
+      <Section title="Connect" hint="Supported by BoDash — enter credentials to see live data. Credentials stay in BoDash, never in the chat." count={available.length}>
         <div className="grid gap-3 sm:grid-cols-2">
           {available.map((c) => (
             <Card key={c.id} size="sm">
@@ -124,7 +124,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
         </div>
       </Section>
 
-      <Section title="New connectors proposed" hint="The Portal has no connector for these yet — the scan proposed one. Build it from the bodash repo with your AI agent." count={proposed.length}>
+      <Section title="New connectors proposed" hint="BoDash has no connector for these yet — the scan proposed one. Build it from the bodash repo with your AI agent." count={proposed.length}>
         <div className="space-y-3">
           {proposed.map((c) => {
             const p = c.proposal!

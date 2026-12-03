@@ -11,7 +11,7 @@ import type { PromptDefinition } from "./index"
 
 const json = (v: unknown) => "```json\n" + JSON.stringify(v, null, 2) + "\n```"
 
-const LINT = `Catalog blocks render on the Portal's server (env, files, credentials), so \`pnpm lint\` limits \`src/blocks/**\` (packages/ui-blocks/block-rules.js):
+const LINT = `Catalog blocks render on BoDash's server (env, files, credentials), so \`pnpm lint\` limits \`src/blocks/**\` (packages/ui-blocks/block-rules.js):
 - imports only: \`react\`, \`zod\`, \`recharts\`, \`@bodash/ui/components/<name>\`, \`@bodash/ui/lib/utils\`, **types** from \`@bodash/core\`, \`../define\`, \`../format\`, \`../formatters\`, \`../list-item\`, \`../fixtures\`, \`../use-input-query\`, and the block's own \`./<id>.block\` / \`./<id>-view\`;
 - never \`fetch\`, \`process\`, \`require\`, \`eval\`, \`Function\`, \`globalThis\`, \`window\`, \`document\`, storage, dynamic \`import()\`, \`import.meta\`, \`dangerouslySetInnerHTML\`. Re-reading data = \`useInputQuery\` only.`
 
@@ -35,7 +35,7 @@ The catalog block is the reviewed, tested version of the sandbox block. Widgets 
 
 4. **Write the code.** \`packages/ui-blocks/src/blocks/${id}.block.tsx\`: the manifest and a server \`Component\` that passes serializable props on. State, effects or event handlers (pickers, hover) go into \`src/blocks/${id}-view.tsx\` with \`"use client"\` — the pattern of \`chart.block.tsx\` + \`chart-view.tsx\`. Import only the component from the view file: on the server its other exports are client references (a constant used in the zod schema breaks it) — define constants in the \`.block.tsx\` and pass them as props. Keep the sandbox code's look: the same \`@bodash/ui\` components and Tailwind classes work here. Then \`promotedFrom: { blockId: "${id}", versions: [...] }\` in the manifest (the catalog id may equal the sandbox id).
 5. **Register and test** (§3 below). The tests also check promotions: examples accepted strictly, fields of every input, each sandbox version claimed by one block only.
-6. **Compare.** Run the Portal on this branch, open \`/catalog/${id}/promotion\` (sandbox frame left, catalog block right, same props and rows) and capture it: \`node apps/portal/scripts/promotion-shots.mjs ${id} --out promotion-shots\` (one PNG per version × example). Differences beyond pixels are bugs.
+6. **Compare.** Run BoDash (\`pnpm dev\`) on this branch, open \`/catalog/${id}/promotion\` (sandbox frame left, catalog block right, same props and rows) and capture it: \`node apps/portal/scripts/promotion-shots.mjs ${id} --out promotion-shots\` (one PNG per version × example). Differences beyond pixels are bugs.
 7. **Pull request** on branch \`block/${id}\` (\`gh pr create\`). The description has:
    - what it shows, \`promotedFrom\` versions, and the widgets that will switch (\`usedBy\`);
    - **What this code can do besides rendering**: state, effects, event handlers, \`useInputQuery\` calls (which input, which ranges) — or "nothing";
@@ -47,13 +47,13 @@ The catalog block is the reviewed, tested version of the sandbox block. Widgets 
 
 function newBlock(id: string) {
   return `## 2. Write the block
-If this block exists as a sandbox block (\`get_sandbox_block\` { id }), stop and run \`get_prompt('build-block', { id })\` again once the Portal lists it: that is a promotion, with its own steps.
+If this block exists as a sandbox block (\`get_sandbox_block\` { id }), stop and run \`get_prompt('build-block', { id })\` again once BoDash lists it: that is a promotion, with its own steps.
 
 Create \`packages/ui-blocks/src/blocks/${id}.block.tsx\` with \`export default defineBlock({ manifest, Component })\` (see \`table.block.tsx\`, \`list.block.tsx\`, \`stat-row.block.tsx\`):
 - \`manifest.id\` = "${id}", \`title\`, and a \`description\` written for an AI choosing blocks: when to use it, which transform/shape it needs, what not to use it for.
 - \`shapes\`: the data shapes it renders (list | grouped | series); \`accepts\`: entity kinds for lists, or "any". More than one source: \`inputs\` ({ main, <name> } with shapes; widgets then add \`sources.<name>\`).
 - \`props\`: a zod object; describe every prop (\`.describe()\`), give defaults. Reference data fields by name (strings), never hard-code entity fields.
-- \`fieldRefs(props)\`: every field name the props point at — the Portal validates them against the source's output.
+- \`fieldRefs(props)\`: every field name the props point at — BoDash validates them against the source's output.
 - \`examples\`: at least one { name, props, shape?, rows } with small data from \`src/fixtures.ts\` (add fixtures there if needed).
 - \`Component\` gets { rows, data, shape, props, truncated }: render only. Charts or state: a "use client" file like \`chart-view.tsx\`. Use \`@bodash/ui\` components, theme tokens and the formatters (\`FormattedValue\`, \`formatText\`, tones in \`formatters.tsx\`).
 - PR (§4): what it shows, an example widget spec, a screenshot, what the code can do besides rendering, its imports.`

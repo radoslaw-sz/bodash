@@ -14,7 +14,7 @@ const STYLES: Record<BadgeStatus, { label: string; title: string; className: str
   },
   available: {
     label: "suggested",
-    title: "Found in your repositories and supported by the Portal — not connected yet, add credentials to connect it",
+    title: "Found in your repositories and supported by BoDash — not connected yet, add credentials to connect it",
     className: "bg-warning/10 text-warning",
     Icon: Plug,
   },
