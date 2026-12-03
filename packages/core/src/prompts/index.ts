@@ -260,7 +260,7 @@ const SCOPE_RULES = `## Scope (what a widget reads from)
 - \`scope\` on the view is the default: each dimension a widget sets replaces the view's for that dimension; a dimension set nowhere = \`"*"\`.
 - Native dimensions \`<connector>:<name>\` come from a connector's \`dimensions\` in the catalog (e.g. \`vercel:target\`: production / preview, \`github:workflow\`: workflow files like \`ci.yml\`). They filter only that connector's resources that take the matching param; other widgets ignore them (and say so). Prefer them over hard-coding the same filter in \`params\`.
 - A view may mix repositories (e.g. "open PRs across all repos" next to "deployments of the storefront") — pick the scope per widget.
-- Leave repo / project params OUT of widget sources: BoDash fills them per repository through each connector. Filters (branch, state, environment) go into params.
+- With scanned repositories (listed above), leave repo / project params OUT of widget sources: BoDash fills them per repository through each connector. With none scanned there is nothing to fill them from: then name the repository in \`params\` with the connector's own param (under Connector resources, e.g. \`repo: "owner/name"\`) and tell the user a scan binds it properly. Filters (branch, state, environment) always go into params.
 - \`widget.requires\` lists capabilities beyond reading the source (e.g. \`pipeline-run:write\`); the widget stays hidden until a connected integration provides them. Do not add it for plain read widgets.`
 
 const CARD_RULES = `## Cards (short versions on the main dashboard)
@@ -337,7 +337,7 @@ const createView: PromptDefinition = {
 7. Give the user the link: ${portalUrl}/views/<id> (dashboard: ${portalUrl}/)
 
 ## Repositories
-${repositories.length ? repositoriesJson(repositories) : "_None scanned yet — widgets only work with explicit params (e.g. repo: owner/name)._"}
+${repositories.length ? repositoriesJson(repositories) : "_None scanned yet — name the repository in each widget's `params` (see the scope rules)._"}
 
 ${SCOPE_RULES}
 

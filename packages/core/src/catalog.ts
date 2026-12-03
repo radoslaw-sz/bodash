@@ -74,6 +74,25 @@ export interface Catalog {
   schemaHash: string
 }
 
+/**
+ * The catalog as an overview for an agent (`list_catalog`): what exists — connectors, blocks (id, shapes,
+ * description, example), saved sandbox blocks, entity fields — without the JSON schemas that make it
+ * ~90 KB: the view / range / transform schemas travel with the `create_view`, `update_view` and
+ * `get_resource_data` tools, and a block's props come from `get_prompt('create-view', { blocks })`.
+ * Takes the catalog as served by `/api/catalog` (extra keys such as `version` pass through).
+ */
+export function catalogSummary<T extends Catalog>(catalog: T) {
+  const { schemas: _schemas, blocks, sandboxBlocks, ...rest } = catalog
+  return {
+    ...rest,
+    blocks: blocks.map(({ propsSchema: _props, ...b }) => b),
+    sandboxBlocks: sandboxBlocks.map(({ propsSchema: _props, ...b }) => b),
+    details:
+      "Props of a catalog block: get_prompt('create-view', { blocks: 'table,chart' }). Props of a saved sandbox block: get_sandbox_block. " +
+      "The view, range and transform JSON schemas are in the create_view, update_view and get_resource_data tool schemas.",
+  }
+}
+
 /** FNV-1a (32-bit, hex) of a value's stable JSON — a fingerprint, not a security hash. */
 export function schemaHash(jsonSchema: unknown): string {
   let h = 0x811c9dc5

@@ -61,6 +61,16 @@ describe("prompts with the real block catalog", () => {
     expect(text).toContain("Unknown block ids: heatmapz")
     expect(text).toContain("table")
   })
+  it("the rule for repo / project params follows whether repositories are scanned", () => {
+    for (const name of ["create-view", "suggest-views"]) {
+      const text = getPrompt(name)!.render(ctx())
+      // One rule, not two: out when scanned, explicit when not — never "leave out" next to "only explicit params".
+      expect(text).toContain("With scanned repositories (listed above), leave repo / project params OUT")
+      expect(text).toContain("With none scanned there is nothing to fill them from")
+      expect(text).not.toContain("widgets only work with explicit params")
+    }
+    expect(getPrompt("create-view")!.render(ctx())).toContain("None scanned yet — name the repository in each widget's `params`")
+  })
   it("suggest-views lists blocks the same way", () => {
     const text = getPrompt("suggest-views")!.render(ctx())
     expect(text).not.toContain("Example props:")

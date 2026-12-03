@@ -7,7 +7,7 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
-import { createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, type PortalResponse } from "@bodash/core"
+import { catalogSummary, createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, type Catalog, type PortalResponse } from "@bodash/core"
 import { z } from "zod"
 import { buildContract, fetchContract } from "./contract"
 
@@ -46,7 +46,7 @@ const server = new McpServer(
       `BoDash (${PORTAL}) is a developer dashboard configured by you. It never runs AI itself. ` +
       "Discovery/onboarding: get_prompt('scan-repo') → follow it, calling report_scan_progress after each step → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
       "Connectors BoDash does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the bodash repo. " +
-      "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; leave repo/project params out, BoDash fills them per repository. " +
+      "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; once repositories are scanned, leave repo/project params out (BoDash fills them per repository); with none scanned, pass them in params. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
       "What no catalog block can show (heatmaps, graphs, joins of sources): a sandbox block — get_prompt('build-sandbox-block') → save_sandbox_block → a widget with block 'sandbox'. " +
       "Every view has one or more short versions (`cards[]`, each 1–3 compact widgets) shown on the main dashboard at / — put one there with update_dashboard (pin + card), arrange cards with update_dashboard (layout). " +
@@ -87,11 +87,22 @@ server.registerTool(
 server.registerTool(
   "list_catalog",
   {
-    title: "List connectors, blocks and schemas",
-    description: "Connectors (status, resources, credential fields), UI blocks (accepted entities, props JSON schema) and the ViewSpec / ScanResult JSON schemas.",
+    title: "List connectors, blocks and entity fields",
+    description:
+      "Overview of what BoDash has: connectors (status, resources, credential fields), UI blocks (id, shapes, accepted entities, description — props come from get_prompt('create-view', { blocks })), saved sandbox blocks and the fields of each entity kind. Without JSON schemas (those are in the create_view / update_view tool schemas).",
     inputSchema: {},
   },
-  async () => call(() => portal.get("/api/catalog")),
+  async () => {
+    try {
+      const res = await portal.get("/api/catalog")
+      const body = res.body as Partial<Catalog> | null
+      if (!res.ok || !Array.isArray(body?.blocks) || !Array.isArray(body.sandboxBlocks)) return text(res.body, !res.ok)
+      // Compact JSON: the pretty-printed catalog is twice as long for the same content.
+      return text(JSON.stringify(catalogSummary(res.body as Catalog)))
+    } catch (err) {
+      return text((err as Error).message, true)
+    }
+  },
 )
 
 server.registerTool(
