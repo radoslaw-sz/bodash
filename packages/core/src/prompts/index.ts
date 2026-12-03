@@ -1,6 +1,7 @@
 import type { Catalog } from "../catalog"
 import { buildSandboxBlock, sandboxBlockList } from "./build-sandbox-block"
 import { buildBlock } from "./build-block"
+import { buildConnector } from "./build-connector"
 import type { Discovery } from "../discovery"
 import { ENTITY_KINDS, type EntityKind } from "../entities"
 import { TIME_FIELD } from "../fields"
@@ -341,47 +342,6 @@ ${json(catalog.connectors.flatMap((c) => c.resources.map((r) => ({ connector: c.
 
 ## Capabilities per connector
 ${json(Object.fromEntries(catalog.connectors.map((c) => [c.id, c.capabilities])))}`,
-}
-
-const buildConnector: PromptDefinition = {
-  name: "build-connector",
-  description: "Scaffold a new connector package — from a proposal found during discovery, or for any service the user names. Run inside the bodash repository.",
-  args: [{ name: "id", description: "Connector id — a proposed one, or any service to build for, e.g. 'aws' or 'jira'", required: true }],
-  render: ({ discovery, catalog, args }) => {
-    const id = args.id ?? ""
-    const entry = discovery.connectors.find((c) => c.id === id)
-    if (catalog.connectors.some((c) => c.id === id)) return `Connector "${id}" already exists in BoDash — nothing to build.`
-    if (!id) return `Pass the id of the service to build a connector for, e.g. get_prompt('build-connector', { id: 'jira' }).`
-    // No proposal from a scan: the user asked for this service directly — the agent works out the proposal itself.
-    const proposal = entry?.proposal ?? { id, name: id, description: `Requested by the user (no repository scan found it).`, docsUrl: undefined }
-    const pkg = `packages/connectors/${id}`
-    return `# Task: build the "${proposal.name}" connector for BoDash
-
-You must be in the bodash repository (it contains \`packages/connectors/\`). If not, stop and tell the user to run this from the bodash repo.
-
-## Proposal ${entry?.proposal ? "(from discovery)" : "(requested directly — not found in a scan)"}
-${json(proposal)}
-${entry?.proposal ? "" : `
-There is no scan evidence for "${id}": find the provider's official API documentation yourself, decide which credentials it needs and which read-only resources are worth showing, and ask the user when unsure (what they want to see, which account).
-`}
-## Where it is used (evidence and public identifiers from scanned repos)
-${json((entry?.usages ?? []).map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers: u.identifiers, evidence: u.evidence })))}
-
-## Steps
-1. Read \`packages/connectors/vercel\` as the reference implementation (package.json, tsconfig.json, src/index.ts, src/live.ts, src/mock.ts) and \`packages/core/src/connector.ts\` / \`entities.ts\` for the contracts.
-2. Create \`${pkg}\` (package name \`@bodash/connector-${id}\`) with \`defineConnector({ manifest, bind, fetch })\`:
-   - \`manifest.id = "${id}"\`, credentials from the proposal, \`credentialsUrl\`.
-   - \`detect\`: files / dependencies / patterns based on the evidence above, so future scans recognise it.
-   - \`resources\` mapped onto existing entity kinds (${ENTITY_KINDS.join(", ")}). If a resource needs a new kind, stop and propose the entity schema to the user first.
-   - Realistic mock data in \`src/mock.ts\` (use the identifiers above for names); fill \`refs\` with cross-system ids (commit SHAs, issue keys).
-   - One view template using existing blocks.
-   - Native dimensions (optional): things only this provider has that users filter by (projects, environments, queues). Declare \`manifest.dimensions\` (name, label, allLabel, description, fixed \`values\` or a \`dimensionValues[name]\` loader through \`ctx.http\`; \`dependsOn: ["repo"]\` when values depend on the picked repositories) and \`bind[name]\` mapping a value onto a resource param. Pick a dimension whose "*" means "no filter".
-   - \`bind.repo\`: map a scanned repository onto the resource params, usually \`perValue((v) => ({ project: v.ids.project }))\` (\`v.ids\` = the scan's identifiers for this connector). Batch several repositories into one query only when the API supports it.
-   - \`fetch\` calls the real API from \`src/live.ts\` when \`ctx.mode === "live"\` (credentials saved) and serves mocks otherwise; API docs: (${proposal.docsUrl ?? "see docs"}). Fetch one page per call and return \`{ data, truncated }\` — \`truncated: true\` when the API announces more (next link / cursor), so stat cards show "30+" instead of a wrong count. Make every HTTP call through \`ctx.http\` (not the global \`fetch\`) — it shares a cache per connection, revalidates with ETag, rate-limits and enforces the widget's request budget; never swallow a \`QueryBudgetError\` (\`isQueryBudgetError\`). Per-item detail requests (N+1) only for the first \`ctx.hint.limit\` items.
-3. Register it: \`apps/portal/lib/plugins.ts\`, \`transpilePackages\` in \`apps/portal/next.config.ts\`, dependency in \`apps/portal/package.json\`, then \`pnpm install\`.
-4. Run \`pnpm typecheck\` and fix errors.
-5. Tell the user the connector now shows as "available" in BoDash (Integrations, and the repository on Repositories) and they can enter credentials there.`
-  },
 }
 
 export const PROMPTS: PromptDefinition[] = [scanRepo, suggestViews, createView, buildConnector, buildBlock, buildSandboxBlock]

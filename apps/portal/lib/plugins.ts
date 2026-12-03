@@ -1,4 +1,4 @@
-import { Registry, registerExtensions, SANDBOX_BLOCK, SDK_VERSION, strictAccepts, type BlockMigrations, type Connector } from "@bodash/core"
+import { disabledExtensionNote, Registry, registerExtensions, SANDBOX_BLOCK, SDK_VERSION, strictAccepts, type BlockMigrations, type Connector, type WidgetCatalog } from "@bodash/core"
 import { builtinBlocks, type BlockDefinition } from "@bodash/ui-blocks"
 import { githubConnector } from "@bodash/connector-github"
 import { vercelConnector } from "@bodash/connector-vercel"
@@ -21,6 +21,16 @@ export const blocks = new Registry<BlockDefinition>("block").register(...builtin
 export const extensionReport = registerExtensions(connectors, blocks, loadedExtensions, SDK_VERSION)
 for (const r of extensionReport)
   if (r.status === "disabled") console.error(`[bodash] extension "${r.namespace}" is switched off: ${r.reason}`)
+
+/** What widgets are checked against (`checkCatalogWidget`); notes when an id belongs to a switched-off extension. */
+export const widgetCatalog: WidgetCatalog = {
+  connector: (id) => connectors.get(id),
+  block: (id) => blocks.get(id),
+  note: (id) => {
+    const note = disabledExtensionNote(id, extensionReport)
+    return note ? ` (${note})` : ""
+  },
+}
 
 /**
  * Promoted sandbox blocks, from the catalog's `promotedFrom` (code, not data):

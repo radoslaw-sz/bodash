@@ -47,6 +47,9 @@
     "test": {
       "dependsOn": [
         "^test"
+      ],
+      "env": [
+        "BODASH_EXTENSIONS_DIR"
       ]
     }
   }

@@ -55,27 +55,21 @@ import {
   type Shape,
   type EntityKind,
   applyTransform,
-  blockFieldRefs,
   exampleInputs,
-  blockShapes,
   filterRange,
-  outputFields,
   resolveRange,
-  shapeOf,
   TIME_FIELD,
-  validateSource,
   fetchPlan,
   rangeField,
   cachePolicy,
   stableKey,
   authorizeInputQuery,
   SANDBOX_BLOCK,
-  MAIN_INPUT,
   summarizeSandboxBlock,
   widgetSources,
   type Range,
   DEMO_SCAN_RESULT,
-  disabledExtensionNote,
+  checkCatalogWidget,
 } from "@bodash/core"
 import { isDemo, startDemoSeed } from "./demo"
 import { store } from "./store"
@@ -83,9 +77,9 @@ import { store } from "./store"
 export { isDemo, store }
 import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
-import { checkInputs, checkSandboxWidget, getSandboxBlockStore, promotedTo, sandboxLookup, type SandboxLookup } from "./sandbox"
+import { checkSandboxWidget, getSandboxBlockStore, promotedTo, sandboxLookup, type SandboxLookup } from "./sandbox"
 import { fetchCache, invalidate, widgetCache } from "./source-cache"
-import { blockMigrations, blocks, canQuery, connectors, extensionReport } from "./plugins"
+import { blockMigrations, blocks, canQuery, connectors, widgetCatalog } from "./plugins"
 
 /**
  * Gateway = the Portal's server-side API. Used by pages (directly) and by
@@ -461,12 +455,6 @@ export function viewRepositories(view: Pick<ViewSpec, "widgets" | "scope">, repo
   return repos.filter((r) => ids.has(r.id))
 }
 
-/** ` (extension "acme" is switched off: …)` when the id belongs to a customer extension that is not running. */
-const noteFor = (id: string) => {
-  const note = disabledExtensionNote(id, extensionReport)
-  return note ? ` (${note})` : ""
-}
-
 /**
  * Whether one widget fits the current catalog: its block and props, its
  * source's connector and resource, range and transform (fields exist, types
@@ -476,36 +464,7 @@ const noteFor = (id: string) => {
  */
 export function checkWidget(w: Widget, sandbox: SandboxLookup = new Map()): string[] {
   if (w.block === SANDBOX_BLOCK) return checkSandboxWidget(w, sandbox)
-  const errors: string[] = []
-  const block = blocks.get(w.block)
-  const props = block?.manifest.props.safeParse(w.props ?? {})
-  if (!block) errors.push(`unknown block "${w.block}"${noteFor(w.block)}`)
-  else if (!props!.success) errors.push(`invalid props — ${props!.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`)
-  // Blocks with named inputs: every input from its own source (main = `source`), as sandbox blocks.
-  if (block?.manifest.inputs) {
-    const refs = props?.success && block.manifest.fieldRefs ? blockFieldRefs(block.manifest.fieldRefs(props.data)) : new Map<string, string[]>()
-    return [...errors, ...checkInputs(w, block.manifest.id, block.manifest.inputs, refs)]
-  }
-  if (w.sources && Object.keys(w.sources).length) return [...errors, `sources: block "${w.block}" reads only \`source\` (only blocks that declare inputs take more)`]
-  if (!w.source) return errors
-  const c = connectors.get(w.source.connector)
-  const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
-  if (!c) return [...errors, `unknown connector "${w.source.connector}"${noteFor(w.source.connector)}`]
-  if (!r) return [...errors, `connector "${c.manifest.id}" has no resource "${w.source.resource}"`]
-  const sourceErrors = validateSource(r.entity, w.source)
-  errors.push(...sourceErrors.map((e) => `source.${e}`))
-  if (!block) return errors
-  const shape = shapeOf(w.source.transform)
-  if (!blockShapes(block.manifest).includes(shape))
-    errors.push(`block "${w.block}" renders ${blockShapes(block.manifest).join(" / ")} data, but the source's transform produces ${shape}`)
-  else if (shape !== "series" && block.manifest.accepts !== "any" && !block.manifest.accepts.includes(r.entity))
-    errors.push(`block "${w.block}" does not accept "${r.entity}"`)
-  else if (block.manifest.fieldRefs && props?.success && !sourceErrors.length) {
-    const fields = outputFields(r.entity, w.source.transform).map((f) => f.name)
-    for (const ref of blockFieldRefs(block.manifest.fieldRefs(props.data)).get(MAIN_INPUT) ?? [])
-      if (!fields.includes(ref)) errors.push(`props refer to field "${ref}", which the data does not have (fields: ${fields.join(", ")})`)
-  }
-  return errors
+  return checkCatalogWidget(w, widgetCatalog)
 }
 
 /**

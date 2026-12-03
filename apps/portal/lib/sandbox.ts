@@ -1,25 +1,22 @@
 import "server-only"
 import {
-  outputFields,
   resolvePropsPath,
   SANDBOX_BLOCK,
   SandboxBlockInputSchema,
   SandboxLimitError,
   sandboxFieldRefs,
   SandboxWidgetPropsSchema,
-  shapeOf,
-  validateSource,
-  widgetSources,
   type SandboxBlockStore,
   type SandboxBlockVersion,
   type ViewSpec,
   type Widget,
+  checkInputs,
 } from "@bodash/core"
 import { store } from "./store"
 import { compileSandboxBlock } from "@bodash/sandbox/compile"
 import { blockCssInput, runtimeHash } from "@bodash/sandbox/runtime"
 import { z } from "zod"
-import { blockMigrations, connectors } from "./plugins"
+import { blockMigrations, widgetCatalog } from "./plugins"
 
 /**
  * Sandbox blocks on the Portal side: saving (validate → compile → store),
@@ -71,49 +68,7 @@ export function checkSandboxWidget(w: Widget, lookup: SandboxLookup): string[] {
   if (!props.success) errors.push(`invalid props.props for "${block.id}" v${block.version} — ${issues(props.error)}`)
 
   const refs = props.success ? sandboxFieldRefs(block.fieldRefs, p.data.props) : new Map<string, string[]>()
-  return [...errors, ...checkInputs(w, block.id, block.inputs, refs)]
-}
-
-/**
- * A widget's data sources against the inputs its block declares (sandbox
- * blocks, and catalog blocks with `inputs`): every input has a source and no
- * source is undeclared; each source's connector, resource, range and
- * transform are valid; its shape is one the input takes; and the fields the
- * props point at (`refs`, per input) exist in its output.
- */
-export function checkInputs(w: Widget, blockId: string, inputs: Record<string, { shapes: readonly string[] }>, refs: Map<string, string[]>): string[] {
-  const errors: string[] = []
-  const sources = new Map(widgetSources(w))
-  for (const name of Object.keys(inputs))
-    if (!sources.has(name)) errors.push(name === "main" ? `input "main" needs the widget's source` : `input "${name}" needs sources.${name}`)
-  for (const name of sources.keys())
-    if (!inputs[name]) errors.push(`${name === "main" ? "source" : `sources.${name}`}: block "${blockId}" has no input "${name}" (inputs: ${Object.keys(inputs).join(", ") || "none"})`)
-
-  for (const [name, source] of sources) {
-    const input = inputs[name]
-    if (!input) continue
-    const at = name === "main" ? "source" : `sources.${name}`
-    const c = connectors.get(source.connector)
-    const r = c?.manifest.resources.find((r) => r.id === source.resource)
-    if (!c) {
-      errors.push(`${at}: unknown connector "${source.connector}"`)
-      continue
-    }
-    if (!r) {
-      errors.push(`${at}: connector "${c.manifest.id}" has no resource "${source.resource}"`)
-      continue
-    }
-    const sourceErrors = validateSource(r.entity, source)
-    errors.push(...sourceErrors.map((e) => `${at}.${e}`))
-    const shape = shapeOf(source.transform)
-    if (!input.shapes.includes(shape)) errors.push(`${at}: input "${name}" of "${blockId}" takes ${input.shapes.join(" / ")} data, the transform produces ${shape}`)
-    else if (!sourceErrors.length) {
-      const fields = outputFields(r.entity, source.transform).map((f) => f.name)
-      for (const ref of new Set(refs.get(name) ?? []))
-        if (!fields.includes(ref)) errors.push(`props refer to field "${ref}" of input "${name}", which the data does not have (fields: ${fields.join(", ")})`)
-    }
-  }
-  return errors
+  return [...errors, ...checkInputs(w, block.id, block.inputs, refs, widgetCatalog)]
 }
 
 /**
