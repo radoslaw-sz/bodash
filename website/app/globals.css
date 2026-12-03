@@ -11,6 +11,14 @@
   --color-signal: #c4501a;
 }
 
+/* Dark theme: swap the two base colours; everything uses these tokens. */
+html { color-scheme: light; }
+html.dark {
+  color-scheme: dark;
+  --color-ink: #f4f1ea;
+  --color-paper: #14181f;
+}
+
 /* ---- Hero demo: one 12 s loop, pure CSS ---- */
 .hd { --loop: 12s; }
 @keyframes hd-type {

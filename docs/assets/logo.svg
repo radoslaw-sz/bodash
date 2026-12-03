@@ -1,4 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" role="img" aria-label="BoDash">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 236 72" role="img" aria-label="BoDash">
+  <rect x="-8" y="-8" width="236" height="72" fill="#f4f1ea"/>
   <rect x="0" y="0" width="56" height="56" fill="#14181f"/>
   <rect x="9" y="9" width="19" height="38" fill="#f4f1ea"/>
   <rect x="32" y="9" width="15" height="17" fill="#c4501a"/>
