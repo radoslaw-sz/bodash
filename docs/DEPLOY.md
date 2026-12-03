@@ -98,6 +98,40 @@ Your own connectors and catalog blocks are code you review in git, built into yo
 back; saving other widgets of such a view still works. Renaming a connector keeps your data: `renamedFrom` in its
 manifest moves views, connections and each repository's account pick to the new id.
 
+Layout, in a bodash checkout at your instance's version (`extensions/*` is a pnpm workspace, so `@bodash/sdk`
+resolves without publishing anything):
+
+```
+extensions/acme/
+  package.json          bodash-extension-acme, depends on "@bodash/sdk": "workspace:*"
+  tsconfig.json         extends @bodash/typescript-config/library.json
+  bodash.ext.json       { "sdk": "^1", "namespace": "acme" }
+  connectors/jira.ts    export default defineConnector({ manifest: { id: "acme.jira", … } })
+  connectors/jira/      its other modules and tests (every .ts directly in connectors/ is a connector)
+  blocks/*.block.tsx    export default defineBlock(…)
+```
+
+Your AI agent writes a connector with `get_prompt('build-connector', { id: 'acme.jira' })` (or Integrations ›
+Browse › "Missing an integration?" with a namespace). Check and run it:
+
+```bash
+pnpm install
+pnpm --filter bodash-extension-acme test
+BODASH_EXTENSIONS_DIR=extensions/acme pnpm --filter @bodash/portal test   # templates fit the catalog
+BODASH_EXTENSIONS_DIR=extensions/acme pnpm dev:app
+```
+
+Build your image and point the instance at it (`.env`):
+
+```bash
+docker build --build-arg BODASH_EXTENSIONS_DIR=extensions/acme --build-arg BODASH_VERSION=0.2.0 \
+  -t ghcr.io/acme/bodash:0.2.0-acme .
+# .env: BODASH_IMAGE_ORG=acme  BODASH_VERSION=0.2.0-acme   → docker compose up -d
+```
+
+`npx bodash upgrade` switches to the official image, without your extension: to upgrade, back up, check out the
+new version, run the checks and rebuild with the new tag instead.
+
 ## Several replicas
 
 Safe: migrations run under a Postgres advisory lock; credentials and tokens are in

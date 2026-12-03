@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { buildCatalog } from "../catalog"
+import type { CatalogConnector } from "../catalog"
 import type { Discovery } from "../discovery"
 import { getPrompt, type PromptContext } from "./index"
 
@@ -43,6 +44,41 @@ describe("build-connector prompt", () => {
     expect(text).not.toContain("Fetch one page per call")
   })
 
+  it("refuses ids that are not connector ids", () => {
+    for (const id of ["Jira", "acme.", ".jira", "acme.Jira", "a b"]) expect(render(ctx({ id }))).toMatch(/is not a connector id/)
+  })
+
+  it("builds a built-in package for a plain id and points at the extension mode", () => {
+    const text = render(ctx({ id: "render" }))
+    expect(text).toContain("Mode: **built-in connector**")
+    expect(text).toContain("apps/portal/lib/plugins.ts")
+    expect(text).toContain("<namespace>.render")
+    expect(text).not.toContain("extensions/")
+  })
+
+  it("builds an extension for a namespaced id, without touching BoDash's code, within 16 KB", () => {
+    const text = render(ctx({ id: "acme.render" }))
+    expect(new TextEncoder().encode(text).length).toBeLessThan(16_000)
+    expect(text).toContain("Mode: **extension**")
+    expect(text).toContain('id: "acme.render"')
+    expect(text).toContain("`connectors/render.ts`: the connector, `export default defineConnector(...)`")
+    expect(text).toContain("extensions/acme/connectors/render/live.ts")
+    expect(text).toContain('{ "sdk": "^1", "namespace": "acme" }')
+    expect(text).toContain("bodash-extension-acme")
+    expect(text).toContain("BODASH_EXTENSIONS_DIR=extensions/acme pnpm --filter @bodash/portal test")
+    expect(text).toContain("--build-arg BODASH_EXTENSIONS_DIR=extensions/acme")
+    expect(text).toContain("**do not edit**")
+    expect(text).toContain("path.dirname(import.meta.dirname)")
+    expect(text).not.toContain("@bodash/connector-")
+    expect(text).not.toContain("transpilePackages")
+  })
+
+  it("an extension for a service BoDash has built in asks first", () => {
+    const c = { ...ctx({ id: "acme.github" }) }
+    c.catalog = { ...c.catalog, connectors: [{ id: "github" } as CatalogConnector] }
+    expect(render(c)).toMatch(/already has a built-in "github" connector/)
+  })
+
   it("carries the proposal and usages from discovery", () => {
     const discovery = {
       connectors: [{
@@ -57,5 +93,14 @@ describe("build-connector prompt", () => {
     expect(text).toContain("https://docs.sentry.io/api/")
     expect(text).toContain('"project": "web"')
     expect(text).toContain("Sentry <status> on <path>")
+  })
+  it("a namespaced build uses the discovery evidence of the plain id", () => {
+    const discovery = {
+      connectors: [{ id: "sentry", status: "proposed", proposal: { id: "sentry", name: "Sentry", description: "Errors" }, usages: [{ repoId: "web", appPaths: [], identifiers: { project: "web" }, evidence: [{ path: "package.json" }] }] }],
+    } as unknown as Discovery
+    const text = render(ctx({ id: "acme.sentry" }, discovery))
+    expect(text).toContain("(from discovery)")
+    expect(text).toContain('"project": "web"')
+    expect(text).toContain('id: "acme.sentry"')
   })
 })

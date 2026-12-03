@@ -18,6 +18,9 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch
 
 FROM deps AS build
+# Your own connectors and blocks (docs/DEPLOY.md › Extensions): --build-arg BODASH_EXTENSIONS_DIR=extensions/acme
+ARG BODASH_EXTENSIONS_DIR=
+ENV BODASH_EXTENSIONS_DIR=${BODASH_EXTENSIONS_DIR}
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --offline
 RUN pnpm --filter "@bodash/portal..." build && pnpm --filter bodash bundle

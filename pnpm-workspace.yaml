@@ -3,6 +3,7 @@ packages:
   - "packages/*"
   - "packages/connectors/*"
   - "website"
+  - "extensions/*"
 
 onlyBuiltDependencies:
   - esbuild
