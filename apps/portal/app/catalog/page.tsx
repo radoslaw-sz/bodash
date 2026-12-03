@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Blocks, ChevronRight, MessageSquareText } from "lucide-react"
 import { Badge } from "@bodash/ui/components/badge"
 import { WidgetFrame } from "@bodash/ui-blocks"
+import { CopyPromptButton } from "@/components/copy-prompt-button"
 import { PageHeader } from "@/components/page-header"
 import { blockExamples, getCatalog, listPrompts } from "@/lib/gateway"
 import { blocks as blockRegistry } from "@/lib/plugins"
@@ -157,11 +158,14 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
-                    href={`/api/prompts/${p.name}`}
+                    href={`/prompts/${p.name}`}
                     className="font-mono text-sm font-medium hover:underline"
                   >
                     {p.name}
                   </Link>
+                  <span className="ml-auto">
+                    <CopyPromptButton name={p.name} />
+                  </span>
                   {p.args.map((a) => (
                     <Badge
                       key={a.name}

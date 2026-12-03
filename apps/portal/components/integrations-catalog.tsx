@@ -1,7 +1,8 @@
 import Link from "next/link"
-import { ArrowRight, Hammer, LayoutGrid } from "lucide-react"
+import { ArrowDown, ArrowRight, Hammer, LayoutGrid } from "lucide-react"
 import { Button } from "@bodash/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
+import { BuildAnyConnector } from "@/components/build-any-connector"
 import { PageHeader } from "@/components/page-header"
 import { RepoSources } from "@/components/repo-identity"
 import { Capabilities } from "@/components/capabilities"
@@ -26,7 +27,7 @@ function IntegrationAction({ i }: { i: BrowseIntegration }) {
   if (i.proposal)
     return (
       <Button asChild size="sm">
-        <Link href={`/api/prompts/build-connector?id=${encodeURIComponent(i.id)}`}>
+        <Link href={`/prompts/build-connector?id=${encodeURIComponent(i.id)}`}>
           <Hammer data-icon="inline-start" /> Build connector
         </Link>
       </Button>
@@ -105,7 +106,7 @@ export async function IntegrationsCatalog({ mode }: { mode: CatalogMode }) {
         title={mode === "all" ? "Browse integrations" : "Integrations"}
         description={
           mode === "all"
-            ? "Every integration BoDash knows, best matches for your repositories first. Connecting one creates a Connection (credentials + capabilities) shared by all repositories."
+            ? "Every integration BoDash can connect to. Connecting one creates a Connection (credentials + capabilities) shared by all repositories. Anything missing can be built by your AI agent."
             : "Integrations you have connected and the ones your repositories suggest."
         }
         actions={
@@ -129,8 +130,20 @@ export async function IntegrationsCatalog({ mode }: { mode: CatalogMode }) {
         )}
         {mode === "all" ? (
           <>
-            <Section mode={mode} title="Matches your repositories" hint="Found by repository scans — connected first, then by confidence." items={matched} />
-            <Section mode={mode} title="More integrations" hint="Available in BoDash, not found in any scanned repository." items={others} />
+            <a
+              href="#build-connector"
+              className="flex items-center gap-2 rounded-lg border border-warning/50 bg-warning/5 px-4 py-2.5 text-sm transition-colors hover:bg-warning/10"
+            >
+              <Hammer className="size-4 text-muted-foreground" />
+              <span>
+                Can&apos;t find your service? <span className="font-medium">Build it with your AI agent</span>
+              </span>
+              <ArrowDown className="ml-auto size-4 text-muted-foreground" />
+            </a>
+            <Section mode={mode} title="Connected" hint="Credentials saved." items={[...matched, ...others].filter((i) => i.status === "connected")} />
+            <Section mode={mode} title="Available" hint="Ready to connect — enter credentials and it serves every repository." items={[...matched, ...others].filter((i) => i.status !== "connected" && i.connector)} />
+            <Section mode={mode} title="Proposed by scans" hint="Found in your repositories, but BoDash has no connector yet — your AI agent can build it." items={matched.filter((i) => !i.connector)} />
+            <BuildAnyConnector />
           </>
         ) : (
           <>

@@ -1,17 +1,18 @@
 import Link from "next/link"
 import { findWorkspaceRoot } from "@bodash/core/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
+import { CopyPromptButton } from "@/components/copy-prompt-button"
 import { CopyButton } from "@/components/copy-button"
 import { portalUrl } from "@/lib/gateway"
 
 /** Shell/slash commands, one per line, each with its own copy button. */
-export function Code({ children }: { children: string | string[] }) {
+export function Code({ children, spaced }: { children: string | string[]; spaced?: boolean }) {
   const lines = (Array.isArray(children) ? children.join("") : children).split("\n")
   return (
-    <div className="divide-y divide-border/60 rounded-md bg-muted font-mono text-xs">
+    <div className={spaced ? "space-y-2 font-mono text-xs" : "divide-y divide-border/60 rounded-md bg-muted font-mono text-xs"}>
       {lines.map((line, i) => (
-        <div key={i} className="flex items-center gap-2 py-1 pr-1 pl-3">
-          <code className="min-w-0 flex-1 overflow-x-auto whitespace-pre">{line}</code>
+        <div key={i} className={spaced ? "flex items-center gap-2 rounded-md bg-muted py-1.5 pr-1 pl-3" : "flex items-center gap-2 py-1 pr-1 pl-3"}>
+          <code className="min-w-0 flex-1 whitespace-pre-wrap break-all">{line}</code>
           <CopyButton value={line} />
         </div>
       ))}
@@ -59,8 +60,8 @@ export function HowToScan() {
         <CardContent className="space-y-2">
           <Code>/mcp__bodash__scan-repo</Code>
           <p className="text-xs text-muted-foreground">
-            or just ask "Scan this repo for BoDash". Prompt:{" "}
-            <Link className="underline" href="/api/prompts/scan-repo">scan-repo</Link>
+            or just ask "Scan this repo for BoDash".
+            <CopyPromptButton name="scan-repo" iconOnly />
           </p>
         </CardContent>
       </Card>
@@ -70,7 +71,7 @@ export function HowToScan() {
           <CardDescription>Install once, works in every repo (MCP + skill):</CardDescription>
         </CardHeader>
         <CardContent>
-          <Code>{`/plugin marketplace add ${root}\n/plugin install bodash@bodash`}</Code>
+          <Code spaced>{`/plugin marketplace add ${root}\n/plugin install bodash@bodash`}</Code>
         </CardContent>
       </Card>
       <Card size="sm">

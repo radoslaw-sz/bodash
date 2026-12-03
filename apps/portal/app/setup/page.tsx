@@ -2,6 +2,7 @@ import Link from "next/link"
 import { ArrowRight, Bot, FolderGit2, LayoutGrid, Plug, Plus, Terminal } from "lucide-react"
 import { Button } from "@bodash/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
+import { CopyButton } from "@/components/copy-button"
 import { Capabilities } from "@/components/capabilities"
 import { PageHeader } from "@/components/page-header"
 import { ExtensionsCard } from "@/components/extensions-card"
@@ -155,7 +156,8 @@ export default async function SetupPage() {
             {examples.map((e) => (
               <div key={e} className="flex items-center gap-2 rounded-md bg-muted px-3 py-2 font-mono text-sm">
                 <Terminal className="size-3.5 shrink-0 text-muted-foreground" />
-                {e}
+                <span className="min-w-0 flex-1">{e}</span>
+                <CopyButton value={e} />
               </div>
             ))}
           </CardContent>

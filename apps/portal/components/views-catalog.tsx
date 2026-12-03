@@ -1,9 +1,11 @@
 import Link from "next/link"
 import type { ViewSpecInput } from "@bodash/core"
 import { Badge } from "@bodash/ui/components/badge"
+import { ArrowDown, Sparkles } from "lucide-react"
 import { Button } from "@bodash/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { cn } from "@bodash/ui/lib/utils"
+import { BuildAnyView } from "@/components/build-any-view"
 import { PageHeader } from "@/components/page-header"
 import { TemplateActions } from "@/components/template-actions"
 import { RequirementChips } from "@/components/view-requirements"
@@ -113,6 +115,18 @@ export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
         }
       />
       <div className="max-w-6xl space-y-10 p-6">
+        {mode === "all" && (
+          <a
+            href="#build-view"
+            className="flex items-center gap-2 rounded-lg border border-warning/50 bg-warning/5 px-4 py-2.5 text-sm transition-colors hover:bg-warning/10"
+          >
+            <Sparkles className="size-4 text-muted-foreground" />
+            <span>
+              Can&apos;t find the view you need? <span className="font-medium">Ask your AI agent to build it</span>
+            </span>
+            <ArrowDown className="ml-auto size-4 text-muted-foreground" />
+          </a>
+        )}
         {mode === "relevant" && matched.length > 0 && (
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Suggested</p>
         )}
@@ -131,11 +145,8 @@ export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
             {others.map((g) => <Group key={g.integration.id} group={g} />)}
           </div>
         )}
+        {mode === "all" && <BuildAnyView />}
         <HiddenSuggestions kind="views" items={hidden} />
-        <p className="text-sm text-muted-foreground">
-          Need something else? Ask your AI agent: <em>"Suggest views for this project"</em> (prompt{" "}
-          <Link className="underline" href="/api/prompts/suggest-views">suggest-views</Link>).
-        </p>
       </div>
     </>
   )
