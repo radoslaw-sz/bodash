@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { generateSecrets, imageTag, mcpAddCommand, parseEnv, renderCompose, renderEnv, setEnvVar } from "./install-files"
+import { customImageOrg, DEFAULT_IMAGE_ORG, generateSecrets, imageTag, mcpAddCommand, parseEnv, renderCompose, renderEnv, setEnvVar } from "./install-files"
 
 describe("init files", () => {
   it("generates distinct, long secrets", () => {
@@ -29,6 +29,12 @@ describe("upgrade edits", () => {
     const before = "# keep me\nBODASH_VERSION=1.0.0\nPG_PASSWORD=x=y/z\n"
     expect(setEnvVar(before, "BODASH_VERSION", "1.1.0")).toBe("# keep me\nBODASH_VERSION=1.1.0\nPG_PASSWORD=x=y/z\n")
     expect(setEnvVar("A=1", "B", "2")).toBe("A=1\nB=2\n")
+  })
+  it("tells your own image from the official one", () => {
+    expect(customImageOrg({})).toBeUndefined()
+    expect(customImageOrg({ BODASH_IMAGE_ORG: "" })).toBeUndefined()
+    expect(customImageOrg({ BODASH_IMAGE_ORG: DEFAULT_IMAGE_ORG })).toBeUndefined()
+    expect(customImageOrg({ BODASH_IMAGE_ORG: " acme " })).toBe("acme")
   })
   it("maps a checkout version to latest", () => {
     expect(imageTag("dev")).toBe("latest")

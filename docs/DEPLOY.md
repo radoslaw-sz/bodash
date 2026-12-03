@@ -129,8 +129,10 @@ docker build --build-arg BODASH_EXTENSIONS_DIR=extensions/acme --build-arg BODAS
 # .env: BODASH_IMAGE_ORG=acme  BODASH_VERSION=0.2.0-acme   → docker compose up -d
 ```
 
-`npx bodash upgrade` switches to the official image, without your extension: to upgrade, back up, check out the
-new version, run the checks and rebuild with the new tag instead.
+To upgrade: check out the new version, run the checks, rebuild with the new tag, then
+`npx bodash upgrade --to 0.3.0-acme` (backup, switch, restart; an image that exists only on this machine is not
+pulled). With `BODASH_IMAGE_ORG` set to your organization, `bodash upgrade` without `--to` stops and says this
+instead of moving the instance to the official image, which would drop your extension.
 
 ## Several replicas
 

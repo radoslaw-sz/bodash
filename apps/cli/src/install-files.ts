@@ -94,6 +94,16 @@ export function setEnvVar(text: string, key: string, value: string): string {
   return re.test(text) ? text.replace(re, `${key}=${value}`) : `${text.replace(/\n?$/, "\n")}${key}=${value}\n`
 }
 
+/**
+ * The organization of an image the user built themselves (BODASH_IMAGE_ORG other than BoDash's), e.g. one
+ * with their own connectors (docs/DEPLOY.md › Extensions) — undefined for the official image. `upgrade` must
+ * not move such an instance to the official image: that would drop their extension without a word.
+ */
+export function customImageOrg(env: Record<string, string>): string | undefined {
+  const org = env.BODASH_IMAGE_ORG?.trim()
+  return org && org !== DEFAULT_IMAGE_ORG ? org : undefined
+}
+
 export const publicUrl = (port: number) => `http://localhost:${port}`
 
 export function mcpAddCommand(o: { url: string; token: string; cliVersion: string }): string {

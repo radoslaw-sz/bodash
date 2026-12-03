@@ -4,6 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import readline from "node:readline/promises"
 import {
+  customImageOrg,
   generateSecrets,
   imageTag,
   mcpAddCommand,
@@ -205,20 +206,30 @@ export async function restore(f: InstallFlags, file: string | undefined) {
 export async function upgrade(f: InstallFlags) {
   const dir = instanceDir(f)
   requireInstance(dir)
-  requireDocker()
   const envPath = path.join(dir, ".env")
   const before = readFileSync(envPath, "utf8")
-  const current = parseEnv(before).BODASH_VERSION ?? "latest"
+  const env = parseEnv(before)
+  const current = env.BODASH_VERSION ?? "latest"
+  // An image the user built (their own connectors): only they know its next tag, and it may exist only locally.
+  const org = customImageOrg(env)
+  if (org && !f.to)
+    throw new Error(`this instance runs your own image (BODASH_IMAGE_ORG=${org}, tag ${current}); upgrading to the official image would drop what you built into it.
+Build the new version first (docs/DEPLOY.md › Extensions): check out v${CLI_VERSION === "dev" ? "<version>" : CLI_VERSION} in your bodash checkout, run the checks, then
+  docker build --build-arg BODASH_EXTENSIONS_DIR=extensions/<namespace> --build-arg BODASH_VERSION=<version> -t ghcr.io/${org}/bodash:<version>-<namespace> .
+  bodash upgrade --to <version>-<namespace>
+To go back to the official image instead, remove BODASH_IMAGE_ORG from ${envPath} and run \`bodash upgrade\`.`)
+  requireDocker()
   const target = f.to ?? imageTag(CLI_VERSION)
   if (target === "latest" && CLI_VERSION === "dev" && !f.to) f.log("(running from a checkout: following the `latest` tag; pass --to <version> to pin)")
   f.log(`→ backing up before the upgrade (${current} → ${target})`)
   const saved = f.dryRun ? undefined : backup(f)
   if (f.dryRun) {
-    f.log(`(dry run) would set BODASH_VERSION=${target}, pull and restart`)
+    f.log(`(dry run) would set BODASH_VERSION=${target}${org ? ` (your image, ghcr.io/${org}/bodash)` : ""}, pull and restart`)
     return
   }
   writeFileSync(envPath, setEnvVar(before, "BODASH_VERSION", target), { mode: 0o600 })
-  docker(dir, ["pull"])
+  // Your own image may exist only on this machine (built here, never pushed): pulling it would fail.
+  docker(dir, org ? ["pull", "--ignore-pull-failures"] : ["pull"])
   docker(dir, ["up", "-d"])
   await waitHealthy(`http://127.0.0.1:${portOf(dir)}`, dir)
   f.log(`✓ upgraded to ${target}.
