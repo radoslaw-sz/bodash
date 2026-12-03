@@ -96,6 +96,9 @@ importers:
       '@bodash/connector-github':
         specifier: workspace:*
         version: link:../../packages/connectors/github
+      '@bodash/connector-sentry':
+        specifier: workspace:*
+        version: link:../../packages/connectors/sentry
       '@bodash/connector-supabase':
         specifier: workspace:*
         version: link:../../packages/connectors/supabase
@@ -174,6 +177,28 @@ importers:
         version: 4.1.12(@types/node@20.19.43)(vite@8.4.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/connectors/github:
+    dependencies:
+      '@bodash/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@bodash/sdk':
+        specifier: workspace:*
+        version: link:../../sdk
+    devDependencies:
+      '@bodash/typescript-config':
+        specifier: workspace:*
+        version: link:../../typescript-config
+      '@types/node':
+        specifier: ^20
+        version: 20.19.43
+      typescript:
+        specifier: ^5
+        version: 5.9.3
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(@types/node@20.19.43)(vite@8.4.0(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/connectors/sentry:
     dependencies:
       '@bodash/core':
         specifier: workspace:*

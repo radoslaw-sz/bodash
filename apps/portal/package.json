@@ -19,6 +19,7 @@
     "@bodash/connector-github": "workspace:*",
     "@bodash/connector-supabase": "workspace:*",
     "@bodash/connector-vercel": "workspace:*",
+    "@bodash/connector-sentry": "workspace:*",
     "@bodash/core": "workspace:*",
     "@bodash/sandbox": "workspace:*",
     "@bodash/store-postgres": "workspace:*",
