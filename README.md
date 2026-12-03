@@ -74,6 +74,7 @@ This is a summary of how each tool is typically used; check each product for cur
 |---|---|---|
 | Discovery | An agent scans a repo (`scan-repo` prompt), reports live progress and submits a validated result. The Portal shows which integrations are connected, available or proposed. | stable |
 | Integrations | GitHub (commits, pull requests with check status, workflow runs) and Vercel (projects, deployments, production/preview targets). Several accounts per provider, per-repository account pick. | stable |
+| More integrations | GitLab (gitlab.com or self-managed: commits, merge requests, pipelines, deployments), Sentry (errors, projects), AWS (CodePipeline runs, ECS deployments, CloudWatch alarms) and Supabase (projects, migrations). | beta (GitLab, Sentry and AWS are tested against recorded API shapes, not yet against live accounts) |
 | Views | Declarative JSON: source + date range + server-side transform + block. Widgets store a recipe, never data, so they are always current. | stable |
 | Transforms | `where`, `groupBy` (with `hour/day/week/month` buckets), `aggregate` (`count/sum/avg/min/max`), `sort`, `limit`. Output shape (list, series, grouped) is derived. | stable |
 | Blocks | `table`, `list`, `grouped-list`, `timeline`, `stat`, `stat-row`, `chart` (bar, line, area, pie, radial), `note`, `commit-heatmap`, `ref-graph`. | stable |
@@ -121,7 +122,7 @@ Open http://localhost:3000, sign in with the admin password from `.env`, then in
 
 > Scan this repo for BoDash.
 
-The agent reports progress live in the browser. Add your GitHub or Vercel token in the Portal form (never in chat), then ask:
+The agent reports progress live in the browser. Add your provider token (GitHub, GitLab, Vercel, …) in the Portal form (never in chat), then ask:
 
 > Show open pull requests older than 3 days, grouped by author.
 
@@ -216,7 +217,7 @@ From a checkout, data lives in `.bodash/` with no auth; `pnpm bodash store impor
 Not built yet, and not promised here as features:
 
 - **Delivery state**: service × environment matrix, diff between environments with commit classification, CVE × environment, promotion recommendation, `get_state` / `get_env_diff` tools.
-- **More integrations**: AWS (ECS, Lambda, ECR, Inspector), GCP, Azure, GitLab, security scanners (Snyk, Dependabot), Jira.
+- **More integrations**: more of AWS (Lambda, ECR, Inspector), GCP, Azure, security scanners (Snyk, Dependabot), Jira; Sentry Crons.
 - **Proactive mode** with Slack notifications, state history, multiple users and roles, SSO.
 - **Live updates** (SSE) in open tabs, view revision history and rollback, scratch views, per-view sharing.
 - **A remote HTTP MCP endpoint** (today MCP runs as a local stdio process over the HTTP API).

@@ -29,7 +29,7 @@ export default function Quickstart() {
       <P>In Claude Code:</P>
       <Code>{`Scan this repo for BoDash.`}</Code>
       <P>
-        The agent reports progress live in the browser. Add your GitHub or Vercel token in the
+        The agent reports progress live in the browser. Add your provider token (GitHub, GitLab, Vercel, …) in the
         Portal form (never in chat), then ask:
       </P>
       <UL>
