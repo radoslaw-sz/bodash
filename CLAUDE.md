@@ -4,6 +4,9 @@
 
 AI-configurable developer dashboard. **The Portal never calls AI** — it is a gateway (MCP) that Claude Code talks to. Full vision: [docs/VISION.md](docs/VISION.md).
 
+## Public repo — work stays invisible until told
+BoDash is a public repository, so a large part of the work must stay invisible at all times. Do not push, open PRs, tag, release, publish (npm, image, website), or post issues/comments on your own — not even after finishing a task or when a skill suggests it. Work locally (and commit only when asked). Everything gets published at once, only when the user explicitly says so.
+
 ## Layout (pnpm + turbo monorepo)
 
 The application is `apps/` (Portal, MCP, CLI) plus `packages/` (libraries). The public site is `website/` and does not call the Portal.
