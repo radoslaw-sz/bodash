@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@boda
 import { Capabilities } from "@/components/capabilities"
 import { CredentialsForm } from "@/components/credentials-form"
 import { DismissButton, HiddenSuggestions } from "@/components/dismiss-button"
-import { Code } from "@/components/how-to-scan"
+import { Code } from "@/components/code-lines"
 import { ConfidenceBadge, ConnectorStatusBadge } from "@/components/status-badge"
 import { TemplateActions } from "@/components/template-actions"
 import { RequirementChips } from "@/components/view-requirements"

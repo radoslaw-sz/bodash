@@ -261,23 +261,6 @@ export const DEMO_SCAN_RESULT: ScanResultInput = {
   ],
   proposals: [
     {
-      id: "aws",
-      name: "AWS",
-      category: "cloud",
-      description: "Lambda functions and CloudFormation stacks of the serverless API, with deploy status per stage.",
-      docsUrl: "https://docs.aws.amazon.com/lambda/latest/api/welcome.html",
-      credentialsUrl: "https://console.aws.amazon.com/iam/home#/security_credentials",
-      credentials: [
-        { key: "accessKeyId", label: "Access key ID", secret: true, required: true },
-        { key: "secretAccessKey", label: "Secret access key", secret: true, required: true },
-        { key: "region", label: "Region", required: true, placeholder: "eu-central-1" },
-      ],
-      resources: [
-        { id: "stacks", title: "Stacks", description: "CloudFormation stacks with last update status", entity: "deployment", apiHint: "cloudformation:DescribeStacks" },
-        { id: "functions", title: "Lambda functions", description: "Functions with runtime and last modified", entity: "project", apiHint: "lambda:ListFunctions" },
-      ],
-    },
-    {
       id: "jira",
       name: "Jira",
       category: "issues",
