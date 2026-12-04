@@ -119,6 +119,18 @@ function runClaude(bin: string, args: string[], stdin: string, cwd: string): Pro
   })
 }
 
+/**
+ * The scan agent reports live progress through an MCP tool. If that server did not connect (or the model skipped
+ * the calls) the run still succeeds, silently, and the dashboard shows only the result. Say so.
+ */
+async function warnWithoutProgress(repoId: string | undefined, since: number) {
+  const res = await portal.get("/api/scan/progress").catch(() => undefined)
+  const list = res?.ok ? (res.body as { progress?: { repoId: string; events: { at: string }[] }[] }).progress : undefined
+  if (!list) return // cannot tell
+  const seen = list.find((p) => p.repoId === repoId)?.events.filter((e) => Date.parse(e.at) >= since).length ?? 0
+  if (!seen) log("  ! no live progress reached BoDash: the agent's progress tool was unavailable (MCP server not connected?) or not called. The result is unaffected.")
+}
+
 async function scan() {
   const dir = path.resolve(userCwd, positionals[1] ?? ".")
   if (!existsSync(dir)) throw new Error(`directory not found: ${dir}`)
@@ -143,18 +155,18 @@ async function scan() {
   ]
   log(`→ scanning ${dir} with ${values["claude-bin"]} -p (read-only tools) — this can take a few minutes`)
   if (mcpConfig) log(`  live progress: ${portal.baseUrl}/repositories/add`)
+  const startedAt = Date.now()
   const raw = await runClaude(values["claude-bin"]!, args, prompt, dir)
 
-  let envelope: { is_error?: boolean; result?: string; structured_output?: unknown; total_cost_usd?: number }
+  let envelope: { is_error?: boolean; result?: string; structured_output?: unknown }
   try {
     envelope = JSON.parse(raw)
   } catch {
     throw new Error(`unexpected output from claude (not JSON):\n${raw.slice(0, 2000)}`)
   }
   if (envelope.is_error || !envelope.structured_output) throw new Error(`claude did not return a structured result:\n${envelope.result ?? raw.slice(0, 2000)}`)
-  if (envelope.total_cost_usd !== undefined) log(`  cost: $${envelope.total_cost_usd.toFixed(4)}`)
-
   const result = envelope.structured_output
+  if (mcpConfig) await warnWithoutProgress((result as { repo?: { id?: string } }).repo?.id, startedAt)
   if (values["dry-run"]) {
     process.stdout.write(JSON.stringify(result, null, 2) + "\n")
     return
