@@ -11,5 +11,9 @@
       "@bodash-app/cli"
     ]
   ],
-  "ignore": []
+  "ignore": [],
+  "privatePackages": {
+    "version": true,
+    "tag": false
+  }
 }
