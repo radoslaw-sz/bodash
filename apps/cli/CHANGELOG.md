@@ -1,5 +1,11 @@
 # @bodash-app/cli
 
+## 0.1.2
+
+### Patch Changes
+
+- f8a8e37: `bodash scan` says so when no live progress reached BoDash (the agent's progress tool was unavailable or not called), instead of silently showing only the result. The cost line is gone.
+
 ## 0.1.1
 
 ### Patch Changes
