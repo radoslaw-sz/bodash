@@ -1,5 +1,13 @@
 # @bodash-app/cli
 
+## 0.2.0
+
+### Minor Changes
+
+- 1e0c894: `bodash login [url]` signs a computer's CLI in to a BoDash through the browser: it opens BoDash's new authorize page, and one click sends an API token to the CLI on 127.0.0.1. The token is kept in `~/.config/bodash/config.json` (mode 600), and `bodash mcp`, `scan`, `prompt` and `discovery` read it there. The `claude mcp add` command now holds only the URL, and the plugin works with nothing to export. `--token-stdin` takes a pasted token on a machine without a browser; `bodash logout` forgets a login. `bodash init` signs its own computer in and then, asked first (`--yes` without asking, `--no-mcp` / `--no-scan` to skip), registers BoDash in Claude Code for every repository and scans the repository it was run in, while the browser shows the progress. The first-run screen notices once Claude Code has used its token, and then only asks for the scan.
+- 1e0c894: An easier start. `bodash init` puts the instance in `~/.bodash` (`BODASH_HOME` or `--dir` to change it) instead of the current directory, so its `.env` never ends up in a repository, and writes a `.gitignore` for `.env` and `backups/`. It asks only about telemetry: the port is the first free one from 3000, and the URL follows it unless `--url` says otherwise. It opens BoDash already signed in, through a one-time link valid for 10 minutes; `bodash open` makes a new one. The `claude mcp add` command printed by `init` and by BoDash (Tokens, first run) now has `-s user`, so BoDash's tools work in every repository, not only in the directory where the command was typed.
+- a983919: Your own BoDash project: `bodash new <namespace>` makes a repository for your own connectors (written against `@bodash-app/sdk` from npm) and sandbox blocks, next to the instance that runs them. `bodash dev` runs a second instance that reloads the connectors as you edit, `bodash deploy` bundles them and restarts the instance (no image to build: the official image loads the bundle at start-up), `bodash blocks pull` keeps sandbox blocks in git, and `bodash upgrade` checks the new image runs the project's connectors first. `@bodash/sdk` is now `@bodash-app/sdk` (1.2.0, with `./build`).
+
 ## 0.1.2
 
 ### Patch Changes

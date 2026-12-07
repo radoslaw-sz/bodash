@@ -2,7 +2,7 @@
   "mcpServers": {
     "bodash": {
       "command": "npx",
-      "args": ["-y", "@bodash-app/cli@${BODASH_CLI_VERSION:-0.1.2}", "mcp"],
+      "args": ["-y", "@bodash-app/cli@${BODASH_CLI_VERSION:-0.2.0}", "mcp"],
       "env": {
         "BODASH_URL": "${BODASH_URL:-}",
         "BODASH_TOKEN": "${BODASH_TOKEN:-}"
