@@ -118,17 +118,14 @@ To run it:
 npx @bodash-app/cli init
 ```
 
-This writes `docker-compose.yml` and a `.env` with generated secrets, starts BoDash and Postgres, creates a first API token and prints the command to connect Claude Code:
+Run it in your repository. It writes `docker-compose.yml` and a `.env` with generated secrets to `~/.bodash` (never into your repository; `BODASH_HOME` or `--dir` to change it), starts BoDash and Postgres on the first free port from 3000 and signs this computer's CLI in. Then it asks two questions:
 
-```bash
-claude mcp add bodash …    # printed by `bodash init`
-```
+- **Connect Claude Code?** It runs `claude mcp add -s user bodash …` for you: every repository gets BoDash's tools, and the command holds no secret (the token is in the CLI's own config file).
+- **Scan this repository now?** Claude Code reads it, read-only, while your browser, already signed in, shows the progress live.
 
-Open http://localhost:3000, sign in with the admin password from `.env`, then in Claude Code:
+`--yes` answers both, `--no-mcp` / `--no-scan` skips them. Later, `npx @bodash-app/cli open` opens BoDash signed in, and in any repository you can ask Claude Code:
 
-> Scan this repo for BoDash.
-
-The agent reports progress live in the browser. Add your provider token (GitHub, GitLab, Vercel, …) in the Portal form (never in chat), then ask:
+> Scan this repo for BoDash. Add your provider token (GitHub, GitLab, Vercel, …) in the Portal form (never in chat), then ask:
 
 > Show open pull requests older than 3 days, grouped by author.
 
@@ -137,6 +134,8 @@ The agent reports progress live in the browser. Add your provider token (GitHub,
 Manage the instance:
 
 ```bash
+npx @bodash-app/cli open        # open BoDash, signed in
+npx @bodash-app/cli login <url> # sign this computer in to a BoDash (another machine, a server)
 npx @bodash-app/cli upgrade     # backup, then move to this CLI's version
 npx @bodash-app/cli backup      # pg_dump and .env as two separate files
 npx @bodash-app/cli restore <file.sql> --yes
@@ -165,19 +164,26 @@ The reference project is [examples/project-acme](examples/project-acme).
 
 ## Connect Claude Code
 
-Two ways:
+`bodash init` does this on the machine it runs on. On another computer, or for a BoDash on a server:
 
-1. **Plugin** (works in any repo; MCP server and the `bodash-scan` skill):
+```bash
+npx @bodash-app/cli login https://bodash.example.com   # opens BoDash; one click on Authorize
+```
+
+The CLI keeps the API token in `~/.config/bodash/config.json` (mode 600), never in Claude Code's settings, and prints the command to run next. Then one of:
+
+1. **Plugin** (works in any repo; MCP server and the `bodash-scan` skill), nothing to set after `bodash login`:
    ```
    /plugin marketplace add radoslaw-sz/bodash
    /plugin install bodash@bodash
    ```
-   Set `BODASH_URL` and `BODASH_TOKEN` (Portal › Tokens).
-2. **MCP only**: `claude mcp add` with `npx -y @bodash-app/cli mcp`, `BODASH_URL` and `BODASH_TOKEN`. Cursor and other MCP clients use the same server.
+2. **MCP only**: `claude mcp add -s user bodash -e BODASH_URL=<url> -- npx -y @bodash-app/cli mcp` (`-s user`: in every repository, not only the directory you typed it in). Cursor and other MCP clients use the same server, with `BODASH_URL` and `BODASH_TOKEN` in their settings.
+
+No browser on that computer (SSH): create a token in BoDash › API tokens and paste it into `npx @bodash-app/cli login <url> --token-stdin`.
 
 To run discovery from CI or scripts: `npx @bodash-app/cli scan <dir>` (runs `claude -p` read-only and submits the result).
 
-The MCP server is a thin client over the Portal's HTTP API. To work with several instances (local and production), register one MCP entry per instance with its own URL and token.
+The MCP server is a thin client over the Portal's HTTP API. To work with several instances (local and production), `bodash login` to each (`--no-default` keeps the current default) and register one MCP entry per instance with its own `BODASH_URL`; the token for each comes from the CLI's config.
 
 ## What a view looks like
 

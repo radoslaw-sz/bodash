@@ -9,8 +9,9 @@ dashboards, scans, tokens and encrypted credentials all live in the database.
 ## Quick start
 
 ```bash
-npx @bodash-app/cli init          # writes docker-compose.yml + .env (generated secrets), starts it,
-                         # creates a first API token, prints the `claude mcp add …` command
+npx @bodash-app/cli init          # writes ~/.bodash/docker-compose.yml + .env (generated secrets), starts it
+                         # on the first free port from 3000, creates a first API token, prints the
+                         # `claude mcp add -s user …` command, opens a sign-in link
 ```
 
 By hand instead: `cp .env.example .env`, fill in the secrets (the commands are in the file),
@@ -18,15 +19,19 @@ By hand instead: `cp .env.example .env`, fill in the secrets (the commands are i
 
 | Command | What it does |
 |---|---|
-| `bodash init [--dir D] [--port N] [--url URL] [--telemetry\|--no-telemetry] [--yes] [--dry-run]` | Install an instance. |
+| `bodash init [--dir D] [--port N] [--url URL] [--telemetry\|--no-telemetry] [--no-mcp] [--no-scan] [--yes] [--dry-run]` | Install an instance in `~/.bodash` (`BODASH_HOME` or `--dir` to change it; it writes a `.gitignore` for `.env` and `backups/`), sign this computer's CLI in, then — asked first — connect Claude Code and scan the repository it was run in. |
+| `bodash open` | Open the instance signed in: a one-time link (10 minutes) signed with `BODASH_AUTH_SECRET`. |
+| `bodash login [url] [--token-stdin] [--no-default]`, `bodash logout [url]` | This computer's CLI gets an API token through the browser (or pasted); kept in `~/.config/bodash/config.json`. |
 | `bodash upgrade [--to VERSION]` | Back up, set `BODASH_VERSION` (default: the CLI's own version), pull, restart, wait for health. Use `npx @bodash-app/cli@<version> upgrade` to pick a version. |
 | `bodash backup` | `pg_dump` and a copy of `.env` as **two files** in `backups/`; store them apart. |
 | `bodash restore <file.sql> --yes` | Replace the data with a dump (use the `.env` saved with it). |
 | `bodash token …`, `bodash secrets rotate`, `bodash migrate` | Run in the container: `docker compose exec app bodash …`. |
 | `bodash mcp` | The MCP server for Claude Code (`npx -y @bodash-app/cli@<version> mcp`). |
 
-Open http://localhost:3000, sign in with `BODASH_ADMIN_PASSWORD`, create a token
-under **Tokens** — the page prints the `claude mcp add …` command with it.
+`init` opens BoDash signed in; later `bodash open` (or sign in with `BODASH_ADMIN_PASSWORD`).
+Other computers: `npx @bodash-app/cli login <url>`; tokens by hand under **API tokens**.
+`upgrade`, `backup`, `restore` and `open` find the instance in the current directory, else `./bodash`
+(where older versions put it), else `~/.bodash`.
 
 `docker-compose.yml` publishes the port on loopback only. Put a TLS reverse
 proxy in front before you change that, and set `BODASH_URL` to the public URL.
@@ -60,8 +65,12 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
   `bodash token create`. Only a hash is stored; each token has scopes
   (`read`, `views:write`, `data:read`, `scan:write`, `admin`), shows when it was
   last used and can be revoked at once on every instance. Use one per machine.
-  A token ends up in plain text in that machine's `~/.claude.json` — keep the
-  scopes narrow.
+  `bodash login <url>` gets one through the browser: the CLI listens on
+  127.0.0.1, BoDash's `/cli/authorize` page (admin session, never framed, a POST
+  only from its own origin) creates the token on a click and POSTs it to that
+  loopback address only. The CLI keeps it in `~/.config/bodash/config.json`
+  (mode 600) — not in `~/.claude.json`: `claude mcp add` holds only the URL.
+  It is still plain text on that machine; keep the scopes narrow.
 - **Credentials:** AES-256-GCM in the database, bound to the record's
   immutable `uid`. This protects a leaked dump or backup and anyone with
   read-only access to the database. It does **not** protect against someone who

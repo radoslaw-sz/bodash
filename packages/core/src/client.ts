@@ -37,11 +37,13 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: {
     try {
       res = await fetch(`${base}${path}`, { ...init, headers: { "content-type": "application/json", ...auth, ...init?.headers } })
     } catch {
-      throw new PortalError(`BoDash is not reachable at ${base}. Is it running? (\`docker compose up -d\`, or \`pnpm dev\` in the bodash repo)`, 0, null)
+      throw new PortalError(`BoDash is not reachable at ${base}. Is it running? (\`docker compose up -d\` in ~/.bodash — or wherever \`bodash init\` put it —, or \`pnpm dev\` in the bodash repo)`, 0, null)
     }
     if (res.status === 401 && !res.redirected) {
       throw new PortalError(
-        opts.token ? "BoDash rejected the token (invalid or revoked). Create a new one in BoDash › Tokens." : "BoDash needs an API token: create one in BoDash › Tokens and set BODASH_TOKEN.",
+        opts.token
+          ? `BoDash rejected the token (invalid or revoked). Sign in again: \`npx @bodash-app/cli login ${base}\`.`
+          : `BoDash needs an API token. Sign in once on this computer: \`npx @bodash-app/cli login ${base}\` (or set BODASH_TOKEN to a token from BoDash › API tokens).`,
         401,
         null,
       )

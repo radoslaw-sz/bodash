@@ -66,6 +66,34 @@ export function verifySession(secret: string, cookie: string | undefined, now = 
   }
 }
 
+/**
+ * A one-time sign-in link (`/login?ticket=…`) that `bodash init` / `bodash open` opens, so nobody copies the
+ * admin password. Signed with the session secret, but under its own label: a ticket is never a valid session
+ * cookie, nor a cookie a valid ticket. Short-lived; the Portal also refuses a `jti` it has seen.
+ */
+export const LOGIN_TICKET_TTL_MS = 10 * 60 * 1000
+const TICKET_LABEL = "login-ticket."
+
+export function signLoginTicket(secret: string, now = Date.now()): string {
+  const payload = b64(Buffer.from(JSON.stringify({ t: "login", exp: now + LOGIN_TICKET_TTL_MS, jti: b64(randomBytes(12)) })))
+  return `${payload}.${b64(mac(secret, TICKET_LABEL + payload))}`
+}
+
+export function verifyLoginTicket(secret: string, ticket: string | null | undefined, now = Date.now()): { jti: string; exp: number } | undefined {
+  if (!ticket) return undefined
+  const [payload, sig] = ticket.split(".")
+  if (!payload || !sig) return undefined
+  const expected = mac(secret, TICKET_LABEL + payload)
+  const given = Buffer.from(sig, "base64url")
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return undefined
+  try {
+    const p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { t?: string; exp?: number; jti?: string }
+    return p.t === "login" && typeof p.exp === "number" && p.exp > now && typeof p.jti === "string" ? { jti: p.jti, exp: p.exp } : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export const generateToken = () => `${TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
 export const looksLikeToken = (s: string | null | undefined): s is string => !!s && s.startsWith(TOKEN_PREFIX) && s.length > TOKEN_PREFIX.length + 20
@@ -82,6 +110,8 @@ export const scopeAllows = (granted: readonly string[], needed: Scope) => grante
 /** The scope a request needs. Sessions (the admin in the UI) are allowed everything. */
 export function requiredScope(method: string, pathname: string): Scope {
   const write = !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())
+  // Which tokens exist and when they were used: for the admin only, even to read.
+  if (/^\/api\/tokens(\/|$)/.test(pathname)) return "admin"
   if (/^\/api\/(data|sandbox\/query|blocks\/query)(\/|$)/.test(pathname)) return "data:read"
   if (!write) return "read"
   if (/^\/api\/(views|dashboard|sandbox-blocks)(\/|$)/.test(pathname)) return "views:write"

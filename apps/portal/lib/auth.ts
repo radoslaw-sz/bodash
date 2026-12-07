@@ -5,6 +5,7 @@ import {
   requiredScope,
   scopeAllows,
   SESSION_COOKIE,
+  verifyLoginTicket,
   verifySession,
   type AuthConfig,
 } from "@bodash/core/server"
@@ -19,17 +20,33 @@ import { getDb } from "./db"
  * live in Postgres, so a revoked token stops working on every instance.
  */
 
-const g = globalThis as { __bodashAuth?: { config: AuthConfig; tokens?: TokenStore; limiter: LoginLimiter } }
+const g = globalThis as { __bodashAuth?: { config: AuthConfig; tokens?: TokenStore; limiter: LoginLimiter; usedTickets: Map<string, number> } }
 
 function state() {
   if (g.__bodashAuth) return g.__bodashAuth
   const db = getDb()
-  return (g.__bodashAuth = { config: authConfig(), tokens: db && createTokenStore(db), limiter: db ? createLoginLimiter(db) : memoryLimiter() })
+  return (g.__bodashAuth = { config: authConfig(), tokens: db && createTokenStore(db), limiter: db ? createLoginLimiter(db) : memoryLimiter(), usedTickets: new Map() })
 }
 
 export const getAuthConfig = () => state().config
 export const getTokenStore = () => state().tokens
 export const getLoginLimiter = () => state().limiter
+
+/**
+ * A sign-in link from `bodash init` / `bodash open` (`signLoginTicket`): valid for 10 minutes and once. "Once" is
+ * remembered per process — with several replicas a ticket could be used once on each, still only inside its
+ * 10 minutes; it is opened on the machine that runs the instance.
+ */
+export function consumeLoginTicket(ticket: string | null | undefined): boolean {
+  const s = state()
+  if (!s.config.enabled) return false
+  const t = verifyLoginTicket(s.config.secret, ticket)
+  const now = Date.now()
+  for (const [jti, exp] of s.usedTickets) if (exp <= now) s.usedTickets.delete(jti)
+  if (!t || s.usedTickets.has(t.jti)) return false
+  s.usedTickets.set(t.jti, t.exp)
+  return true
+}
 
 /** Without a database (single process) the limiter lives in memory. */
 function memoryLimiter(): LoginLimiter {

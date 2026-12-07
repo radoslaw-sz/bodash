@@ -18,8 +18,10 @@ export default function Security() {
       <P>
         Scopes: <C>read</C>, <C>views:write</C>, <C>data:read</C>, <C>scan:write</C>,{" "}
         <C>admin</C>. Only a hash is stored; each token shows when it was last used. Use one per
-        machine, with narrow scopes: it sits in plain text in that machine&apos;s Claude Code
-        config. Failed logins are limited (5 per 15 minutes per client).
+        machine, with narrow scopes. <C>bodash login</C> keeps it in the CLI&apos;s own config file
+        (<C>~/.config/bodash/config.json</C>, readable by that user only), not in Claude Code&apos;s
+        settings; the authorize page sends it to the CLI on 127.0.0.1 only, never framed, and only for a
+        request from BoDash&apos;s own origin. Failed logins are limited (5 per 15 minutes per client).
       </P>
       <H2>What encryption protects</H2>
       <P>

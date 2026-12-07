@@ -34,7 +34,11 @@ const nextConfig: NextConfig = {
   // The sandbox block compiler runs esbuild's native binary.
   serverExternalPackages: ["esbuild"],
   async headers() {
-    return [{ source: "/:path*", headers: [{ key: "Content-Security-Policy", value: frameSrc }] }]
+    return [
+      { source: "/:path*", headers: [{ key: "Content-Security-Policy", value: frameSrc }] },
+      // `bodash login`'s page creates a token on a click: it is never framed (the later rule wins for this path).
+      { source: "/cli/:path*", headers: [{ key: "Content-Security-Policy", value: `${frameSrc}; frame-ancestors 'none'` }] },
+    ]
   },
   // Old onboarding / add-repository links (CLI, plugin, MCP) → Repositories › Add repository.
   async redirects() {

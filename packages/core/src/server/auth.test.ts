@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { authConfig, generateToken, hashToken, looksLikeToken, parseScopes, requiredScope, scopeAllows, signSession, verifySession } from "./auth"
+import { authConfig, generateToken, hashToken, looksLikeToken, parseScopes, requiredScope, scopeAllows, signLoginTicket, signSession, verifyLoginTicket, verifySession, LOGIN_TICKET_TTL_MS } from "./auth"
 
 const prod = { NODE_ENV: "production" } as NodeJS.ProcessEnv
 
@@ -27,6 +27,24 @@ describe("sessions", () => {
   })
 })
 
+describe("login tickets", () => {
+  const secret = "s".repeat(32)
+  it("verify once signed, until they expire", () => {
+    const now = Date.now()
+    const t = signLoginTicket(secret, now)
+    expect(verifyLoginTicket(secret, t, now)?.jti).toBeTruthy()
+    expect(verifyLoginTicket(secret, t, now + LOGIN_TICKET_TTL_MS + 1)).toBeUndefined()
+    expect(verifyLoginTicket("x".repeat(32), t, now)).toBeUndefined()
+    expect(signLoginTicket(secret, now)).not.toBe(t)
+    expect(verifyLoginTicket(secret, `${t}x`, now)).toBeUndefined()
+    expect(verifyLoginTicket(secret, "", now)).toBeUndefined()
+  })
+  it("are never a session cookie, and a cookie is never a ticket", () => {
+    expect(verifySession(secret, signLoginTicket(secret))).toBe(false)
+    expect(verifyLoginTicket(secret, signSession(secret))).toBeUndefined()
+  })
+})
+
 describe("tokens and scopes", () => {
   it("generate recognizable, hashable tokens", () => {
     const t = generateToken()
@@ -41,6 +59,7 @@ describe("tokens and scopes", () => {
     expect(requiredScope("GET", "/api/data/github/commits")).toBe("data:read")
     expect(requiredScope("POST", "/api/scan")).toBe("scan:write")
     expect(requiredScope("POST", "/api/something-else")).toBe("admin")
+    expect(requiredScope("GET", "/api/tokens/status")).toBe("admin")
   })
   it("let admin do everything and parse lists", () => {
     expect(scopeAllows(["admin"], "views:write")).toBe(true)

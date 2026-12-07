@@ -1,5 +1,5 @@
 import { safeEqual, SESSION_COOKIE, SESSION_TTL_MS, signSession } from "@bodash/core/server"
-import { clientKey, getAuthConfig, getLoginLimiter } from "@/lib/auth"
+import { clientKey, consumeLoginTicket, getAuthConfig, getLoginLimiter } from "@/lib/auth"
 
 export const dynamic = "force-dynamic"
 
@@ -17,9 +17,31 @@ h1{font-size:1.25rem;margin:0}input,button{font:inherit;padding:.6rem .75rem;bor
     { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" } },
   )
 
+/** The session cookie a successful sign-in sets (`Secure` on https). */
+function signedIn(req: Request, secret: string, next: string) {
+  const secure = (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https"
+  const cookie = `${SESSION_COOKIE}=${signSession(secret)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_MS / 1000}${secure ? "; Secure" : ""}`
+  return new Response(null, { status: 303, headers: { location: next, "set-cookie": cookie, "cache-control": "no-store", "referrer-policy": "no-referrer" } })
+}
+
 export async function GET(req: Request) {
-  if (!getAuthConfig().enabled) return new Response(null, { status: 303, headers: { location: "/" } })
-  return page(safeNext(new URL(req.url).searchParams.get("next")))
+  const config = getAuthConfig()
+  if (!config.enabled) return new Response(null, { status: 303, headers: { location: "/" } })
+  const params = new URL(req.url).searchParams
+  const next = safeNext(params.get("next"))
+  const ticket = params.get("ticket")
+  if (ticket === null) return page(next)
+  // A one-time link from `bodash init` / `bodash open`: the redirect drops it from the address bar.
+  const limiter = getLoginLimiter()
+  const key = clientKey(req.headers)
+  const wait = await limiter.retryAfter(key)
+  if (wait > 0) return page(next, `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.`, 429)
+  if (!consumeLoginTicket(ticket)) {
+    await limiter.fail(key)
+    return page(next, "This sign-in link has expired or was already used. Sign in with the password, or run `bodash open` for a new link.", 401)
+  }
+  await limiter.succeed(key)
+  return signedIn(req, config.secret, next)
 }
 
 export async function POST(req: Request) {
@@ -37,7 +59,5 @@ export async function POST(req: Request) {
     return page(next, "Wrong password.", 401)
   }
   await limiter.succeed(key)
-  const secure = (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https"
-  const cookie = `${SESSION_COOKIE}=${signSession(config.secret)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_MS / 1000}${secure ? "; Secure" : ""}`
-  return new Response(null, { status: 303, headers: { location: next, "set-cookie": cookie, "cache-control": "no-store" } })
+  return signedIn(req, config.secret, next)
 }

@@ -8,7 +8,7 @@ description: Scan (discover) the current repository for BoDash — apps, deploy 
 BoDash owns the instructions and the result format; this skill only starts the flow.
 
 1. Call the MCP tool `get_prompt` with `{ "name": "scan-repo" }` (server `bodash`).
-   - If the tool is unavailable or BoDash is not reachable, tell the user to start BoDash (`docker compose up -d` in the folder `bodash init` created, or `pnpm dev` in the bodash repo) and check `BODASH_URL`; if it answers 401, `BODASH_TOKEN` must be an API token from BoDash › Tokens; stop.
+   - If the tool is unavailable or BoDash is not reachable, tell the user to start BoDash (`docker compose up -d` in `~/.bodash`, the folder `bodash init` created, or `pnpm dev` in the bodash repo) and check `BODASH_URL`; if it answers 401, the user signs the CLI in once with `npx @bodash-app/cli login <BoDash URL>` and reconnects the MCP server (`/mcp`); stop.
 2. Follow the returned prompt exactly. It is read-only: do not modify files in the repository.
    After each step — before starting the next one, never batched at the end — call `report_scan_progress` with what you found; the user watches the scan live in BoDash.
 3. Submit with `submit_scan_result`. If BoDash returns `errors`, fix them and resubmit (never include secrets).

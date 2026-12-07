@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto"
+import { mcpAddCommand as mcpAdd } from "@bodash/core"
 
 /**
  * The files `bodash init` writes and the edits `upgrade` makes — pure
@@ -104,11 +105,17 @@ export function customImageOrg(env: Record<string, string>): string | undefined 
   return org && org !== DEFAULT_IMAGE_ORG ? org : undefined
 }
 
+/** The instance directory's .gitignore: its secrets and backups never go into git, wherever it lives. */
+export const renderInstanceGitignore = () => `# Written by \`bodash init\`: secrets and backups stay out of git.
+.env
+backups/
+`
+
 export const publicUrl = (port: number) => `http://localhost:${port}`
 
-export function mcpAddCommand(o: { url: string; token: string; cliVersion: string }): string {
-  const pkg = o.cliVersion === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${o.cliVersion}`
-  return `claude mcp add bodash -e BODASH_URL=${o.url} -e BODASH_TOKEN=${o.token} -- npx -y ${pkg} mcp`
+/** Without a token: \`bodash mcp\` reads it from the CLI's configuration (\`bodash login\`), so none sits in ~/.claude.json. */
+export function mcpAddCommand(o: { url: string; token?: string; cliVersion: string }): string {
+  return mcpAdd({ url: o.url, token: o.token, pkg: o.cliVersion === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${o.cliVersion}` })
 }
 
 /** What the daily anonymous ping contains, in words — shown by `init` before it asks (docs/TELEMETRY.md). */
@@ -118,3 +125,32 @@ export const TELEMETRY_SUMMARY = [
   "counts: repositories, views, connections per built-in integration (e.g. github: 1)",
   "nothing else: no names, URLs, repository names, credentials or IP addresses are stored",
 ]
+
+/** What `init` does after the instance is up (`initFollowUps`). */
+export interface FollowUpInput {
+  /** A terminal to ask on. */
+  interactive: boolean
+  /** --yes: take the default answers (yes). */
+  yes: boolean
+  noMcp: boolean
+  noScan: boolean
+  /** `claude` is on the PATH. */
+  hasClaude: boolean
+  /** Claude Code already has a server named bodash (left alone: it may point at another instance). */
+  mcpExists: boolean
+  /** The git repository `init` was run in, if any (not the instance's own directory). */
+  repo?: string
+}
+
+export interface FollowUps {
+  mcp: "add" | "ask" | "exists" | "print"
+  scan: "run" | "ask" | "skip"
+}
+
+/** Connect Claude Code and scan the repository by itself, asking first on a terminal; without one only with --yes. */
+export function initFollowUps(i: FollowUpInput): FollowUps {
+  const auto = i.yes ? "yes" : i.interactive ? "ask" : "no"
+  const mcp = i.noMcp || !i.hasClaude ? "print" : i.mcpExists ? "exists" : auto === "yes" ? "add" : auto === "ask" ? "ask" : "print"
+  const scan = i.noScan || !i.hasClaude || !i.repo ? "skip" : auto === "yes" ? "run" : auto === "ask" ? "ask" : "skip"
+  return { mcp, scan }
+}

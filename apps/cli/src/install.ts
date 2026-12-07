@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import { chmodSync, closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs"
+import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import readline from "node:readline/promises"
@@ -7,14 +8,20 @@ import {
   customImageOrg,
   generateSecrets,
   imageTag,
+  initFollowUps,
   mcpAddCommand,
   parseEnv,
   publicUrl,
   renderCompose,
   renderEnv,
+  renderInstanceGitignore,
   setEnvVar,
   TELEMETRY_SUMMARY,
 } from "./install-files"
+import { createPortalClient } from "@bodash/core"
+import { withLogin } from "./config-files"
+import { readConfig, writeConfig } from "./config"
+import { runScan } from "./scan"
 import { CLI_VERSION } from "./version"
 
 /**
@@ -37,6 +44,9 @@ export interface InstallFlags {
   /** deploy: build an image (official + the bundle) with this tag instead of restarting the local instance. */
   image?: string
   skipTests?: boolean
+  /** init: do not register the MCP server in Claude Code / do not scan the repository. */
+  noMcp?: boolean
+  noScan?: boolean
   cwd: string
   log: (msg: string) => void
 }
@@ -84,16 +94,75 @@ export async function waitHealthy(base: string, dir: string, timeoutMs = 180_000
   throw new Error(`BoDash did not become healthy at ${base} within ${timeoutMs / 1000}s. See: docker compose logs app (in ${dir})`)
 }
 
-/** Where an instance lives: --dir, else the current directory when it holds one, else ./bodash. */
+/**
+ * Where `bodash init` puts an instance: BODASH_HOME, else ~/.bodash — never the current directory, which is
+ * often a repository (its .env holds the encryption key).
+ */
+export const defaultInstanceDir = () => path.resolve(process.env.BODASH_HOME || path.join(os.homedir(), ".bodash"))
+
+const holdsInstance = (dir: string) => existsSync(path.join(dir, COMPOSE_FILE)) && existsSync(path.join(dir, ".env"))
+
+/** Where an instance lives: --dir, else the current directory when it holds one, else ./bodash (where older versions put it), else the default. */
 export function instanceDir(f: InstallFlags): string {
   if (f.dir) return path.resolve(f.cwd, f.dir)
   const here = path.resolve(f.cwd)
-  return existsSync(path.join(here, COMPOSE_FILE)) && existsSync(path.join(here, ".env")) ? here : path.resolve(here, "bodash")
+  if (holdsInstance(here)) return here
+  if (holdsInstance(path.join(here, "bodash"))) return path.join(here, "bodash")
+  return defaultInstanceDir()
 }
 
 export function requireInstance(dir: string) {
-  if (!existsSync(path.join(dir, COMPOSE_FILE)) || !existsSync(path.join(dir, ".env")))
-    throw new Error(`no BoDash instance in ${dir} (docker-compose.yml and .env). Create one with \`bodash init\`, or pass --dir.`)
+  if (!holdsInstance(dir))
+    throw new Error(`no BoDash instance in ${dir} (docker-compose.yml and .env). Create one with \`bodash init\`, or pass --dir (or set BODASH_HOME).`)
+}
+
+/** The first port from `start` nobody listens on at 127.0.0.1 (a published Docker port counts), skipping `skip`. */
+export async function freePort(start = 3000, skip: number[] = []): Promise<number> {
+  const free = (port: number) =>
+    new Promise<boolean>((resolve) => {
+      const srv = net.createServer()
+      srv.once("error", () => resolve(false))
+      srv.listen(port, "127.0.0.1", () => srv.close(() => resolve(true)))
+    })
+  for (let p = start; p < start + 50; p++) if (!skip.includes(p) && (await free(p))) return p
+  throw new Error(`no free port between ${start} and ${start + 49}; pass --port`)
+}
+
+/** --port, else the first free one from 3000 (said when it is not 3000). */
+export async function pickPort(f: InstallFlags, skip: number[] = []): Promise<number> {
+  if (f.port) {
+    const port = Number(f.port)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`invalid port: ${f.port}`)
+    return port
+  }
+  const port = await freePort(3000, skip)
+  if (port !== 3000) f.log(`port 3000 is taken: using ${port} (--port to pick another)`)
+  return port
+}
+
+/**
+ * A one-time sign-in link (10 minutes) for the instance's admin, signed with its BODASH_AUTH_SECRET: `init`,
+ * `new` and `open` open it, so nobody copies the admin password into the browser.
+ */
+export async function loginUrl(url: string, authSecret: string): Promise<string> {
+  const { signLoginTicket } = await import("@bodash/core/server")
+  return `${url.replace(/\/$/, "")}/login?ticket=${signLoginTicket(authSecret)}`
+}
+
+/** `bodash open`: a fresh sign-in link to the instance (the one `init` opened lasts 10 minutes). */
+export async function open(f: InstallFlags) {
+  const dir = instanceDir(f)
+  requireInstance(dir)
+  const env = parseEnv(readFileSync(path.join(dir, ".env"), "utf8"))
+  const url = env.BODASH_URL || publicUrl(portOf(dir))
+  if (!env.BODASH_AUTH_SECRET) {
+    f.log(url)
+    openBrowser(url)
+    return
+  }
+  const link = await loginUrl(url, env.BODASH_AUTH_SECRET)
+  f.log(`Sign-in link (valid 10 minutes, once):\n  ${link}`)
+  openBrowser(link)
 }
 
 export const portOf = (dir: string) => Number(readFileSync(path.join(dir, COMPOSE_FILE), "utf8").match(/127\.0\.0\.1:(\d+):3000/)?.[1] ?? 3000)
@@ -122,12 +191,12 @@ export async function askTelemetry(f: InstallFlags): Promise<boolean> {
 }
 
 export async function init(f: InstallFlags) {
-  const dir = path.resolve(f.cwd, f.dir ?? "bodash")
-  if (existsSync(path.join(dir, ".env"))) throw new Error(`${dir} already holds an instance. Upgrade it with \`bodash upgrade --dir ${f.dir ?? "bodash"}\`.`)
+  const dir = f.dir ? path.resolve(f.cwd, f.dir) : defaultInstanceDir()
+  if (existsSync(path.join(dir, ".env")))
+    throw new Error(`${dir} already holds an instance. Open it with \`bodash open\`, upgrade it with \`bodash upgrade\`${f.dir ? ` --dir ${f.dir}` : ""}.`)
 
-  const port = Number(f.port ?? (await ask(f, "Port to publish on 127.0.0.1", "3000")))
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`invalid port: ${f.port}`)
-  const url = (f.url ?? (await ask(f, "URL people will open BoDash on", publicUrl(port)))).replace(/\/$/, "")
+  const port = await pickPort(f)
+  const url = (f.url ?? publicUrl(port)).replace(/\/$/, "")
 
   const telemetry = await askTelemetry(f)
 
@@ -137,6 +206,8 @@ export async function init(f: InstallFlags) {
   writeFileSync(path.join(dir, COMPOSE_FILE), renderCompose(port))
   writeFileSync(path.join(dir, ".env"), renderEnv({ url, version, telemetry }, secrets), { mode: 0o600 })
   chmodSync(path.join(dir, ".env"), 0o600)
+  // Kept out of git even when --dir puts the instance inside a repository.
+  writeFileSync(path.join(dir, ".gitignore"), renderInstanceGitignore())
   f.log(`\n✓ wrote ${path.join(dir, COMPOSE_FILE)} and .env (secrets generated, mode 600)`)
 
   if (f.dryRun) {
@@ -153,17 +224,86 @@ export async function init(f: InstallFlags) {
   const out = docker(dir, ["exec", "-T", "app", "bodash", "token", "create", `${os.hostname()}-mcp`], { capture: true })
   const token = out.split("\n").map((l) => l.trim()).filter(Boolean).pop()!
 
-  f.log(`
-BoDash is running at ${url}
-  Sign in with this admin password (shown once; it is also in ${path.join(dir, ".env")}):
-    ${secrets.adminPassword}
+  // This computer's CLI is signed in (as `bodash login` would): `bodash mcp` reads the token there.
+  const config = writeConfig(withLogin(readConfig(f.log), local, token, { makeDefault: true }))
 
-Connect Claude Code (the token has narrow scopes; revoke it any time under Tokens):
-  ${mcpAddCommand({ url: local, token, cliVersion: CLI_VERSION })}
+  const link = await loginUrl(url, secrets.authSecret)
+  f.log(`
+BoDash is running at ${url} (instance files: ${dir})
+  Opening a sign-in link (valid 10 minutes, once; \`bodash open\` makes a new one):
+    ${link}
+  Admin password, for later (also in ${path.join(dir, ".env")}):
+    ${secrets.adminPassword}
+  This computer's API token: ${config} (readable by you only; revoke it any time under API tokens).
 
 Back up ${path.join(dir, ".env")} separately from the database (\`bodash backup\`):
-the database dump cannot be read without its encryption key.`)
-  openBrowser(url)
+the database dump cannot be read without its encryption key.
+`)
+  openBrowser(link)
+  await followUps(f, dir, local, token)
+}
+
+const has = (cmd: string, args: string[], cwd?: string) => {
+  const r = spawnSync(cmd, args, { cwd, stdio: "ignore", timeout: 15_000 })
+  return !r.error && r.status === 0
+}
+
+/** The git repository `cwd` is in, unless it is the instance's own directory. */
+function repoOf(cwd: string, instance: string): string | undefined {
+  const r = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd, encoding: "utf8", timeout: 15_000 })
+  const top = r.status === 0 ? r.stdout.trim() : ""
+  return top && path.resolve(top) !== path.resolve(instance) ? top : undefined
+}
+
+/** A yes/no question whose default is yes. */
+async function confirm(f: InstallFlags, question: string): Promise<boolean> {
+  const a = await ask(f, question, "Y/n")
+  return a === "Y/n" || /^y(es)?$/i.test(a)
+}
+
+/**
+ * After `init`: connect Claude Code (user scope, no secret: `bodash mcp` reads the saved login) and scan the
+ * repository `init` was run in, so the browser that just opened shows it live. Asked first on a terminal.
+ */
+async function followUps(f: InstallFlags, dir: string, local: string, token: string) {
+  const hasClaude = has("claude", ["--version"])
+  const repo = repoOf(f.cwd, dir)
+  const plan = initFollowUps({
+    interactive: !!process.stdin.isTTY,
+    yes: !!f.yes,
+    noMcp: !!f.noMcp,
+    noScan: !!f.noScan,
+    hasClaude,
+    mcpExists: hasClaude && has("claude", ["mcp", "get", "bodash"]),
+    repo,
+  })
+  const command = mcpAddCommand({ url: local, cliVersion: CLI_VERSION })
+
+  let connected = false
+  if (plan.mcp === "exists") f.log(`Claude Code already has a server named "bodash"; left as it is. To point it here:\n  claude mcp remove -s user bodash && ${command}`)
+  else if (plan.mcp === "print") f.log(`Connect Claude Code, for every repository:\n  ${command}`)
+  else if (plan.mcp === "add" || (await confirm(f, "Connect Claude Code to this BoDash, in every repository?"))) {
+    const pkg = CLI_VERSION === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${CLI_VERSION}`
+    connected = has("claude", ["mcp", "add", "-s", "user", "bodash", "-e", `BODASH_URL=${local}`, "--", "npx", "-y", pkg, "mcp"])
+    f.log(connected ? "✓ Claude Code connected (user scope: every repository)" : `! could not register the MCP server; run it yourself:\n  ${command}`)
+  } else f.log(`Later:\n  ${command}`)
+
+  if (plan.scan === "skip") {
+    if (!repo || plan.mcp === "print") f.log(`\nThen, in your repository, ask Claude Code: “Scan this repo for BoDash”.`)
+    else f.log(`\nThen ask Claude Code in ${repo}: “Scan this repo for BoDash”.`)
+    return
+  }
+  if (plan.scan === "ask" && !(await confirm(f, `Scan ${repo} now? Claude Code reads it (read-only) and BoDash shows the progress; a few minutes.`))) {
+    f.log(`Later, in ${repo}: ask Claude Code “Scan this repo for BoDash”, or run \`npx @bodash-app/cli scan\`.`)
+    return
+  }
+  const portal = createPortalClient(local, { token })
+  try {
+    await runScan({ dir: repo!, portal, token, claudeBin: "claude", progress: true, log: f.log })
+  } catch (e) {
+    f.log(`! the scan did not finish: ${(e as Error).message}\n  Try again with \`npx @bodash-app/cli scan ${repo}\`, or ask Claude Code “Scan this repo for BoDash”.`)
+  }
+  if (connected) f.log(`\nNext, in ${repo}: ask Claude Code for a view, e.g. “Show open pull requests older than 3 days”.`)
 }
 
 // ---- backup / restore --------------------------------------------------------------------

@@ -15,7 +15,10 @@ export default function Cli() {
       <Table
         head={["Command", "What it does"]}
         rows={[
-          [<C key="i">init [--dir D] [--port N] [--url URL] [--telemetry|--no-telemetry] [--yes] [--dry-run]</C>, "Install an instance: compose file, .env with generated secrets, start, first token."],
+          [<C key="i">init [--dir D] [--port N] [--url URL] [--telemetry|--no-telemetry] [--no-mcp] [--no-scan] [--yes] [--dry-run]</C>, "Install an instance in ~/.bodash (BODASH_HOME or --dir to change it): compose file, .env with generated secrets, start on the first free port from 3000, sign this computer in, open a sign-in link. Then, asked first (--yes: without asking): connect Claude Code (claude mcp add -s user, no secret in it) and scan the repository it was run in."],
+          [<C key="l">login [url] [--token-stdin] [--no-default]</C>, "Sign this computer's CLI in to a BoDash: opens its /cli/authorize page, one click. The token goes to ~/.config/bodash/config.json (mode 600); bodash mcp, scan, prompt and discovery read it there. --token-stdin: paste a token from API tokens (no browser)."],
+          [<C key="lo">logout [url]</C>, "Forget the saved login (revoke the token under API tokens)."],
+          [<C key="o">open</C>, "Open the instance in the browser, signed in: a one-time link valid for 10 minutes."],
           [<C key="n">new &lt;namespace&gt; [--dir D] [--port N] [--yes] [--dry-run]</C>, "Your own project: a repository for your connectors and sandbox blocks, plus the instance that runs them."],
           [<C key="d">dev [--port N]</C>, "In a project: a second instance on 127.0.0.1:3100 (no sign-in, own data) that reloads your connectors as you edit."],
           [<C key="dp">deploy [--skip-tests] [--image TAG]</C>, "In a project: tests, bundle the connectors, restart the instance, report the extension; sync sandbox-blocks/. --image builds the official image plus the bundle instead."],

@@ -7,7 +7,7 @@ import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { createPortalClient, PortalError, SDK_VERSION, type ExtensionReport } from "@bodash/core"
 import { DEFAULT_IMAGE_ORG, generateSecrets, imageTag, parseEnv, publicUrl, renderEnv, setEnvVar } from "./install-files"
-import { ask, askTelemetry, backup, COMPOSE_FILE, docker, openBrowser, portOf, requireDocker, requireInstance, waitHealthy, type InstallFlags } from "./install"
+import { askTelemetry, backup, COMPOSE_FILE, docker, loginUrl, openBrowser, pickPort, portOf, requireDocker, requireInstance, waitHealthy, type InstallFlags } from "./install"
 import {
   DEFAULT_DEV_PORT,
   DEV_DATA,
@@ -60,8 +60,9 @@ export function projectMcpEnv(cwd: string): void {
   const p = readProject(cwd)
   if (!p || !existsSync(path.join(cwd, COMPOSE_FILE))) return
   const env = envOf(cwd)
-  process.env.BODASH_URL ??= `http://127.0.0.1:${portOf(cwd)}`
-  if (env.BODASH_TOKEN) process.env.BODASH_TOKEN ??= env.BODASH_TOKEN
+  // An empty variable is not set: the plugin passes \`\${BODASH_URL:-}\`.
+  if (!process.env.BODASH_URL?.trim()) process.env.BODASH_URL = `http://127.0.0.1:${portOf(cwd)}`
+  if (env.BODASH_TOKEN && !process.env.BODASH_TOKEN?.trim()) process.env.BODASH_TOKEN = env.BODASH_TOKEN
 }
 
 function run(cmd: string, args: string[], cwd: string, what: string) {
@@ -230,9 +231,9 @@ export async function newProject(f: InstallFlags, namespaceArg: string | undefin
   const dir = path.resolve(f.cwd, f.dir ?? `${namespace}-bodash`)
   if (existsSync(path.join(dir, "bodash.ext.json")) || existsSync(path.join(dir, ".env"))) throw new Error(`${dir} already holds a BoDash project or instance.`)
 
-  const port = Number(f.port ?? (await ask(f, "Port to publish the instance on 127.0.0.1", "3000")))
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`invalid port: ${f.port}`)
-  const url = (f.url ?? (await ask(f, "URL people will open BoDash on", publicUrl(port)))).replace(/\/$/, "")
+  // Never the port of `bodash dev`, which this project starts next to it.
+  const port = await pickPort(f, [DEFAULT_DEV_PORT])
+  const url = (f.url ?? publicUrl(port)).replace(/\/$/, "")
   const telemetry = await askTelemetry(f)
 
   mkdirSync(dir, { recursive: true })
@@ -262,9 +263,12 @@ export async function newProject(f: InstallFlags, namespaceArg: string | undefin
   const envPath = path.join(dir, ".env")
   writeFileSync(envPath, setEnvVar(readFileSync(envPath, "utf8"), "BODASH_TOKEN", token), { mode: 0o600 })
 
+  const link = await loginUrl(url, secrets.authSecret)
   f.log(`
 BoDash is running at ${url}
-  Sign in with this admin password (shown once; it is also in ${envPath}):
+  Opening a sign-in link (valid 10 minutes, once; \`npx bodash open\` makes a new one):
+    ${link}
+  Admin password, for later (also in ${envPath}):
     ${secrets.adminPassword}
 
 Next, in ${dir}:
@@ -274,7 +278,7 @@ Next, in ${dir}:
   npx bodash deploy           tests, bundle, restart this instance — no image to build
 
 Back up .env separately from the database (\`npx bodash backup\`).`)
-  openBrowser(url)
+  openBrowser(link)
 }
 
 // ---- deploy ---------------------------------------------------------------------------------
