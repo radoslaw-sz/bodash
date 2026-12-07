@@ -56,7 +56,9 @@ export function renderProjectPackageJson(namespace: string, o: { sdkVersion: str
     type: "module",
     scripts: { test: "vitest run", typecheck: "tsc --noEmit", dev: "bodash dev", deploy: "bodash deploy" },
     dependencies: { "@bodash-app/sdk": `^${o.sdkVersion}` },
-    devDependencies: { "@bodash-app/cli": cli, "@types/node": "^20", typescript: "^5", vitest: "^4" },
+    // vitest ~4.0: from 4.1 vitest makes vite a required peer, and npm 10 (Node 20 and 22) fails on it with
+    // "Cannot read properties of null (reading 'edgesOut')" — `npm install` in a new project would stop.
+    devDependencies: { "@bodash-app/cli": cli, "@types/node": "^20", typescript: "^5", vitest: "~4.0.18" },
   }
   return `${JSON.stringify(pkg, null, 2)}\n`
 }

@@ -15,6 +15,6 @@
     "@bodash-app/cli": "*",
     "@types/node": "^20",
     "typescript": "^5",
-    "vitest": "^4"
+    "vitest": "~4.0.18"
   }
 }
