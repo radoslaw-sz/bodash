@@ -54,7 +54,12 @@ export function CredentialsForm({
             required={f.required && !connection}
             autoComplete="off"
           />
-          {f.help && <p className="text-xs text-muted-foreground">{f.help}</p>}
+          {(f.help || (connection && f.kind === "url" && secretKeys.size > 0)) && (
+            <p className="text-xs text-muted-foreground">
+              {f.help}
+              {connection && f.kind === "url" && secretKeys.size > 0 && " Changing it requires re-entering the secret fields."}
+            </p>
+          )}
         </div>
       ))}
       {/* mt-auto: in a stretched card the actions sit at the bottom, aligned across a row. */}

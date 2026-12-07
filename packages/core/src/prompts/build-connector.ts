@@ -116,7 +116,7 @@ ${layout.readFirst}
 1. ${layout.setup}
    Source code imports **only** from \`@bodash-app/sdk\` (tests: \`@bodash-app/sdk/testing\`, \`vitest\`) — never \`@bodash/core\` or the Portal.
 2. **Manifest** (\`defineConnector({ manifest, bind, fetch, enrich?, dimensionValues? })\`):
-   - \`id: "${id}"\`, \`name\`, \`description\` (one line, for people and the AI), lucide \`icon\`, \`credentialsUrl\`, \`credentials\` (\`secret: true\` for tokens; least privilege, read-only scopes — say which in \`help\`). Never a repository / project id in credentials: those come from scope.
+   - \`id: "${id}"\`, \`name\`, \`description\` (one line, for people and the AI), lucide \`icon\`, \`credentialsUrl\`, \`credentials\` (\`secret: true\` for tokens; least privilege, read-only scopes — say which in \`help\`; \`kind: "url"\` on a field that says where requests go, such as a host or base URL, so changing it requires the secrets again). Never a repository / project id in credentials: those come from scope.
    - \`detect\`: files / dependencies / patterns from the evidence above, so future scans recognise it.
    - \`resources\`: each maps onto one existing entity kind (${ENTITY_KINDS.join(", ")}); return the entity types from \`@bodash-app/sdk\` (\`Deployment\`, \`PullRequest\`, …) so field names and types match \`entities.ts\` — widgets, transforms and formatters only know those fields. If a resource needs a new kind, **stop** and propose the entity schema to the user first. \`params\`: only what a widget may set; ones filled from scope say so in their label.
    - Fill \`refs\` with cross-system ids (commit SHAs, issue keys, PR numbers) — that is what joins this provider with the others.

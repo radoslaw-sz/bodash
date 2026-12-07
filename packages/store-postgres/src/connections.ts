@@ -40,14 +40,20 @@ export interface PostgresConnectionStore extends ConnectionStore {
 export function createPostgresConnectionStore(db: Db, ring: Keyring, ready: () => Promise<unknown> = async () => {}): PostgresConnectionStore {
   const q = async <T>(sql: string, params?: unknown[], t: Queryable = db) => (await ready(), (await t.query<T>(sql, params)).rows)
 
-  const toConnection = (r: Row): Connection => {
+  // A connection whose `secret_ref` cannot be read is listed without credentials (and logged once), so one missing
+  // variable does not hide every connection; `get` — what a fetch reads through — throws, naming the variable, never a value.
+  const warned = new Set<string>()
+  const toConnection = (r: Row, strict: boolean): Connection => {
     let credentials: Record<string, string> = {}
     if (r.secret_ref) {
-      const [kind, name] = [r.secret_ref.slice(0, r.secret_ref.indexOf(":")), r.secret_ref.slice(r.secret_ref.indexOf(":") + 1)]
-      if (kind !== "env") throw new Error(`Connection ${r.id}: unsupported secret_ref "${kind}:" (only env:NAME)`)
-      const raw = process.env[name]
-      if (!raw) throw new Error(`Connection ${r.id}: environment variable ${name} is not set`)
-      credentials = JSON.parse(raw) as Record<string, string>
+      const ref = readSecretRef(r.id, r.secret_ref)
+      if ("error" in ref) {
+        if (strict) throw new Error(ref.error)
+        if (!warned.has(`${r.id}\0${ref.error}`)) {
+          warned.add(`${r.id}\0${ref.error}`)
+          console.warn(`[bodash] ${ref.error}`)
+        }
+      } else credentials = ref.credentials
     } else if (r.secret_ct && r.secret_iv && r.key_id) {
       credentials = open(ring, r.uid, { ct: r.secret_ct, iv: r.secret_iv, keyId: r.key_id })
     }
@@ -61,11 +67,11 @@ export function createPostgresConnectionStore(db: Db, ring: Keyring, ready: () =
       const rows = connectorId
         ? await q<Row>(`select ${COLUMNS} from connections where connector = $1 order by id`, [connectorId])
         : await q<Row>(`select ${COLUMNS} from connections order by id`)
-      return rows.map(toConnection)
+      return rows.map((r) => toConnection(r, false))
     },
     get: async (id) => {
       const [row] = await q<Row>(`select ${COLUMNS} from connections where id = $1`, [id])
-      return row ? toConnection(row) : undefined
+      return row ? toConnection(row, true) : undefined
     },
     async save(input) {
       await ready()
@@ -128,4 +134,25 @@ export function createPostgresConnectionStore(db: Db, ring: Keyring, ready: () =
       }
     },
   }
+}
+
+/**
+ * Credentials behind a `secret_ref` (only `env:NAME`: a variable holding them as a JSON object of strings).
+ * Errors name the connection and the variable, never its value — a JSON parse error would quote it.
+ */
+export function readSecretRef(connectionId: string, ref: string, env: NodeJS.ProcessEnv = process.env): { credentials: Record<string, string> } | { error: string } {
+  const at = ref.indexOf(":")
+  const [kind, name] = at < 0 ? [ref, ""] : [ref.slice(0, at), ref.slice(at + 1)]
+  if (kind !== "env" || !name) return { error: `Connection ${connectionId}: unsupported secret_ref (only env:NAME)` }
+  const raw = env[name]
+  if (!raw) return { error: `Connection ${connectionId}: environment variable ${name} is not set` }
+  let json: unknown
+  try {
+    json = JSON.parse(raw)
+  } catch {
+    return { error: `Connection ${connectionId}: environment variable ${name} is not valid JSON (expected an object of credentials)` }
+  }
+  if (!json || typeof json !== "object" || Array.isArray(json) || Object.values(json).some((v) => typeof v !== "string"))
+    return { error: `Connection ${connectionId}: environment variable ${name} must hold a JSON object of string credentials` }
+  return { credentials: json as Record<string, string> }
 }

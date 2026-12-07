@@ -20,6 +20,7 @@ import {
   type ScopeDimensionChoice,
   connectorOfConnection,
   defaultConnectionId,
+  mergeCredentials,
   dimensionOf,
   migrateViewInput,
   normalizeScope,
@@ -114,7 +115,7 @@ export async function listRepositories(): Promise<Repository[]> {
 
 /**
  * Save an account from a form:
- * - `connectionId`: update it — blank fields keep their value;
+ * - `connectionId`: update it — blank fields keep their value, except secrets after an address change (`mergeCredentials`);
  * - `name` without `connectionId`: another account → `<connector>:<slug of name>` (unique);
  * - neither: the connector's default connection (first connect).
  */
@@ -124,13 +125,7 @@ export async function saveAccount(input: { connectorId: string; connectionId?: s
   const name = input.name?.trim() || undefined
   const existing = input.connectionId ? await store.connections.get(input.connectionId) : undefined
   if (input.connectionId && existing?.connector !== id) throw new Error(`Unknown connection "${input.connectionId}"`)
-  const credentials: Record<string, string> = { ...existing?.credentials }
-  for (const f of manifest.credentials) {
-    const v = (input.fields[f.key] ?? "").trim()
-    if (v) credentials[f.key] = v
-  }
-  const missing = manifest.credentials.filter((f) => f.required && !credentials[f.key])
-  if (missing.length) throw new Error(`Missing ${missing.map((f) => f.label).join(", ")}`)
+  const credentials = mergeCredentials(manifest.credentials, existing?.credentials, input.fields)
   let target = input.connectionId ?? defaultConnectionId(id)
   if (!input.connectionId && name) {
     const taken = new Set((await store.connections.list(id)).map((c) => c.id))
@@ -802,9 +797,9 @@ async function enrichRows(connectorId: string, resource: string, rows: Entity[],
   const out = [...rows]
   await Promise.all(
     [...groups].map(async ([connection, idx]) => {
-      const credentials = (await store.connections.get(connection))?.credentials
-      if (!credentials) return
       try {
+        const credentials = (await store.connections.get(connection))?.credentials
+        if (!credentials) return
         const done = await connector.enrich!(resource, idx.map((i) => rows[i]!), { credentials, mode: "live", connection, http: connectionHttp(connection, credentials, budget) })
         done.forEach((e, k) => (out[idx[k]!] = { ...e, origin: rows[idx[k]!]!.origin }))
       } catch (err) {

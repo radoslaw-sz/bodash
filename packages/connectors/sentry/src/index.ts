@@ -39,6 +39,7 @@ export const sentryConnector = defineConnector({
       {
         key: "host",
         label: "Sentry URL",
+        kind: "url",
         placeholder: DEFAULT_HOST,
         help: "Optional — a region (https://de.sentry.io, https://us.sentry.io) or a self-hosted instance. Default: https://sentry.io.",
       },

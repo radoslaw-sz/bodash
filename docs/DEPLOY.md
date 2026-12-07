@@ -66,6 +66,14 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
   immutable `uid`. This protects a leaked dump or backup and anyone with
   read-only access to the database. It does **not** protect against someone who
   has both the instance's environment and the database.
+- **Connection addresses:** changing where a connection's requests go (a field
+  marked `kind: "url"`, such as GitLab's or Sentry's host) requires entering its
+  secrets again, so a BoDash admin cannot send a stored token to another server.
+- **Secrets managed outside BoDash** (Vault, Kubernetes, CI) go into
+  `BODASH_CONNECTIONS`: the whole entry (connector, host, token) lives on the
+  host and is read-only in BoDash. BoDash's forms take no reference to an
+  environment variable: it would let a BoDash admin read the process's
+  environment (the encryption key included) through a connector.
 - **`/api/health`** without a session or token returns only `ok` / `unhealthy`;
   details need a sign-in.
 - **Extensions** are trusted code in the Portal's process, next to the encryption key: an extension built

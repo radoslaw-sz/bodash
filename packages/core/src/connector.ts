@@ -13,6 +13,8 @@ export interface CredentialField {
   required?: boolean
   help?: string
   placeholder?: string
+  /** `url`: where the credentials are sent (host, base URL). Changing it on a saved connection requires re-entering every secret field, so a stored token cannot be redirected to another server. */
+  kind?: "url"
 }
 
 export interface ResourceParam {

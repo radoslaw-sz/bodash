@@ -3,8 +3,8 @@ import { PGlite } from "@electric-sql/pglite"
 import { applyConnectorAliases } from "@bodash/core"
 import { createKeyring } from "@bodash/core/server"
 import { describeStoreContract } from "@bodash/core/testing"
-import { afterAll, describe, expect, it } from "vitest"
-import { createPostgresConnectionStore, NOTIFY_CHANNEL } from "./connections"
+import { afterAll, describe, expect, it, vi } from "vitest"
+import { createPostgresConnectionStore, NOTIFY_CHANNEL, readSecretRef } from "./connections"
 import { pgliteDb, type Db } from "./db"
 import { migrate } from "./migrations"
 import { createPostgresStore } from "./store"
@@ -73,6 +73,35 @@ describe("encrypted connections", () => {
     await db.query("insert into connections (id, connector, secret_ref) values ('github:ref', 'github', 'env:BODASH_TEST_REF')")
     expect((await c.get("github:ref"))?.credentials).toEqual({ token: "from-env" })
     delete process.env.BODASH_TEST_REF
+  })
+
+  it("list the others when a secret_ref variable is missing; get names the variable", async () => {
+    const db = await freshDb()
+    const c = createPostgresConnectionStore(db, createKeyring(key()))
+    await c.save({ id: "github:default", connector: "github", credentials: { token: "t" } })
+    await db.query("insert into connections (id, connector, secret_ref) values ('github:ref', 'github', 'env:BODASH_TEST_MISSING')")
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    expect((await c.list()).map((x) => [x.id, x.credentials])).toEqual([
+      ["github:default", { token: "t" }],
+      ["github:ref", {}],
+    ])
+    await c.list()
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0]![0])).toMatch(/github:ref.*BODASH_TEST_MISSING is not set/)
+    warn.mockRestore()
+    await expect(c.get("github:ref")).rejects.toThrow("Connection github:ref: environment variable BODASH_TEST_MISSING is not set")
+    expect((await c.get("github:default"))?.credentials).toEqual({ token: "t" })
+  })
+
+  it("never quote a secret_ref variable's value in an error", () => {
+    const env = { BAD: "ghp_super_secret", ARR: '["x"]', NUM: '{"token":1}', OK: '{"token":"x"}' }
+    for (const name of ["BAD", "ARR", "NUM"]) {
+      const r = readSecretRef("github:ref", `env:${name}`, env)
+      expect("error" in r && r.error).toMatch(new RegExp(`variable ${name} (is not valid JSON|must hold)`))
+      expect(JSON.stringify(r)).not.toContain("ghp_super_secret")
+    }
+    expect(readSecretRef("github:ref", "vault:kv/x", env)).toEqual({ error: "Connection github:ref: unsupported secret_ref (only env:NAME)" })
+    expect(readSecretRef("github:ref", "env:OK", env)).toEqual({ credentials: { token: "x" } })
   })
 
   it("announce every write on the notification channel, once committed", async () => {

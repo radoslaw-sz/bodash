@@ -55,7 +55,7 @@ export const gitlabConnector = defineConnector({
         placeholder: "glpat-…",
         help: "A personal, project or group access token with the read_api scope (Reporter role or above).",
       },
-      { key: "host", label: "GitLab URL", placeholder: DEFAULT_HOST, help: "Optional — the URL of a self-managed instance. Default: https://gitlab.com." },
+      { key: "host", label: "GitLab URL", kind: "url", placeholder: DEFAULT_HOST, help: "Optional — the URL of a self-managed instance. Default: https://gitlab.com." },
     ],
     detect: {
       files: [".gitlab-ci.yml", ".gitlab/CODEOWNERS", ".gitlab/merge_request_templates"],
