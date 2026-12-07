@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
+import * as build from "./build"
 import * as sdk from "./index"
 import { SDK_VERSION, sdkSatisfies } from "./version"
 
@@ -11,6 +12,19 @@ describe("the public surface", () => {
         "isQueryBudgetError", "perValue", "readCapability", "sdkSatisfies", "toFetchResult",
       ].sort(),
     )
+  })
+
+  it("./build is frozen too (what `bodash deploy` and `bodash dev` call)", () => {
+    expect(Object.keys(build).sort()).toEqual(["EXT_BUNDLE", "EXT_MANIFEST", "ExtensionBuildError", "buildExtension", "connectorEntries", "readExtensionManifest"].sort())
+  })
+
+  it("publishes as @bodash-app/sdk with BoDash's internals bundled in, not depended on", () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"))
+    expect(pkg.name).toBe("@bodash-app/sdk")
+    expect(pkg.private).toBe(false)
+    const deps = JSON.stringify({ ...pkg.dependencies, ...pkg.peerDependencies })
+    expect(deps).not.toMatch(/@bodash\/|workspace:/)
+    expect(Object.keys(pkg.publishConfig.exports).sort()).toEqual(Object.keys(pkg.exports).sort())
   })
 
   it("matches the package version", () => {

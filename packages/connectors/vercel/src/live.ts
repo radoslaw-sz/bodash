@@ -1,4 +1,4 @@
-import { isQueryBudgetError, MAX_PAGES, type Deployment, type FetchResult, type Project } from "@bodash/sdk"
+import { isQueryBudgetError, MAX_PAGES, type Deployment, type FetchResult, type Project } from "@bodash-app/sdk"
 
 /** Live Vercel REST API client. Maps responses onto core entities. */
 

@@ -32,16 +32,22 @@ export interface InstallFlags {
   yes?: boolean
   dryRun?: boolean
   to?: string
+  /** upgrade: go on although the image's SDK does not fit the project. */
+  force?: boolean
+  /** deploy: build an image (official + the bundle) with this tag instead of restarting the local instance. */
+  image?: string
+  skipTests?: boolean
   cwd: string
   log: (msg: string) => void
 }
 
-const COMPOSE_FILE = "docker-compose.yml"
+export const COMPOSE_FILE = "docker-compose.yml"
 
-function docker(dir: string, args: string[], opts: { capture?: boolean; stdinFd?: number; stdoutFd?: number } = {}) {
+export function docker(dir: string, args: string[], opts: { capture?: boolean; stdinFd?: number; stdoutFd?: number; env?: Record<string, string> } = {}) {
   const r = spawnSync("docker", ["compose", ...args], {
     cwd: dir,
     encoding: "utf8",
+    env: opts.env ? { ...process.env, ...opts.env } : process.env,
     stdio: [opts.stdinFd ?? "ignore", opts.stdoutFd ?? (opts.capture ? "pipe" : "inherit"), "inherit"],
   })
   if (r.error) throw new Error(`cannot run docker: ${r.error.message}`)
@@ -49,13 +55,13 @@ function docker(dir: string, args: string[], opts: { capture?: boolean; stdinFd?
   return r.stdout ?? ""
 }
 
-function requireDocker() {
+export function requireDocker() {
   const r = spawnSync("docker", ["compose", "version"], { stdio: "ignore" })
   if (r.status !== 0) throw new Error("Docker with the compose plugin is required: https://docs.docker.com/get-docker/")
 }
 
 /** Asks on a terminal; without one (or with --yes) the default is the answer. */
-async function ask(f: InstallFlags, question: string, fallback: string): Promise<string> {
+export async function ask(f: InstallFlags, question: string, fallback: string): Promise<string> {
   if (f.yes || !process.stdin.isTTY) return fallback
   const rl = readline.createInterface({ input: process.stdin, output: process.stderr })
   try {
@@ -65,7 +71,7 @@ async function ask(f: InstallFlags, question: string, fallback: string): Promise
   }
 }
 
-async function waitHealthy(base: string, dir: string, timeoutMs = 180_000) {
+export async function waitHealthy(base: string, dir: string, timeoutMs = 180_000) {
   const until = Date.now() + timeoutMs
   while (Date.now() < until) {
     try {
@@ -79,20 +85,20 @@ async function waitHealthy(base: string, dir: string, timeoutMs = 180_000) {
 }
 
 /** Where an instance lives: --dir, else the current directory when it holds one, else ./bodash. */
-function instanceDir(f: InstallFlags): string {
+export function instanceDir(f: InstallFlags): string {
   if (f.dir) return path.resolve(f.cwd, f.dir)
   const here = path.resolve(f.cwd)
   return existsSync(path.join(here, COMPOSE_FILE)) && existsSync(path.join(here, ".env")) ? here : path.resolve(here, "bodash")
 }
 
-function requireInstance(dir: string) {
+export function requireInstance(dir: string) {
   if (!existsSync(path.join(dir, COMPOSE_FILE)) || !existsSync(path.join(dir, ".env")))
     throw new Error(`no BoDash instance in ${dir} (docker-compose.yml and .env). Create one with \`bodash init\`, or pass --dir.`)
 }
 
-const portOf = (dir: string) => Number(readFileSync(path.join(dir, COMPOSE_FILE), "utf8").match(/127\.0\.0\.1:(\d+):3000/)?.[1] ?? 3000)
+export const portOf = (dir: string) => Number(readFileSync(path.join(dir, COMPOSE_FILE), "utf8").match(/127\.0\.0\.1:(\d+):3000/)?.[1] ?? 3000)
 
-function openBrowser(url: string) {
+export function openBrowser(url: string) {
   if (!process.stdout.isTTY) return
   const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open"
   const args = process.platform === "win32" ? ["/c", "start", "", url] : [url]
@@ -105,6 +111,16 @@ function openBrowser(url: string) {
 
 // ---- init ------------------------------------------------------------------------------
 
+/** The anonymous ping: --telemetry / --no-telemetry, else asked (default no). */
+export async function askTelemetry(f: InstallFlags): Promise<boolean> {
+  if (f.telemetry) return true
+  if (f.noTelemetry) return false
+  f.log("\nAnonymous usage ping (once a day, off unless you agree). It contains:")
+  for (const line of TELEMETRY_SUMMARY) f.log(`  - ${line}`)
+  f.log("  You can change it later in .env (BODASH_TELEMETRY) and see the last payload in Setup.")
+  return /^y(es)?$/i.test(await ask(f, "Send it?", "no"))
+}
+
 export async function init(f: InstallFlags) {
   const dir = path.resolve(f.cwd, f.dir ?? "bodash")
   if (existsSync(path.join(dir, ".env"))) throw new Error(`${dir} already holds an instance. Upgrade it with \`bodash upgrade --dir ${f.dir ?? "bodash"}\`.`)
@@ -113,14 +129,7 @@ export async function init(f: InstallFlags) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`invalid port: ${f.port}`)
   const url = (f.url ?? (await ask(f, "URL people will open BoDash on", publicUrl(port)))).replace(/\/$/, "")
 
-  let telemetry = false
-  if (f.telemetry) telemetry = true
-  else if (!f.noTelemetry) {
-    f.log("\nAnonymous usage ping (once a day, off unless you agree). It contains:")
-    for (const line of TELEMETRY_SUMMARY) f.log(`  - ${line}`)
-    f.log("  You can change it later in .env (BODASH_TELEMETRY) and see the last payload in Setup.")
-    telemetry = /^y(es)?$/i.test(await ask(f, "Send it?", "no"))
-  }
+  const telemetry = await askTelemetry(f)
 
   const secrets = generateSecrets()
   const version = imageTag(CLI_VERSION)

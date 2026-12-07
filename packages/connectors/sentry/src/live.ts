@@ -1,4 +1,4 @@
-import { isQueryBudgetError, MAX_PAGES, type ErrorEntity, type FetchResult, type Project } from "@bodash/sdk"
+import { isQueryBudgetError, MAX_PAGES, type ErrorEntity, type FetchResult, type Project } from "@bodash-app/sdk"
 
 /** Live Sentry REST API client (docs.sentry.io/api). Read-only; maps responses onto core entities. */
 

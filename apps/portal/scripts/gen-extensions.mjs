@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 /**
  * Builds lib/extensions.gen.ts: the customer's own connectors and catalog
- * blocks, from the directory in BODASH_EXTENSIONS_DIR (the image of an
- * extension repo sets it to /app/extensions). Empty without it.
+ * blocks, from the directory in BODASH_EXTENSIONS_DIR (a checkout's
+ * extensions/<namespace>, also as a Docker build arg). Empty without it.
  *
- *   <dir>/package.json           a workspace package (extensions/*) depending on @bodash/sdk
+ *   <dir>/package.json           a workspace package (extensions/*) depending on @bodash-app/sdk
  *   <dir>/bodash.ext.json        { "sdk": "^1", "namespace": "acme" }
  *   <dir>/connectors/*.ts        export default defineConnector(...) — one file per connector;
  *                                its other modules and tests go in a subfolder (connectors/<name>/)
  *   <dir>/blocks/*.block.tsx     export default defineBlock(...)
  *
- * Static imports, so the bundler sees the code: extensions are built into the
- * Portal's image, not loaded at run time (they are trusted code, reviewed in git).
+ * Static imports, so the bundler sees the code: this is the checkout path, built into
+ * the Portal's image — the one that can add catalog blocks. A BoDash project's
+ * connectors are loaded at run time instead (lib/extensions-runtime.ts). Both are
+ * trusted code, reviewed in git.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"

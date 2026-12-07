@@ -1,0 +1,7 @@
+# Secrets: never in git (back .env up separately from the database dumps).
+.env
+backups/
+# Built by `bodash deploy` / `bodash dev`, and the dev instance's data.
+.bodash/
+.bodash-dev/
+node_modules/

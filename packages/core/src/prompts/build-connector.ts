@@ -1,6 +1,5 @@
 import { ENTITY_KINDS } from "../entities"
 import { TIME_FIELD } from "../fields"
-import { SDK_VERSION } from "../sdk-version"
 import type { PromptDefinition } from "./index"
 
 /**
@@ -8,8 +7,10 @@ import type { PromptDefinition } from "./index"
  * discovery, or for any service the user names. Two places for it, picked by
  * the id (the `Registry` naming rule):
  * - `render` → built in: a package in packages/connectors (a pull request to bodash);
- * - `acme.render` → the user's own extension: extensions/acme in their bodash
- *   checkout, built into their image with BODASH_EXTENSIONS_DIR (docs/DEPLOY.md).
+ * - `acme.render` → the user's own: connectors/render.ts in their BoDash project
+ *   (`bodash new acme`), written against @bodash-app/sdk from npm and loaded by
+ *   their instance at start-up after `bodash deploy` (docs/DEPLOY.md › Extensions).
+ *   A bodash checkout's extensions/acme still works (a short note says how).
  * The Portal's part is deterministic: the connector contract (`connector.ts`),
  * `ctx.http` (cache, budget, SSRF guard), the `describeConnectorSources` test
  * and `checkTemplate`.
@@ -17,10 +18,15 @@ import type { PromptDefinition } from "./index"
 
 const json = (v: unknown) => "```json\n" + JSON.stringify(v, null, 2) + "\n```"
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/
+/** The public repository: reference connectors for a project that has no checkout. */
+const REPO = "https://github.com/radoslaw-sz/bodash/tree/main"
 
 /** Where the connector's files go and how it is checked and shipped — the only part that differs between the two modes. */
 interface Layout {
+  /** Where the agent must be; it stops otherwise. */
+  where: string
   intro: string
+  readFirst: string
   /** Folder of the live / mock / test modules. */
   src: string
   setup: string
@@ -32,7 +38,11 @@ interface Layout {
 function builtIn(id: string): Layout {
   const pkg = `packages/connectors/${id}`
   return {
+    where: `You must be in a bodash checkout (it contains \`packages/connectors/\`). If not, stop and tell the user to run this from one.`,
     intro: `Mode: **built-in connector** — a package in the bodash repository, shipped to everyone (a pull request). For the user's own connector, kept out of BoDash's code, use an id with their namespace instead: \`get_prompt('build-connector', { id: '<namespace>.${id}' })\`.`,
+    readFirst: `- \`packages/connectors/vercel\` — the reference: \`package.json\`, \`tsconfig.json\`, \`src/index.ts\` (manifest, templates, bind, fetch), \`src/live.ts\` (paging inside a range), \`src/mock.ts\`, \`src/live.test.ts\`, \`src/network.test.ts\`.
+- \`packages/connectors/github/src\` — \`enrich\` (per-item requests) and \`ctx.order\`.
+- \`packages/core/src/connector.ts\` — the contract (\`FetchContext\`, \`FetchResult\`, \`ConnectorManifest\`); \`packages/core/src/entities.ts\` — entity schemas.`,
     src: `${pkg}/src`,
     setup: `**Package.** Create \`${pkg}\` (name \`@bodash/connector-${id}\`, \`private\`, \`"type": "module"\`, same scripts, dependencies and tsconfig as vercel); the connector is \`src/index.ts\`, its modules next to it.`,
     register: `**Register**: \`apps/portal/lib/plugins.ts\`, \`transpilePackages\` in \`apps/portal/next.config.ts\`, the dependency in \`apps/portal/package.json\`, then \`pnpm install\`.`,
@@ -41,28 +51,26 @@ function builtIn(id: string): Layout {
   }
 }
 
-function extension(namespace: string, name: string): Layout {
-  const dir = `extensions/${namespace}`
-  const pkg = `bodash-extension-${namespace}`
-  const env = `BODASH_EXTENSIONS_DIR=${dir}`
+/** The user's own connector, in their BoDash project (`bodash new <namespace>`): no BoDash code, no image build. */
+function project(namespace: string, name: string): Layout {
   return {
-    intro: `Mode: **extension** — the user's own connector under their namespace \`${namespace}\`, in \`${dir}\` of their bodash checkout (or fork), built into their own image. BoDash's code stays untouched: **do not edit** \`packages/\`, \`apps/\`, \`plugins.ts\` or \`next.config.ts\`. The checkout should be at the version their instance runs (\`git checkout v<version>\`; it is \`BODASH_VERSION\` in the instance's \`.env\`, and \`version\` in \`/api/health\` when signed in), so the image matches their data.`,
-    src: `${dir}/connectors/${name}`,
-    setup: `**Extension.** In \`${dir}\` (a pnpm workspace package — \`extensions/*\` is in \`pnpm-workspace.yaml\`); if it exists, add to it:
-   - \`package.json\`: name \`${pkg}\`, \`private\`, \`"type": "module"\`, scripts \`typecheck\` (\`tsc --noEmit\`) and \`test\` (\`vitest run\`), dependency \`"@bodash/sdk": "workspace:*"\`, devDependencies as vercel's;
-   - \`tsconfig.json\`: \`{ "extends": "@bodash/typescript-config/library.json", "include": ["connectors", "blocks"] }\`;
-   - \`bodash.ext.json\`: \`{ "sdk": "^${SDK_VERSION.split(".").slice(0, 2).join(".")}", "namespace": "${namespace}" }\` (the SDK this checkout has — the entity kinds and types the connector uses exist from it on);
-   - \`connectors/${name}.ts\`: the connector, \`export default defineConnector(...)\` — every \`.ts\` file directly in \`connectors/\` is loaded as a connector, so its other modules (\`live.ts\`, \`mock.ts\`) and tests go in \`connectors/${name}/\`.
+    where: `You must be in the user's **BoDash project**: \`bodash.ext.json\` with \`"namespace": "${namespace}"\` in the current directory (\`AGENTS.md\` there says the same). If there is none, stop and tell the user to make one: \`npx @bodash-app/cli new ${namespace}\`. (In a bodash checkout instead: the same files go in \`extensions/${namespace}/\` — a pnpm workspace package with \`"@bodash-app/sdk": "workspace:*"\`, run with \`BODASH_EXTENSIONS_DIR=extensions/${namespace} pnpm dev:app\`, built into an image as docs/DEPLOY.md › Extensions says — and the steps below otherwise hold.)`,
+    intro: `Mode: **extension** — the user's own connector \`${namespace}.${name}\` in their BoDash project. It uses \`@bodash-app/sdk\` from npm (installed by \`bodash new\`); \`bodash deploy\` bundles it and their instance loads it at start-up — no image to build, BoDash's own code is not here and is not changed.`,
+    readFirst: `- \`node_modules/@bodash-app/sdk/dist/index.d.ts\` — the contract: \`FetchContext\` (\`http\`, \`hint\`, \`range\`, \`order\`), \`FetchResult\`, \`ConnectorManifest\` and the entity types.
+- The reference connector, read from the public repository: ${REPO}/packages/connectors/vercel/src (\`index.ts\` manifest, templates, bind, fetch; \`live.ts\` paging inside a range; \`mock.ts\`; \`live.test.ts\`), and \`packages/connectors/github/src\` for \`enrich\` and \`ctx.order\`.
+- \`AGENTS.md\` of the project and any connector already in \`connectors/\`.`,
+    src: `connectors/${name}`,
+    setup: `**Files.** \`connectors/${name}.ts\`: the connector, \`export default defineConnector(...)\` — every \`.ts\` file directly in \`connectors/\` is loaded as a connector, so its other modules (\`live.ts\`, \`mock.ts\`) and tests go in \`connectors/${name}/\`. \`package.json\`, \`tsconfig.json\` and \`bodash.ext.json\` exist already. Prefer no npm dependencies: \`bodash deploy\` bundles them in and **refuses** the bundle when one reaches the network itself (\`node:http(s)\`, \`net\`, \`tls\`, \`WebSocket\`, the global \`fetch\`).
    Ids carry the namespace: the connector \`${namespace}.${name}\` (widgets' \`source.connector\` too), dimensions \`${namespace}.${name}:<name>\` in scopes, template ids \`${namespace}-…\`.`,
-    register: `**Install**: \`pnpm install\` (links \`@bodash/sdk\` into the extension). Nothing to register: \`${env}\` makes the Portal import every connector in \`${dir}/connectors\`.`,
-    check: `\`pnpm --filter ${pkg} typecheck\`, \`pnpm --filter ${pkg} test\`, \`${env} pnpm --filter @bodash/portal test\` (templates), \`${env} pnpm --filter @bodash/portal typecheck\`; fix until green. Then run BoDash with it (\`${env} pnpm dev:app\`), \`get_resource_data\` for each resource (mock mode) and open a template view. In Setup the extension is listed as active; when it is switched off, the reason is there and in \`/api/health\`.`,
-    ship: `the connector is in their instance once they run an image built with it:
-   \`docker build --build-arg ${env} --build-arg BODASH_VERSION=<version> -t ghcr.io/<org>/bodash:<version>-${namespace} .\`, then in the instance's \`.env\` \`BODASH_IMAGE_ORG=<org>\` and \`BODASH_VERSION=<version>-${namespace}\` (push the image when the instance runs elsewhere) and \`docker compose up -d\`. After that it shows as "available" (Integrations, and the repository on Repositories). Upgrades: check out the new version, run the checks above, rebuild with the new tag, then \`npx @bodash-app/cli upgrade --to <new version>-${namespace}\` (backs up, switches, restarts; without \`--to\` it stops instead of moving to the official image).`,
+    register: `**Register**: nothing — \`bodash deploy\` bundles every connector in \`connectors/\`.`,
+    check: `\`npm test\` and \`npm run typecheck\` (or the project's package manager); fix until green. Then \`npx bodash dev\`: a second BoDash on http://127.0.0.1:3100 with this connector, rebuilt on every change — it prints whether the extension is active or why it was switched off (e.g. a template that does not fit). Open Integrations there and a template view (mock data until a connection is added).`,
+    ship: `\`npx bodash deploy\` puts it in their instance (tests, bundle, restart; it reports the extension as active or the reason it is not). After that it shows as "available" (Integrations, and the repository on Repositories). Upgrades of BoDash: \`npx bodash upgrade\` checks the new image runs the project's connectors first.`,
   }
 }
 export const buildConnector: PromptDefinition = {
   name: "build-connector",
-  description: "Scaffold a new connector package — from a proposal found during discovery, or for any service the user names. Run inside the bodash repository.",
+  description:
+    "Scaffold a new connector — from a proposal found during discovery, or for any service the user names. A plain id ('jira') is built into BoDash (run in the bodash repository); a namespaced one ('acme.jira') is the user's own, in their BoDash project.",
   args: [
     {
       name: "id",
@@ -79,7 +87,7 @@ export const buildConnector: PromptDefinition = {
     if (catalog.connectors.some((c) => c.id === id)) return `Connector "${id}" already exists in BoDash — nothing to build.`
     if (namespace && catalog.connectors.some((c) => c.id === name))
       return `BoDash already has a built-in "${name}" connector. Build "${id}" only for what it does not cover — say so to the user first; otherwise use "${name}".`
-    const layout = namespace ? extension(namespace, name) : builtIn(id)
+    const layout = namespace ? project(namespace, name) : builtIn(id)
     // Discovery proposes services by their plain name: a namespaced build still uses its evidence.
     const entry = discovery.connectors.find((c) => c.id === id) ?? discovery.connectors.find((c) => c.id === name && !!c.proposal)
     // No proposal from a scan: the user asked for this service directly — the agent works out the proposal itself.
@@ -87,7 +95,7 @@ export const buildConnector: PromptDefinition = {
     const usages = (entry?.usages ?? []).map((u) => ({ repo: u.repoId, apps: u.appPaths, identifiers: u.identifiers, evidence: u.evidence }))
     return `# Task: build the "${proposal.name}" connector for BoDash
 
-You must be in a bodash checkout (it contains \`packages/connectors/\`). If not, stop and tell the user to run this from one.
+${layout.where}
 
 ${layout.intro}
 
@@ -102,17 +110,15 @@ There is no scan evidence for "${id}": find the provider's official API document
 ${usages.length ? json(usages) : "None yet — `detect` hints and `bind.repo` follow from the provider's docs (what in a repository names the project / app / service)."}
 
 ## Read first
-- \`packages/connectors/vercel\` — the reference: \`package.json\`, \`tsconfig.json\`, \`src/index.ts\` (manifest, templates, bind, fetch), \`src/live.ts\` (paging inside a range), \`src/mock.ts\`, \`src/live.test.ts\`, \`src/network.test.ts\`.
-- \`packages/connectors/github/src\` — \`enrich\` (per-item requests) and \`ctx.order\`.
-- \`packages/core/src/connector.ts\` — the contract (\`FetchContext\`, \`FetchResult\`, \`ConnectorManifest\`); \`packages/core/src/entities.ts\` — entity schemas.
+${layout.readFirst}
 
 ## Steps
 1. ${layout.setup}
-   Source code imports **only** from \`@bodash/sdk\` (tests: \`@bodash/sdk/testing\`, \`vitest\`) — never \`@bodash/core\` or the Portal.
+   Source code imports **only** from \`@bodash-app/sdk\` (tests: \`@bodash-app/sdk/testing\`, \`vitest\`) — never \`@bodash/core\` or the Portal.
 2. **Manifest** (\`defineConnector({ manifest, bind, fetch, enrich?, dimensionValues? })\`):
    - \`id: "${id}"\`, \`name\`, \`description\` (one line, for people and the AI), lucide \`icon\`, \`credentialsUrl\`, \`credentials\` (\`secret: true\` for tokens; least privilege, read-only scopes — say which in \`help\`). Never a repository / project id in credentials: those come from scope.
    - \`detect\`: files / dependencies / patterns from the evidence above, so future scans recognise it.
-   - \`resources\`: each maps onto one existing entity kind (${ENTITY_KINDS.join(", ")}); return the entity types from \`@bodash/sdk\` (\`Deployment\`, \`PullRequest\`, …) so field names and types match \`entities.ts\` — widgets, transforms and formatters only know those fields. If a resource needs a new kind, **stop** and propose the entity schema to the user first. \`params\`: only what a widget may set; ones filled from scope say so in their label.
+   - \`resources\`: each maps onto one existing entity kind (${ENTITY_KINDS.join(", ")}); return the entity types from \`@bodash-app/sdk\` (\`Deployment\`, \`PullRequest\`, …) so field names and types match \`entities.ts\` — widgets, transforms and formatters only know those fields. If a resource needs a new kind, **stop** and propose the entity schema to the user first. \`params\`: only what a widget may set; ones filled from scope say so in their label.
    - Fill \`refs\` with cross-system ids (commit SHAs, issue keys, PR numbers) — that is what joins this provider with the others.
    - \`cache.ttl\` only when the default (5m) does not fit, e.g. \`"1m"\` for live status, \`"1h"\` for slow-changing lists.
    - Native dimensions (optional): things only this provider has that users filter by (projects, environments, queues). \`manifest.dimensions\` (name, label, allLabel, description, fixed \`values\` or a \`dimensionValues[name]\` loader through \`ctx.http\`; \`dependsOn: ["repo"]\` when values depend on the picked repositories) + \`bind[name]\` mapping a value onto a resource param. Pick a dimension whose \`"*"\` means "no filter".
@@ -127,7 +133,7 @@ ${usages.length ? json(usages) : "None yet — `detect` hints and `bind.repo` fo
    - Mocks (\`${layout.src}/mock.ts\`): realistic, built from the identifiers above, filtered by \`params\` like the live path, with \`refs\`; they are what a user sees before connecting.
 5. **Templates** (\`manifest.templates\`): one or two views with existing blocks only — copy the shape of vercel's (\`createdBy: "template"\`, \`cards\` with a \`summary\` card, no scope, no repo params). Use \`source.range\` + \`transform\` for counts instead of fetching everything. Every field a widget names must exist on the entity, and the props must fit the block (\`list_catalog\`). The Portal's tests check every template (\`checkTemplate\`, step 8).
 6. **Tests** (both required):
-   - \`${layout.src}/network.test.ts\`: \`describeConnectorSources(import.meta.dirname)\`${namespace ? ` and \`describeConnectorSources(path.dirname(import.meta.dirname))\` (the entry file \`connectors/${name}.ts\`)` : ""} from \`@bodash/sdk/testing\` — fails on the global \`fetch\`, \`node:http(s)\` or an import from \`@bodash/*\` other than the SDK. Do not add an HTTP library either: the check cannot see it, but it would bypass \`ctx.http\` just the same.
+   - \`${layout.src}/network.test.ts\`: \`describeConnectorSources(import.meta.dirname)\`${namespace ? ` and \`describeConnectorSources(path.dirname(import.meta.dirname))\` (the entry file \`connectors/${name}.ts\`)` : ""} from \`@bodash-app/sdk/testing\` — fails on the global \`fetch\`, \`node:http(s)\` or an import from \`@bodash/*\` other than the SDK. Do not add an HTTP library either: the check cannot see it, but it would bypass \`ctx.http\` just the same.
    - \`${layout.src}/live.test.ts\`: a fake \`ctx.http\` that answers from fixtures and records the requested paths (see vercel / supabase). Cover: mapping of one item (every required field, \`refs\`); one page vs \`pages: "all"\` up to \`MAX_PAGES\` with \`truncated\`; range bounds passed to the API and paging stopped past \`since\`; \`QueryBudgetError\` propagates or ends paging with \`truncated\`; an error response throws without the token in the message.
 7. ${layout.register}
 8. **Check**: ${layout.check}

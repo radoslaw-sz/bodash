@@ -6,6 +6,8 @@
 @source "../../../../apps/**/*.{ts,tsx}";
 @source "../../../ui-blocks/src/**/*.{ts,tsx}";
 @source "../**/*.{ts,tsx}";
+/* Catalog blocks of an extension built into the image from a checkout (BODASH_EXTENSIONS_DIR). */
+@source "../../../../extensions/**/*.{ts,tsx}";
 
 /* Main dashboard grid (react-grid-layout) in theme colours. */
 @layer components {

@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 
-import { Code, H2, P, PageTitle, UL } from "@/components/docs/prose"
+import Link from "next/link"
+
+import { C, Code, H2, P, PageTitle, UL } from "@/components/docs/prose"
 
 export const metadata: Metadata = { title: "Quickstart" }
 
@@ -8,7 +10,21 @@ export default function Quickstart() {
   return (
     <>
       <PageTitle eyebrow="Docs">Quickstart</PageTitle>
-      <P>You need Docker and Node 20.9+.</P>
+      <P>You need Docker and Node 20.9+. There are three ways to use BoDash:</P>
+      <UL>
+        <li>
+          <strong>Run it</strong>: <C>npx @bodash-app/cli init</C>. The official image, configured by your agent; no code of yours.
+        </li>
+        <li>
+          <strong>Your own project</strong>: <C>npx @bodash-app/cli new &lt;namespace&gt;</C>. A repository of yours with your own
+          connectors (written against <C>@bodash-app/sdk</C>) and sandbox blocks in git, next to the instance that runs them. No
+          image to build. See <Link href="/docs/own-project" className="underline underline-offset-4">Your own project</Link>.
+        </li>
+        <li>
+          <strong>Contribute</strong>: clone the repository. Built-in connectors and catalog blocks, through a pull request.
+        </li>
+      </UL>
+      <P>To run it:</P>
       <H2>1. Install</H2>
       <Code>{`npx @bodash-app/cli init`}</Code>
       <P>

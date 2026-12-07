@@ -1,4 +1,4 @@
-import { defineConnector, perValue, type Entity, type PullRequest, type ViewSpecInput } from "@bodash/sdk"
+import { defineConnector, perValue, type Entity, type PullRequest, type ViewSpecInput } from "@bodash-app/sdk"
 import { DEFAULT_HOST, enrichMergeRequests, fetchCommits, fetchDeployments, fetchMergeRequests, fetchPipelines, type GitlabCtx } from "./live"
 import { commits, deployments, mergeRequests, pipelines } from "./mock"
 

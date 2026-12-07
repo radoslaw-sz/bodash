@@ -1,4 +1,4 @@
-import { defineConnector, perValue, type DimensionValue, type Entity, type PullRequest, type ViewSpecInput } from "@bodash/sdk"
+import { defineConnector, perValue, type DimensionValue, type Entity, type PullRequest, type ViewSpecInput } from "@bodash-app/sdk"
 import { enrichPullRequests, fetchCommits, fetchPullRequests, fetchWorkflowRuns, fetchWorkflows, type GithubCtx } from "./live"
 import { commits, pullRequests, workflowRuns } from "./mock"
 

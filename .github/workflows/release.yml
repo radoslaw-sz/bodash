@@ -41,12 +41,16 @@ jobs:
       - uses: docker/login-action@v3
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - id: version
-        run: echo "v=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "v=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "sdk=$(node -p 'require("./packages/sdk/package.json").version')" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          build-args: BODASH_VERSION=${{ steps.version.outputs.v }}
+          build-args: |
+            BODASH_VERSION=${{ steps.version.outputs.v }}
+            SDK_VERSION=${{ steps.version.outputs.sdk }}
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.v }}-${{ matrix.suffix }}
           push: true
           cache-from: type=gha,scope=${{ matrix.suffix }}
@@ -80,12 +84,21 @@ jobs:
         with: { node-version: 22, cache: pnpm, registry-url: "https://registry.npmjs.org" }
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @bodash-app/cli test
+      - run: pnpm --filter @bodash-app/sdk test
       # Trusted Publishing (OIDC): npm trusts this workflow (set on npmjs.com › @bodash-app/cli › Settings), no
       # token is stored, and the package gets provenance. Needs npm ≥ 11.5.1. pnpm packs (runs prepack = the
       # bundle, rewrites workspace: ranges), npm publishes the tarball.
       - run: npm install -g npm@^11.5.1
       - run: mkdir -p "$RUNNER_TEMP/pack" && pnpm --filter @bodash-app/cli pack --pack-destination "$RUNNER_TEMP/pack"
-      - run: npm publish "$RUNNER_TEMP"/pack/*.tgz --access public --provenance
+      - run: npm publish "$RUNNER_TEMP"/pack/bodash-app-cli-*.tgz --access public --provenance
+      # @bodash-app/sdk has its own semver: published only when its version is not on npm yet. Trusted
+      # Publishing must be set for it too (npmjs.com › @bodash-app/sdk › Settings) before the first release.
+      - name: SDK (when its version is new)
+        run: |
+          v=$(node -p 'require("./packages/sdk/package.json").version')
+          if npm view "@bodash-app/sdk@$v" version >/dev/null 2>&1; then echo "@bodash-app/sdk@$v is on npm already"; exit 0; fi
+          pnpm --filter @bodash-app/sdk pack --pack-destination "$RUNNER_TEMP/pack"
+          npm publish "$RUNNER_TEMP"/pack/bodash-app-sdk-*.tgz --access public --provenance
 
   github-release:
     needs: [manifest, npm]

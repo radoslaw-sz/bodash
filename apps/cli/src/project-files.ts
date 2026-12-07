@@ -1,0 +1,276 @@
+import { existsSync, readFileSync } from "node:fs"
+import path from "node:path"
+import { builtWithFits, sdkSatisfies } from "@bodash/core"
+import { DEFAULT_IMAGE_ORG } from "./install-files"
+
+/**
+ * A BoDash project (`bodash new <namespace>`): the user's own repository with their connectors
+ * (built against @bodash-app/sdk, loaded by the official image at start-up — no image build) and
+ * their sandbox blocks in git, next to the instance that runs them. Pure functions: the files the
+ * CLI writes and the checks it makes, tested without Docker.
+ */
+
+export const PROJECT_MANIFEST = "bodash.ext.json"
+/** Where `bodash deploy` puts the bundle the instance loads (mounted at /app/extensions), and `bodash dev` its own. */
+export const EXT_OUT = ".bodash/ext"
+export const DEV_EXT_OUT = ".bodash/dev-ext"
+export const DEV_DATA = ".bodash-dev"
+export const SANDBOX_DIR = "sandbox-blocks"
+export const DEFAULT_DEV_PORT = 3100
+/** The image label with the SDK an image provides (Dockerfile, set by the release). */
+export const SDK_LABEL = "org.bodash.sdk"
+
+const SEGMENT = /^[a-z0-9][a-z0-9-]*$/
+
+export function checkNamespace(ns: string | undefined): string {
+  if (!ns) throw new Error("usage: bodash new <namespace> — your organization's short name, e.g. `bodash new acme` (connectors become acme.<name>)")
+  if (!SEGMENT.test(ns)) throw new Error(`"${ns}" is not a namespace: lowercase letters, digits and dashes, e.g. "acme"`)
+  return ns
+}
+
+export interface Project {
+  dir: string
+  namespace: string
+  sdk: string
+}
+
+/** The project in `dir` (its bodash.ext.json), or undefined when `dir` is not one. */
+export function readProject(dir: string): Project | undefined {
+  const file = path.join(dir, PROJECT_MANIFEST)
+  if (!existsSync(file)) return undefined
+  const raw = JSON.parse(readFileSync(file, "utf8")) as { namespace?: unknown; sdk?: unknown }
+  if (typeof raw.namespace !== "string" || typeof raw.sdk !== "string") throw new Error(`${file}: "namespace" and "sdk" are required`)
+  return { dir, namespace: raw.namespace, sdk: raw.sdk }
+}
+
+const sdkMajor = (sdkVersion: string) => sdkVersion.split(".")[0]!
+
+export const renderExtManifest = (namespace: string, sdkVersion: string) => `${JSON.stringify({ namespace, sdk: `^${sdkMajor(sdkVersion)}` }, null, 2)}\n`
+
+/** The CLI is a dev dependency of the project: its version is the BoDash version the project runs (`bodash upgrade` follows it). */
+export function renderProjectPackageJson(namespace: string, o: { sdkVersion: string; cliVersion: string }): string {
+  const cli = o.cliVersion === "dev" ? "*" : `^${o.cliVersion}`
+  const pkg = {
+    name: `bodash-extension-${namespace}`,
+    private: true,
+    type: "module",
+    scripts: { test: "vitest run", typecheck: "tsc --noEmit", dev: "bodash dev", deploy: "bodash deploy" },
+    dependencies: { "@bodash-app/sdk": `^${o.sdkVersion}` },
+    devDependencies: { "@bodash-app/cli": cli, "@types/node": "^20", typescript: "^5", vitest: "^4" },
+  }
+  return `${JSON.stringify(pkg, null, 2)}\n`
+}
+
+export const renderTsconfig = () =>
+  `${JSON.stringify(
+    {
+      compilerOptions: {
+        target: "ES2022",
+        module: "ESNext",
+        moduleResolution: "Bundler",
+        strict: true,
+        noEmit: true,
+        // The SDK's types mention React (catalog blocks) — not needed for connectors.
+        skipLibCheck: true,
+        types: ["node"],
+      },
+      include: ["connectors"],
+    },
+    null,
+    2,
+  )}\n`
+
+export const renderGitignore = () => `# Secrets: never in git (back .env up separately from the database dumps).
+.env
+backups/
+# Built by \`bodash deploy\` / \`bodash dev\`, and the dev instance's data.
+.bodash/
+${DEV_DATA}/
+node_modules/
+`
+
+/**
+ * `app` = the instance (official image + the bundle `bodash deploy` builds); `dev` (compose profile)
+ * = a throw-away second instance for `bodash dev`: files store, NO sign-in, published on loopback only.
+ */
+export function renderProjectCompose(port: number): string {
+  return `# Written by \`bodash new\`. Ports are published on loopback only: put a TLS reverse proxy
+# in front of \`app\` before you change that. Never do that for \`dev\`: it runs without sign-in.
+services:
+  app:
+    image: ghcr.io/\${BODASH_IMAGE_ORG:-${DEFAULT_IMAGE_ORG}}/bodash:\${BODASH_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BODASH_DATABASE_URL: postgres://bodash:\${PG_PASSWORD}@db:5432/bodash
+    # Your connectors, as \`bodash deploy\` built them (read at start-up).
+    volumes: ["./${EXT_OUT}:/app/extensions:ro"]
+    ports: ["127.0.0.1:${port}:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bodash
+      POSTGRES_PASSWORD: \${PG_PASSWORD}
+      POSTGRES_DB: bodash
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bodash"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # \`bodash dev\`: your connectors as you edit them, on data of its own (${DEV_DATA}/). No sign-in, so loopback only.
+  dev:
+    profiles: [dev]
+    image: ghcr.io/\${BODASH_IMAGE_ORG:-${DEFAULT_IMAGE_ORG}}/bodash:\${BODASH_VERSION:-latest}
+    user: "\${BODASH_DEV_UID:-1001}:\${BODASH_DEV_GID:-1001}"
+    environment:
+      BODASH_AUTH: disabled
+      # Optional: connections for dev without its form, as JSON in .env (BODASH_DEV_CONNECTIONS=[{ "id", "connector", "credentials" }]).
+      BODASH_CONNECTIONS: \${BODASH_DEV_CONNECTIONS:-}
+      BODASH_DATA_DIR: /data
+      BODASH_TELEMETRY: "0"
+    volumes: ["./${DEV_EXT_OUT}:/app/extensions:ro", "./${DEV_DATA}:/data"]
+    ports: ["127.0.0.1:\${BODASH_DEV_PORT:-${DEFAULT_DEV_PORT}}:3000"]
+
+volumes:
+  pgdata: {}
+`
+}
+
+/** No secret in it (it is committed): `bodash mcp` reads BODASH_URL / BODASH_TOKEN from the project's .env. */
+export function renderProjectMcp(cliVersion: string): string {
+  const pkg = cliVersion === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${cliVersion}`
+  return `${JSON.stringify({ mcpServers: { bodash: { command: "npx", args: ["-y", pkg, "mcp"] } } }, null, 2)}\n`
+}
+
+/** For the user's AI agent: what this repository is and the rules a connector keeps. */
+export function renderProjectAgents(namespace: string): string {
+  return `# BoDash project \`${namespace}\`
+
+This repository holds **your own BoDash extension**: connectors under the namespace \`${namespace}\`,
+and sandbox blocks kept in git. The BoDash instance runs from the official image (docker-compose.yml)
+and loads the connectors at start-up — there is no image to build.
+
+## Layout
+- \`bodash.ext.json\` — namespace and the SDK range.
+- \`connectors/<name>.ts\` — \`export default defineConnector({ manifest: { id: "${namespace}.<name>", … }, fetch })\`,
+  one file per connector; its other modules and tests go in \`connectors/<name>/\`.
+- \`${SANDBOX_DIR}/<id>/block.tsx\` + \`block.json\` — sandbox blocks (\`bodash blocks pull\` writes them from the instance).
+
+## Rules
+- Import BoDash only from \`@bodash-app/sdk\` (and \`@bodash-app/sdk/testing\` in tests) — never \`@bodash/*\`.
+- Reach the network only through \`ctx.http\` — not \`fetch\`, \`node:http(s)\`, \`net\`, \`tls\`, \`WebSocket\`, nor a
+  dependency that uses them: \`bodash deploy\` refuses such a bundle.
+- Ids carry the namespace: connectors \`${namespace}.<name>\`, dimensions \`${namespace}.<name>:<dim>\`, templates \`${namespace}-…\`.
+- Never put credentials in code or files: the user enters them in BoDash (Connections).
+- New connector: \`get_prompt('build-connector', { id: '${namespace}.<name>' })\` from the bodash MCP server.
+
+## Commands
+- \`npm test\` — the connectors' tests (each has \`describeConnectorSources(import.meta.dirname)\`).
+- \`npx bodash dev\` — a second instance on http://127.0.0.1:${DEFAULT_DEV_PORT} that reloads the connectors as you edit.
+- \`npx bodash deploy\` — tests, bundle, restart the instance, report whether the extension is active.
+- \`npx bodash blocks pull\` — save the instance's sandbox blocks into \`${SANDBOX_DIR}/\`.
+- \`npx bodash upgrade\` — move the instance to the BoDash version of the installed \`@bodash-app/cli\`.
+`
+}
+
+/** Every file `bodash new` writes into a new project (not .env, which holds secrets). */
+export function projectSkeleton(namespace: string, o: { sdkVersion: string; cliVersion: string; port: number }): Record<string, string> {
+  return {
+    [PROJECT_MANIFEST]: renderExtManifest(namespace, o.sdkVersion),
+    "package.json": renderProjectPackageJson(namespace, o),
+    "tsconfig.json": renderTsconfig(),
+    ".gitignore": renderGitignore(),
+    "docker-compose.yml": renderProjectCompose(o.port),
+    ".mcp.json": renderProjectMcp(o.cliVersion),
+    "AGENTS.md": renderProjectAgents(namespace),
+    "CLAUDE.md": "@AGENTS.md\n",
+  }
+}
+
+/** `bodash deploy --image`: the official image + the bundle, for an instance on another host (no Next.js build). */
+export function renderDeployDockerfile(o: { org?: string; version: string }): string {
+  return `# Written by \`bodash deploy --image\`: the official image with your connectors in it.
+FROM ghcr.io/${o.org || DEFAULT_IMAGE_ORG}/bodash:${o.version}
+COPY ext/ /app/extensions/
+`
+}
+
+/**
+ * Can the image (its SDK label) run this project? The project's range must accept the image's SDK, and
+ * the SDK the bundle is built with (the installed @bodash-app/sdk) must not be newer than the image's.
+ * An image without the label predates runtime extensions. `true`, or why not.
+ */
+export function sdkCompatible(o: { range: string; installed?: string; image: string | undefined }): true | string {
+  if (!o.image) return "this image does not load a BoDash project's connectors (it predates runtime extensions: no org.bodash.sdk label)"
+  let ok: boolean
+  try {
+    ok = sdkSatisfies(o.range, o.image)
+  } catch (e) {
+    return `bodash.ext.json: ${(e as Error).message}`
+  }
+  if (!ok) return `bodash.ext.json asks for SDK ${o.range}, this image provides ${o.image}`
+  if (o.installed) {
+    if (builtWithFits(o.installed, o.image) !== true)
+      return `your @bodash-app/sdk is ${o.installed}, this image provides SDK ${o.image}: use an image with SDK ≥ ${o.installed} (same major), or install @bodash-app/sdk@${o.image}`
+  }
+  return true
+}
+
+// ---- sandbox blocks in git ------------------------------------------------------------------
+
+/** What a sandbox block is, as saved (POST /api/sandbox-blocks) — without the id (the folder name) and the code (block.tsx). */
+export interface SandboxBlockFile {
+  title: string
+  description: string
+  props: Record<string, unknown>
+  inputs: Record<string, unknown>
+  fieldRefs: unknown[]
+  examples: unknown[]
+}
+
+export interface SandboxBlockSource extends SandboxBlockFile {
+  id: string
+  code: string
+}
+
+/** The fields the Portal stores, with its defaults — so a file and the saved version compare equal when they are. */
+export function normalizeSandboxBlock(b: Partial<SandboxBlockSource> & { id: string; code: string }): SandboxBlockSource {
+  return {
+    id: b.id,
+    title: b.title ?? "",
+    description: b.description ?? "",
+    code: b.code,
+    props: b.props ?? { type: "object", properties: {} },
+    inputs: b.inputs ?? {},
+    fieldRefs: b.fieldRefs ?? [],
+    examples: b.examples ?? [],
+  }
+}
+
+/** JSON with sorted keys: equal blocks give equal strings, whatever order the keys came in. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_k, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : v,
+  )
+}
+
+/** Equal when only the code's trailing whitespace differs (files end with a newline, the saved code may not). */
+export function sameSandboxBlock(a: SandboxBlockSource, b: SandboxBlockSource): boolean {
+  const key = (x: SandboxBlockSource) => {
+    const n = normalizeSandboxBlock(x)
+    return canonicalJson({ ...n, code: n.code.trimEnd() })
+  }
+  return key(a) === key(b)
+}
+
+/** block.json + block.tsx for one saved block. */
+export function sandboxBlockFiles(b: SandboxBlockSource): { json: string; code: string } {
+  const { id: _id, code, ...rest } = normalizeSandboxBlock(b)
+  return { json: `${JSON.stringify(rest, null, 2)}\n`, code: code.endsWith("\n") ? code : `${code}\n` }
+}

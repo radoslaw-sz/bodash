@@ -26,7 +26,7 @@ describe("connector network check", () => {
 describe("connector import check", () => {
   it("allows the SDK only", () => {
     const d = mkdtempSync(path.join(tmpdir(), "bodash-imp-"))
-    writeFileSync(path.join(d, "a.ts"), 'import { defineConnector } from "@bodash/sdk"\nimport x from "@bodash/sdk/testing"\nimport z from "zod"')
+    writeFileSync(path.join(d, "a.ts"), 'import { defineConnector } from "@bodash-app/sdk"\nimport x from "@bodash-app/sdk/testing"\nimport z from "zod"')
     writeFileSync(path.join(d, "b.ts"), 'import { store } from "@bodash/core/server"')
     writeFileSync(path.join(d, "b.test.ts"), 'import { y } from "@bodash/core"')
     expect(connectorInternalImports(d)).toEqual(["b.ts: @bodash/core/server"])

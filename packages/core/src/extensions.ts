@@ -1,7 +1,7 @@
 import type { BlockDefinitionLike } from "./extensions-types"
 import type { Connector } from "./connector"
 import { Registry } from "./registry"
-import { sdkSatisfies } from "./sdk-version"
+import { builtWithFits, sdkSatisfies } from "./sdk-version"
 
 /**
  * A customer's extension: the connectors and catalog blocks of one
@@ -22,16 +22,38 @@ export interface LoadedExtension {
   manifest: ExtensionManifest
   connectors: Connector[]
   blocks: BlockDefinitionLike[]
+  /**
+   * `build`: built into this image from a checkout (BODASH_EXTENSIONS_DIR). `runtime`: a bundle a
+   * BoDash project built (`bodash deploy`), loaded at start-up from BODASH_EXTENSIONS_PATH. Default `build`.
+   */
+  source?: "build" | "runtime"
+  /** A runtime bundle carries its own copy of the SDK: the version it was built with (`bodash.ext.json` `builtWith`). */
+  builtWith?: string
+  /** A short hash of the runtime bundle, so a deploy can tell which one runs. */
+  hash?: string
+  /** The bundle could not be read or loaded: the extension is switched off with this reason. */
+  error?: string
 }
 
 export interface ExtensionReport {
   namespace: string
   status: "active" | "disabled"
+  source: "build" | "runtime"
   sdk: string
+  builtWith?: string
+  hash?: string
   /** Why it is disabled. */
   reason?: string
   connectors: string[]
   blocks: string[]
+}
+
+export interface RegisterExtensionsOptions {
+  /**
+   * A last check once names and collisions passed, before anything is registered (the Portal checks
+   * a runtime extension's view templates against the catalog). A string switches the extension off.
+   */
+  check?: (ext: LoadedExtension) => string | undefined
 }
 
 export function registerExtensions<B extends BlockDefinitionLike>(
@@ -39,15 +61,36 @@ export function registerExtensions<B extends BlockDefinitionLike>(
   blocks: Registry<B>,
   extensions: readonly LoadedExtension[],
   sdkVersion: string,
+  options: RegisterExtensionsOptions = {},
 ): ExtensionReport[] {
   return extensions.map((ext) => {
     const { namespace, sdk } = ext.manifest
-    const base = { namespace, sdk, connectors: ext.connectors.map((c) => c.manifest.id), blocks: ext.blocks.map((b) => b.manifest.id) }
+    const source = ext.source ?? "build"
+    const base = {
+      namespace,
+      source,
+      sdk,
+      ...(ext.builtWith !== undefined && { builtWith: ext.builtWith }),
+      ...(ext.hash !== undefined && { hash: ext.hash }),
+      connectors: ext.connectors.map((c) => c.manifest.id),
+      blocks: ext.blocks.map((b) => b.manifest.id),
+    }
     const disabled = (reason: string): ExtensionReport => ({ ...base, status: "disabled", reason })
+    if (ext.error) return disabled(ext.error)
     try {
       if (!sdkSatisfies(sdk, sdkVersion)) return disabled(`written for SDK ${sdk}, this BoDash provides ${sdkVersion}`)
     } catch (e) {
       return disabled(`invalid "sdk" range in bodash.ext.json: ${(e as Error).message}`)
+    }
+    if (source === "runtime") {
+      // The bundle has its own copy of the SDK: what it was built with must exist in this BoDash.
+      if (!ext.builtWith) return disabled(`the bundle does not say which SDK built it ("builtWith" in bodash.ext.json): rebuild it with \`bodash deploy\``)
+      const fits = builtWithFits(ext.builtWith, sdkVersion)
+      if (fits !== true) return disabled(fits)
+      // Catalog blocks are server components inside the Portal's build: a bundle cannot add them.
+      if (ext.blocks.length) return disabled(`catalog blocks need a build (${base.blocks.join(", ")}): use sandbox blocks in a BoDash project, or a bodash checkout for catalog blocks`)
+      // A manifest is data: the Portal reads it with its own zod (the bundle carries another copy), so no schemas or functions in it.
+      for (const c of ext.connectors) if (!isPlainData(c.manifest)) return disabled(`connector "${c.manifest.id}": its manifest must be plain data (no functions, classes or schemas)`)
     }
     // Check everything (names against the namespace, collisions with what is registered) before registering anything, so a failure half-way leaves nothing behind.
     try {
@@ -57,6 +100,8 @@ export function registerExtensions<B extends BlockDefinitionLike>(
         for (const item of items)
           for (const id of [item.manifest.id, ...(item.manifest.renamedFrom ?? [])])
             if ((registry as Registry<BlockDefinitionLike>).get(id)) throw new Error(`${kind} "${id}" is already registered`)
+      const reason = options.check?.(ext)
+      if (reason) return disabled(reason)
       connectors.registerExternal(namespace, ...ext.connectors)
       blocks.registerExternal(namespace, ...(ext.blocks as B[]))
     } catch (e) {
@@ -64,6 +109,17 @@ export function registerExtensions<B extends BlockDefinitionLike>(
     }
     return { ...base, status: "active" }
   })
+}
+
+/** Survives a JSON round trip unchanged: plain objects, arrays, strings, finite numbers, booleans, null. */
+export function isPlainData(value: unknown): boolean {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true
+  if (typeof value === "number") return Number.isFinite(value)
+  if (Array.isArray(value)) return value.every(isPlainData)
+  if (typeof value !== "object") return false
+  const proto = Object.getPrototypeOf(value)
+  if (proto !== Object.prototype && proto !== null) return false
+  return Object.values(value).every((v) => v === undefined || isPlainData(v))
 }
 
 /** Why an id is not available, when it belongs to an extension that is switched off ("acme.jira" → "extension acme is disabled: …"). */

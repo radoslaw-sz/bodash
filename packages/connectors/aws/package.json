@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@bodash/core": "workspace:*",
-    "@bodash/sdk": "workspace:*"
+    "@bodash-app/sdk": "workspace:*"
   },
   "devDependencies": {
     "@bodash/typescript-config": "workspace:*",

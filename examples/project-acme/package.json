@@ -1,0 +1,20 @@
+{
+  "name": "bodash-extension-acme",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "bodash dev",
+    "deploy": "bodash deploy"
+  },
+  "dependencies": {
+    "@bodash-app/sdk": "^1.2.0"
+  },
+  "devDependencies": {
+    "@bodash-app/cli": "*",
+    "@types/node": "^20",
+    "typescript": "^5",
+    "vitest": "^4"
+  }
+}

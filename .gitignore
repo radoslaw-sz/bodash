@@ -49,3 +49,7 @@ next-env.d.ts
 .bodash/
 plugins/bodash/dist/
 apps/portal/lib/extensions.gen.ts
+
+# buildExtension tests (packages/sdk)
+.build-test-*/
+packages/sdk/dist/

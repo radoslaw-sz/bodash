@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 
+import Link from "next/link"
+
 import { C, Code, H2, P, PageTitle, UL } from "@/components/docs/prose"
 
 export const metadata: Metadata = { title: "Writing connectors" }
@@ -10,7 +12,8 @@ export default function WritingConnectors() {
       <PageTitle eyebrow="Docs">Writing connectors</PageTitle>
       <P>
         A connector maps a provider onto core entities. The fastest start is to ask the agent:{" "}
-        <C>/mcp__bodash__build-connector &lt;id&gt;</C> scaffolds the package from a scan proposal.
+        <C>/mcp__bodash__build-connector &lt;id&gt;</C> scaffolds the package from a scan proposal. With your namespace{" "}
+        (<C>acme.jira</C>) it writes the connector in your own project instead.
       </P>
       <Code>{`defineConnector({ manifest, bind, fetch })`}</Code>
       <H2>Parts</H2>
@@ -24,9 +27,13 @@ export default function WritingConnectors() {
       <UL>
         <li>Reach the network only through <C>ctx.http</C> (cache, ETag, rate limit, SSRF guard), never the global <C>fetch</C>.</li>
         <li>Fill <C>refs</C> with cross-system ids (commit SHAs, ticket keys).</li>
-        <li>Register in <C>apps/portal/lib/plugins.ts</C> and add the package to <C>transpilePackages</C>.</li>
+        <li>Built in: register in <C>apps/portal/lib/plugins.ts</C> and add the package to <C>transpilePackages</C>. In your own project: nothing to register.</li>
         <li>Every connector carries <C>describeConnectorSources(import.meta.dirname)</C>; it fails on global <C>fetch</C>.</li>
-        <li>Your own connectors use a namespace (<C>acme.jira</C>); <C>renamedFrom</C> keeps old ids working.</li>
+        <li>
+          Your own connectors use a namespace (<C>acme.jira</C>) and live in{" "}
+          <Link href="/docs/own-project" className="underline underline-offset-4">your own project</Link>; <C>renamedFrom</C> keeps old ids
+          working.
+        </li>
       </UL>
     </>
   )

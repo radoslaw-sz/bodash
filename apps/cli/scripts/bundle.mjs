@@ -14,6 +14,6 @@ await build({
   target: "node20",
   external: ["pg-native"],
   define: { __BODASH_CLI_VERSION__: JSON.stringify(version) },
-  banner: { js: "#!/usr/bin/env node\nimport { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
+  banner: { js: "#!/usr/bin/env node\nimport { createRequire as __bodashCreateRequire } from 'node:module'; const require = __bodashCreateRequire(import.meta.url);" },
   logLevel: "info",
 })

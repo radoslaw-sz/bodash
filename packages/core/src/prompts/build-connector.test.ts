@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import { buildCatalog } from "../catalog"
 import type { CatalogConnector } from "../catalog"
 import type { Discovery } from "../discovery"
-import { SDK_VERSION } from "../sdk-version"
 import { getPrompt, type PromptContext } from "./index"
 
 const ctx = (args: Record<string, string>, discovery: Discovery = { connectors: [] } as never): PromptContext => ({
@@ -57,21 +56,27 @@ describe("build-connector prompt", () => {
     expect(text).not.toContain("extensions/")
   })
 
-  it("builds an extension for a namespaced id, without touching BoDash's code, within 16 KB", () => {
+  it("builds the user's own connector in their BoDash project for a namespaced id, within 16 KB", () => {
     const text = render(ctx({ id: "acme.render" }))
     expect(new TextEncoder().encode(text).length).toBeLessThan(16_000)
     expect(text).toContain("Mode: **extension**")
+    expect(text).toContain("**BoDash project**")
+    expect(text).toContain("npx @bodash-app/cli new acme")
     expect(text).toContain('id: "acme.render"')
     expect(text).toContain("`connectors/render.ts`: the connector, `export default defineConnector(...)`")
-    expect(text).toContain("extensions/acme/connectors/render/live.ts")
-    expect(text).toContain(`{ "sdk": "^${SDK_VERSION.split(".").slice(0, 2).join(".")}", "namespace": "acme" }`)
-    expect(text).toContain("bodash-extension-acme")
-    expect(text).toContain("BODASH_EXTENSIONS_DIR=extensions/acme pnpm --filter @bodash/portal test")
-    expect(text).toContain("--build-arg BODASH_EXTENSIONS_DIR=extensions/acme")
-    expect(text).toContain("**do not edit**")
+    expect(text).toContain("connectors/render/live.ts")
+    expect(text).toContain("node_modules/@bodash-app/sdk/dist/index.d.ts")
+    expect(text).toContain("https://github.com/radoslaw-sz/bodash/tree/main/packages/connectors/vercel/src")
+    expect(text).toContain("npx bodash dev")
+    expect(text).toContain("npx bodash deploy")
+    expect(text).toContain("**refuses**")
     expect(text).toContain("path.dirname(import.meta.dirname)")
+    // A checkout still works, in a note.
+    expect(text).toContain("BODASH_EXTENSIONS_DIR=extensions/acme pnpm dev:app")
+    expect(text).not.toContain("You must be in a bodash checkout")
     expect(text).not.toContain("@bodash/connector-")
     expect(text).not.toContain("transpilePackages")
+    expect(text).not.toContain("docker build")
   })
 
   it("an extension for a service BoDash has built in asks first", () => {

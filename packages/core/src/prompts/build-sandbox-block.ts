@@ -119,6 +119,7 @@ Limits: code ${SANDBOX_LIMITS.codeBytes / KB} KB, compiled ${SANDBOX_LIMITS.jsBy
    Compile errors come back with \`block.tsx:line:column\`; fix and save again. Each save is a new, immutable version.
 3. Use it in a view (\`create_view\` / \`update_view\`): \`{ "id": "heatmap", "block": "sandbox", "layout": { "w": 12 }, "source": { …main… }, "sources": { "<other>": { … } }, "props": { "blockId": "${id}", "version": <saved version>, "props": { … } } }\`. The version is pinned: after saving a new version, update the widgets that should use it. Pin a card with \`update_dashboard\`, then open ${portalUrl}/views/<view id> and check it renders (errors show in the widget).
 4. If the block is useful beyond this user, offer to promote it to the catalog: \`get_prompt('build-block', { id: "${id}" })\` (a pull request in the bodash repository).
+5. In the user's BoDash project (\`bodash.ext.json\` in the current directory), keep it in git: \`npx bodash blocks pull\` writes \`sandbox-blocks/${id}/block.tsx\` + \`block.json\`; \`npx bodash deploy\` saves a changed one as a new version.
 
 ## Example (input main: github/commits, range last 30d)
 \`\`\`tsx

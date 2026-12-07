@@ -22,7 +22,8 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | CLI `bodash`: `init`, `upgrade`, `backup`, `restore`, `mcp`, `scan`, `store import`, `migrate`, `token`, `secrets rotate` | stable | `apps/cli` |
 | Docker image + Postgres, encrypted credentials, API tokens with scopes, multi-replica | stable | `Dockerfile`, `store-postgres`, docs/DEPLOY.md |
 | SSRF guard for connectors | stable | `core/server/safe-fetch.ts` |
-| `@bodash/sdk` 1.1 (own semver, extensions, namespaces, `renamedFrom`; 1.1 adds the `error` and `monitor` kinds) | beta | `packages/sdk`, private (not on npm); extensions live in `extensions/<namespace>` of a bodash checkout |
+| `@bodash-app/sdk` 1.2 (own semver, extensions, namespaces, `renamedFrom`; 1.1 adds the `error` and `monitor` kinds; 1.2 adds `./build`) | beta | `packages/sdk`, on npm from the next release |
+| BoDash project (`bodash new` / `dev` / `deploy` / `blocks pull`): your own connectors loaded by the official image at start-up, sandbox blocks in git | beta | `apps/cli/src/project.ts`, `apps/portal/lib/extensions-runtime.ts`, `examples/project-acme` |
 | Claude Code plugin + marketplace | stable | `plugins/bodash` |
 | Optional anonymous usage ping (off by default) | stable | docs/TELEMETRY.md |
 | Proactive mode / Slack, state history, users and roles, SSO | planned | none |
@@ -38,4 +39,4 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 - Planned `PUT /api/views/:slug`, `/api/views/preview`, `GET /api/events`, `/mcp` → today `POST/PUT /api/views[/:id]`, `GET /api/data/:connector/:resource` (preview = `get_resource_data`), no SSE, stdio MCP.
 - Token scopes planned (`views:read`, `data:preview`, `blocks:write`) → today `read`, `views:write`, `data:read`, `scan:write`, `admin`.
 - `defineBlock` has `shapes` (not `accepts`) and `manifest` + `Component`.
-- `@bodash/sdk` = the public contract for connectors and blocks (`defineConnector`, `perValue`, `defineBlock`), not an API client.
+- `@bodash-app/sdk` = the public contract for connectors and blocks (`defineConnector`, `perValue`, `defineBlock`), not an API client.

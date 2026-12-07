@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
 
+import Link from "next/link"
+
 import { C, Code, H2, P, PageTitle, UL } from "@/components/docs/prose"
 
 export const metadata: Metadata = { title: "Writing blocks" }
@@ -29,10 +31,10 @@ export default function WritingBlocks() {
       </UL>
       <H2>Outside this repo</H2>
       <P>
-        Write against <C>@bodash/sdk</C> under your own namespace (<C>acme.timeline</C>) and build
-        it into your image with <C>BODASH_EXTENSIONS_DIR</C>. An extension that does not fit is
-        switched off with a reason; the instance keeps running. The SDK is not published to npm
-        yet.
+        Catalog blocks are server components, so your own (<C>acme.timeline</C>) are built into an image: write them against{" "}
+        <C>@bodash-app/sdk</C> in <C>extensions/&lt;namespace&gt;</C> of a bodash checkout and build with{" "}
+        <C>BODASH_EXTENSIONS_DIR</C>. An extension that does not fit is switched off with a reason; the instance keeps running. In{" "}
+        <Link href="/docs/own-project" className="underline underline-offset-4">your own project</Link>, keep sandbox blocks in git instead: no build.
       </P>
     </>
   )

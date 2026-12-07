@@ -1,0 +1,26 @@
+# BoDash project `acme`
+
+This repository holds **your own BoDash extension**: connectors under the namespace `acme`,
+and sandbox blocks kept in git. The BoDash instance runs from the official image (docker-compose.yml)
+and loads the connectors at start-up — there is no image to build.
+
+## Layout
+- `bodash.ext.json` — namespace and the SDK range.
+- `connectors/<name>.ts` — `export default defineConnector({ manifest: { id: "acme.<name>", … }, fetch })`,
+  one file per connector; its other modules and tests go in `connectors/<name>/`.
+- `sandbox-blocks/<id>/block.tsx` + `block.json` — sandbox blocks (`bodash blocks pull` writes them from the instance).
+
+## Rules
+- Import BoDash only from `@bodash-app/sdk` (and `@bodash-app/sdk/testing` in tests) — never `@bodash/*`.
+- Reach the network only through `ctx.http` — not `fetch`, `node:http(s)`, `net`, `tls`, `WebSocket`, nor a
+  dependency that uses them: `bodash deploy` refuses such a bundle.
+- Ids carry the namespace: connectors `acme.<name>`, dimensions `acme.<name>:<dim>`, templates `acme-…`.
+- Never put credentials in code or files: the user enters them in BoDash (Connections).
+- New connector: `get_prompt('build-connector', { id: 'acme.<name>' })` from the bodash MCP server.
+
+## Commands
+- `npm test` — the connectors' tests (each has `describeConnectorSources(import.meta.dirname)`).
+- `npx bodash dev` — a second instance on http://127.0.0.1:3100 that reloads the connectors as you edit.
+- `npx bodash deploy` — tests, bundle, restart the instance, report whether the extension is active.
+- `npx bodash blocks pull` — save the instance's sandbox blocks into `sandbox-blocks/`.
+- `npx bodash upgrade` — move the instance to the BoDash version of the installed `@bodash-app/cli`.

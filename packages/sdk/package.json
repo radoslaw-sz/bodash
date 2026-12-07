@@ -1,30 +1,76 @@
 {
-  "name": "@bodash/sdk",
-  "version": "1.1.0",
+  "name": "@bodash-app/sdk",
+  "version": "1.2.0",
+  "private": false,
   "type": "module",
-  "private": true,
   "description": "The public contract for BoDash connectors and blocks. Own semver: the Portal's internals may change, this does not (without a major).",
+  "license": "Apache-2.0",
+  "homepage": "https://bodash.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/radoslaw-sz/bodash.git",
+    "directory": "packages/sdk"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./build": "./src/build.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "import": "./dist/testing.js",
+        "default": "./dist/testing.js"
+      },
+      "./build": {
+        "types": "./dist/build.d.ts",
+        "import": "./dist/build.js",
+        "default": "./dist/build.js"
+      }
+    }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bundle": "tsup",
+    "prepack": "tsup"
   },
   "dependencies": {
-    "@bodash/core": "workspace:*"
+    "esbuild": "^0.28.2",
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "react": "^19",
-    "zod": "^4"
+    "vitest": "^4"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@bodash/typescript-config": "workspace:*",
     "@types/node": "^20",
     "@types/react": "^19",
+    "tsup": "^8.5.1",
     "typescript": "^5",
     "vitest": "^4.1.12",
-    "zod": "^4.6.7"
+    "@bodash/core": "workspace:*"
   }
 }

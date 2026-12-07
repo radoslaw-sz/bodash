@@ -1,4 +1,4 @@
-import type { Deployment, Project } from "@bodash/sdk"
+import type { Deployment, Project } from "@bodash-app/sdk"
 import { toMigration, toProject, type ApiProject } from "./live"
 
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000)

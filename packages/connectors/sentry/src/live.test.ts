@@ -1,4 +1,4 @@
-import { MAX_PAGES, QueryBudgetError } from "@bodash/sdk"
+import { MAX_PAGES, QueryBudgetError } from "@bodash-app/sdk"
 import { describe, expect, it } from "vitest"
 import { fetchEnvironments, fetchIssues, fetchProjects, issueSearch, listIssues, mapIssue, nextCursor, windowTerms, type ApiIssue, type SentryCtx } from "./live"
 

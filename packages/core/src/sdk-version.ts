@@ -5,7 +5,7 @@
  * (`"sdk": "^1"`); the Portal compares it with this at start-up and switches
  * an extension off, with a message, when it does not fit.
  */
-export const SDK_VERSION = "1.1.0"
+export const SDK_VERSION = "1.2.0"
 
 const PART = /^(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?$/
 
@@ -49,4 +49,22 @@ export function sdkSatisfies(range: string, version: string = SDK_VERSION): bool
   if (major > 0 || !minorGiven) return v[0] === major
   if (minor > 0 || !patchGiven) return v[0] === 0 && v[1] === minor
   return v[0] === 0 && v[1] === 0 && v[2] === patch
+}
+
+/**
+ * Can this BoDash run a bundle built with SDK `builtWith`? The bundle carries its own copy of the
+ * SDK, so it may produce what that version knows: same major, and not newer than this one.
+ * `true`, or the reason it cannot.
+ */
+export function builtWithFits(builtWith: string, version: string = SDK_VERSION): true | string {
+  let b: [number, number, number]
+  try {
+    b = parseVersion(builtWith)
+  } catch {
+    return `"builtWith" is not a version: "${builtWith}"`
+  }
+  const v = parseVersion(version)
+  if (b[0] !== v[0]) return `built with SDK ${builtWith}, this BoDash has SDK ${version} (another major): rebuild it against SDK ${v[0]}`
+  if (cmp(b, v) > 0) return `built with SDK ${builtWith}, newer than this BoDash's SDK ${version}: upgrade BoDash (\`bodash upgrade\`) or build with an older SDK`
+  return true
 }

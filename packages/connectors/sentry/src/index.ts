@@ -1,4 +1,4 @@
-import { defineConnector, perValue, type Entity, type ViewSpecInput } from "@bodash/sdk"
+import { defineConnector, perValue, type Entity, type ViewSpecInput } from "@bodash-app/sdk"
 import { DEFAULT_HOST, fetchEnvironments, fetchIssues, fetchProjects, type SentryCtx } from "./live"
 import { errors, projects } from "./mock"
 

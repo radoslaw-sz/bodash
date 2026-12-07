@@ -44,15 +44,46 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @bodash/store-postgres test
 
-  # The image builds (not pushed) — a broken Dockerfile shows up in the PR, not at release.
+  # The image builds (not pushed) — a broken Dockerfile shows up in the PR, not at release — and loads a
+  # BoDash project's connectors at start-up (examples/project-acme, built with the SDK packed as npm will ship it).
   image:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - id: sdk
+        run: echo "v=$(node -p 'require("./packages/sdk/package.json").version')" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
           context: .
           push: false
+          load: true
+          tags: bodash:ci
+          build-args: SDK_VERSION=${{ steps.sdk.outputs.v }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: The image says which SDK it provides
+        run: test "$(docker image inspect -f '{{ index .Config.Labels "org.bodash.sdk" }}' bodash:ci)" = "${{ steps.sdk.outputs.v }}"
+      - name: The example project builds against the packed SDK
+        run: |
+          pnpm --filter @bodash-app/sdk pack --pack-destination "$RUNNER_TEMP/pack"
+          cp -r examples/project-acme "$RUNNER_TEMP/acme" && cd "$RUNNER_TEMP/acme"
+          npm pkg delete "devDependencies.@bodash-app/cli"
+          npm install --no-audit --no-fund "$RUNNER_TEMP"/pack/bodash-app-sdk-*.tgz
+          npm test
+          npx tsc --noEmit
+          node -e 'import("@bodash-app/sdk/build").then((m) => m.buildExtension(".")).then((r) => console.log(r.connectors))'
+      - name: The image loads it at start-up
+        run: |
+          docker run -d --name bodash -e BODASH_AUTH=disabled -e BODASH_DATA_DIR=/tmp/data \
+            -v "$RUNNER_TEMP/acme/.bodash/ext:/app/extensions:ro" -p 127.0.0.1:3000:3000 bodash:ci
+          for i in $(seq 60); do curl -sf http://127.0.0.1:3000/api/health >/dev/null && break; sleep 2; done
+          curl -s http://127.0.0.1:3000/api/health | tee health.json
+          node -e 'const h = require("./health.json"); const e = (h.extensions ?? []).find((x) => x.namespace === "acme"); if (e?.status !== "active" || e.source !== "runtime") { console.error("extension not active", e); process.exit(1) }'
+          curl -sf http://127.0.0.1:3000/api/data/acme.status/components | grep -q '"kind":"monitor"'
+      - if: failure()
+        run: docker logs bodash || true

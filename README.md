@@ -84,7 +84,7 @@ This is a summary of how each tool is typically used; check each product for cur
 | Caching | Stale-while-revalidate per widget and per fetch plan, ETags, rate-limit budget; widgets show "updated X ago". | stable |
 | Views from Claude Code | MCP tools `create_view`, `update_view`, `get_resource_data`, `update_dashboard`, `save_sandbox_block` and more. | stable |
 | Deployment | Docker image + Postgres, `npx @bodash-app/cli init/upgrade/backup/restore`, encrypted credentials, API tokens with scopes, several replicas. | stable |
-| Extensions | Your own connectors and blocks under your namespace, built into your image against `@bodash/sdk`. | beta (SDK is not published to npm yet) |
+| Extensions | Your own connectors and blocks under your namespace, built into your image against `@bodash-app/sdk`. | beta (SDK is not published to npm yet) |
 
 See [Roadmap](#roadmap) for what is not built.
 
@@ -106,7 +106,13 @@ Taken from the public demo's sample data (`pnpm shots` regenerates them).
 
 ## Quickstart
 
-You need Docker and Node 20.9+.
+You need Docker and Node 20.9+. There are three ways to use BoDash:
+
+- **Run it**: `npx @bodash-app/cli init`. The official image, configured by your agent; no code of yours.
+- **Your own project**: `npx @bodash-app/cli new <namespace>`. A repository of yours with your own connectors (written against `@bodash-app/sdk`) and sandbox blocks in git, next to the instance that runs them. No image to build. See [Your own project](#your-own-project).
+- **Contribute**: clone this repository. Built-in connectors and catalog blocks, through a pull request. See [Development](#development).
+
+To run it:
 
 ```bash
 npx @bodash-app/cli init
@@ -137,6 +143,25 @@ npx @bodash-app/cli restore <file.sql> --yes
 ```
 
 Details, configuration variables and key rotation: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## Your own project
+
+When BoDash lacks a connector for a service you use, and it would not belong in BoDash itself (an internal API, your own status page), keep it in a repository of yours:
+
+```bash
+npx @bodash-app/cli new acme      # acme-bodash/: the project, and an instance that runs it
+cd acme-bodash && claude          # get_prompt('build-connector', { id: 'acme.jira' })
+npx bodash dev                    # a second instance on 127.0.0.1:3100 that reloads your connectors
+npx bodash deploy                 # tests, bundle, restart the instance
+```
+
+- `connectors/<name>.ts` holds one connector each (`acme.<name>`), written against `@bodash-app/sdk` from npm. `bodash deploy` bundles them into one file, and the official image loads it at start-up. There is no image to build, and no BoDash code in your repository.
+- `sandbox-blocks/<id>/` keeps your sandbox blocks in git: `bodash blocks pull` saves them from the instance, `bodash deploy` saves a changed one as a new version. Views stay in the instance.
+- `bodash upgrade` first checks that the new image runs your connectors (the SDK it provides), then backs up and switches.
+- A connector reaches the network only through `ctx.http`. `bodash deploy` refuses a bundle in which a connector or one of its dependencies uses the network directly.
+- Catalog blocks (server components) still need a build: write them in a bodash checkout ([docs/DEPLOY.md](docs/DEPLOY.md#extensions)).
+
+The reference project is [examples/project-acme](examples/project-acme).
 
 ## Connect Claude Code
 
@@ -194,7 +219,7 @@ Full model: [docs/DEPLOY.md](docs/DEPLOY.md#security-model).
 
 - **Connectors** (`defineConnector`): map a provider onto core entities, implement `bind.repo`, fetch through `ctx.http`. Ask the agent: `/mcp__bodash__build-connector <id>`.
 - **Blocks** (`defineBlock`): one file in `packages/ui-blocks/src/blocks/<id>.block.tsx`, then `pnpm --filter @bodash/ui-blocks gen`. The registry is generated and the catalog the agent sees updates itself.
-- **Your own, outside this repo**: write against `@bodash/sdk` and build into your image with `BODASH_EXTENSIONS_DIR` ([docs/DEPLOY.md](docs/DEPLOY.md#extensions)).
+- **Your own, outside this repo**: connectors in [your own project](#your-own-project) (`npx @bodash-app/cli new <namespace>`), loaded by the official image, with no build. Catalog blocks of your own are built into an image from a checkout with `BODASH_EXTENSIONS_DIR` ([docs/DEPLOY.md](docs/DEPLOY.md#extensions)).
 
 Architecture and conventions: [CLAUDE.md](CLAUDE.md), [docs/VISION.md](docs/VISION.md).
 

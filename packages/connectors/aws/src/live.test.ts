@@ -1,4 +1,4 @@
-import { MAX_PAGES, QueryBudgetError } from "@bodash/sdk"
+import { MAX_PAGES, QueryBudgetError } from "@bodash-app/sdk"
 import { describe, expect, it } from "vitest"
 import { environmentOf, fetchAlarms, fetchDeployments, fetchPipelineRuns, mapAlarm, MAX_CLUSTERS, MAX_PIPELINES, type AwsCtx } from "./live"
 import { child, members, parseXml, text } from "./xml"

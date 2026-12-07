@@ -19,11 +19,12 @@ export function BuildAnyConnector() {
         <div className="space-y-1">
           <h2 className="text-sm font-medium">Missing an integration? Build it with your AI agent</h2>
           <p className="text-sm text-muted-foreground">
-            BoDash can read from any service with an API. Type its name, copy the prompt and paste it into your agent (Claude Code, inside the bodash repository):
+            BoDash can read from any service with an API. Type its name, copy the prompt and paste it into your agent (Claude Code, in your BoDash project or the bodash repository):
             it reads the provider&apos;s API docs and scaffolds the connector. Credentials are entered here afterwards, never given to the agent.
           </p>
           <p className="text-sm text-muted-foreground">
-            Without a namespace it becomes a built-in connector (a pull request to BoDash). With your namespace it becomes your own extension, built into your image.
+            With your namespace it becomes your own connector, in your BoDash project (<code>npx @bodash-app/cli new &lt;namespace&gt;</code>), deployed with{" "}
+            <code>bodash deploy</code> — no image to build. Without a namespace it becomes a built-in connector (a pull request to BoDash).
           </p>
         </div>
       </div>

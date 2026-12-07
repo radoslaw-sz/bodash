@@ -1,4 +1,4 @@
-import { isQueryBudgetError, MAX_PAGES, type Commit, type FetchResult, type PipelineRun, type PullRequest } from "@bodash/sdk"
+import { isQueryBudgetError, MAX_PAGES, type Commit, type FetchResult, type PipelineRun, type PullRequest } from "@bodash-app/sdk"
 
 /** Live GitHub REST API client. Maps responses onto core entities. */
 

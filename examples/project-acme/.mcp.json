@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "bodash": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@bodash-app/cli",
+        "mcp"
+      ]
+    }
+  }
+}

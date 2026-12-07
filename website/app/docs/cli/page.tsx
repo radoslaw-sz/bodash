@@ -16,7 +16,11 @@ export default function Cli() {
         head={["Command", "What it does"]}
         rows={[
           [<C key="i">init [--dir D] [--port N] [--url URL] [--telemetry|--no-telemetry] [--yes] [--dry-run]</C>, "Install an instance: compose file, .env with generated secrets, start, first token."],
-          [<C key="u">upgrade [--to VERSION]</C>, "Back up, set BODASH_VERSION (default: the CLI's version), pull, restart, wait for health."],
+          [<C key="n">new &lt;namespace&gt; [--dir D] [--port N] [--yes] [--dry-run]</C>, "Your own project: a repository for your connectors and sandbox blocks, plus the instance that runs them."],
+          [<C key="d">dev [--port N]</C>, "In a project: a second instance on 127.0.0.1:3100 (no sign-in, own data) that reloads your connectors as you edit."],
+          [<C key="dp">deploy [--skip-tests] [--image TAG]</C>, "In a project: tests, bundle the connectors, restart the instance, report the extension; sync sandbox-blocks/. --image builds the official image plus the bundle instead."],
+          [<C key="bp">blocks pull</C>, "In a project: save the instance's sandbox blocks into sandbox-blocks/."],
+          [<C key="u">upgrade [--to VERSION] [--force]</C>, "Back up, set BODASH_VERSION (default: the CLI's version), pull, restart, wait for health. In a project it first checks that the image runs your connectors."],
           [<C key="b">backup</C>, "pg_dump and a copy of .env as two files in backups/. Store them apart."],
           [<C key="r">restore &lt;file.sql&gt; --yes</C>, "Replace the data with a dump (use the .env saved with it)."],
           [<C key="m">mcp</C>, "The MCP server for Claude Code (stdio, a thin client over the Portal API)."],

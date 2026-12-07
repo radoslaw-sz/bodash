@@ -1,4 +1,4 @@
-import { isQueryBudgetError, MAX_PAGES, type Commit, type Deployment, type PipelineRun, type PullRequest } from "@bodash/sdk"
+import { isQueryBudgetError, MAX_PAGES, type Commit, type Deployment, type PipelineRun, type PullRequest } from "@bodash-app/sdk"
 
 /** Live GitLab REST API (v4) client — gitlab.com or self-managed. Read-only; maps responses onto core entities. */
 

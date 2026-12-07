@@ -45,7 +45,8 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
 | `BODASH_URL` | The URL people and tools reach the instance on. |
 | `BODASH_SANDBOX_ORIGIN` | A separate origin for sandbox frames (recommended; see docs/views-acceptance.md). |
 | `BODASH_HTTP_ALLOW_PRIVATE` | Comma-separated CIDRs (`10.20.0.0/16,192.168.1.5`) a connector may reach inside your network. Empty = none (see Outbound requests). |
-| `BODASH_EXTENSIONS_DIR` | Build time: a directory with `bodash.ext.json`, `connectors/`, `blocks/` to build into the image (your own connectors and blocks). |
+| `BODASH_EXTENSIONS_PATH` | Run time: the directory with a BoDash project's bundle (`bodash.ext.json` + `extension.cjs`, written by `bodash deploy`), loaded at start-up. Default `/app/extensions` when it holds one (a project's compose mounts it there). |
+| `BODASH_EXTENSIONS_DIR` | Build time, from a checkout: a directory with `bodash.ext.json`, `connectors/`, `blocks/` to build into the image (your own catalog blocks need this). |
 | `BODASH_VERSION` | The image tag in compose (`bodash upgrade` edits it); inside the image, its release version. |
 | `BODASH_TELEMETRY` | `1` turns on the anonymous daily usage ping; off otherwise ([TELEMETRY.md](TELEMETRY.md)). |
 
@@ -67,6 +68,14 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
   has both the instance's environment and the database.
 - **`/api/health`** without a session or token returns only `ok` / `unhealthy`;
   details need a sign-in.
+- **Extensions** are trusted code in the Portal's process, next to the encryption key: an extension built
+  into the image, and a BoDash project's bundle loaded from `BODASH_EXTENSIONS_PATH` alike. Whoever can write
+  to that directory **on the host** (`.bodash/ext` of the project) runs code in the instance — the read-only
+  mount only stops the container from changing it. Keep the directory writable by the deploying user only.
+- **`bodash dev`** runs a second instance with `BODASH_AUTH=disabled` on `127.0.0.1` only (its own data, no
+  database). Never publish its port or copy its settings to the instance people use.
+- **A project's `.mcp.json`** holds no token (it is in git): `bodash mcp` reads `BODASH_TOKEN` from the
+  project's `.env`, which is not.
 
 ## Outbound requests (SSRF)
 
@@ -89,30 +98,81 @@ A connector that calls the global `fetch` bypasses this: `describeConnectorSourc
 
 ## Extensions
 
-Your own connectors and catalog blocks are code you review in git, built into your image
-(`BODASH_EXTENSIONS_DIR`, `apps/portal/scripts/gen-extensions.mjs`), under your namespace
-(`acme.jira`, never a name BoDash uses). They are written against `@bodash/sdk`, whose version a
-`bodash.ext.json` (`{ "sdk": "^1", "namespace": "acme" }`) states. An extension that does not fit
-(another SDK major, a badly named id, a collision) is **switched off with a reason** (Setup and
-`/api/health`), the instance keeps running, and the views that use it show "Widget needs updating" until it is
-back; saving other widgets of such a view still works. Renaming a connector keeps your data: `renamedFrom` in its
-manifest moves views, connections and each repository's account pick to the new id.
+Your own connectors and catalog blocks, under your namespace (`acme.jira`, never a name BoDash uses),
+written against `@bodash-app/sdk` — the versioned contract; whatever else is in BoDash may change. A
+`bodash.ext.json` (`{ "namespace": "acme", "sdk": "^1" }`) names the namespace and the SDK range. An extension
+that does not fit (another SDK major, a badly named id, a collision, a view template that does not fit the
+catalog) is **switched off with a reason** (Setup and `/api/health`), the instance keeps running, and the views
+that use it show "Widget needs updating" until it is back; saving other widgets of such a view still works.
+Renaming a connector keeps your data: `renamedFrom` in its manifest moves views, connections and each
+repository's account pick to the new id.
 
-Layout, in a bodash checkout at your instance's version (`extensions/*` is a pnpm workspace, so `@bodash/sdk`
-resolves without publishing anything):
+There are two ways to run one.
+
+### A BoDash project (connectors, no build)
+
+```bash
+npx @bodash-app/cli new acme      # acme-bodash/: the project + an instance (official image, Postgres)
+cd acme-bodash
+npx bodash dev                    # second instance on 127.0.0.1:3100, reloads connectors/ on every change
+npx bodash deploy                 # tests → bundle → restart → is the extension active?
+```
+
+```
+acme-bodash/
+  bodash.ext.json        { "namespace": "acme", "sdk": "^1" }
+  package.json           "@bodash-app/sdk" (npm), "@bodash-app/cli" (= the BoDash version)
+  connectors/jira.ts     export default defineConnector({ manifest: { id: "acme.jira", … } })
+  connectors/jira/       its other modules and tests (every .ts directly in connectors/ is a connector)
+  sandbox-blocks/<id>/   block.tsx + block.json (bodash blocks pull / deploy)
+  docker-compose.yml     app (official image, ./.bodash/ext → /app/extensions:ro), db, dev (profile)
+  .env                   secrets, the token, optional BODASH_DEV_CONNECTIONS (dev); not in git. .mcp.json is, without a secret.
+```
+
+`bodash deploy` builds `.bodash/ext/` with `@bodash-app/sdk/build` (`buildExtension`):
+
+- the sources are scanned (network only through `ctx.http`, BoDash only through `@bodash-app/sdk`);
+- esbuild bundles every connector with everything it imports except Node's own modules, and the build **stops**
+  when anything — a dependency too — imports `http`, `https`, `net`, `tls`, `dgram` or `http2`, or the bundle
+  uses the global `fetch`, `XMLHttpRequest` or `WebSocket`;
+- the bundle is loaded once to check it exports connectors of the namespace, then swapped in (a failed build
+  leaves the deployed one in place); `bodash.ext.json` gets `"builtWith"`: the SDK version inside the bundle.
+
+At start-up the instance loads it (`apps/portal/lib/extensions-runtime.ts`). On top of the checks above it
+switches the extension off when the bundle was built with a **newer SDK** than the image has, or another major
+(`builtWith`); when it has catalog blocks (they need a build); when a manifest is not plain data; and when a
+view template does not fit the catalog. The bundle has its own copy of the SDK and zod: a manifest is data, read
+with the Portal's own schemas.
+
+Sandbox blocks in git: `bodash blocks pull` writes the newest version of each block from the instance;
+`bodash deploy` (and `bodash dev`, to its own instance) saves a block whose content differs from its newest
+version as a new version, and leaves unchanged ones alone. Versions are numbered by each instance, so dev and
+production differ; the views that pin a version stay in the instance's database (back it up).
+
+**Upgrades.** The project pins `@bodash-app/cli`, so its version is the BoDash version. Install a newer one,
+then `npx bodash upgrade`: it pulls the image and reads the SDK it provides (label `org.bodash.sdk`). It stops when
+the project's `sdk` range does not accept it, when the installed `@bodash-app/sdk` is newer, or when the image has
+no label (released before runtime extensions — e.g. a rollback with `--to`). `--force` goes on anyway (the
+extension is then switched off until it fits). Otherwise: backup, `BODASH_VERSION`, restart, deploy.
+
+**Another host.** `bodash deploy --image ghcr.io/acme/bodash:0.3.0-acme` builds the official image of the
+project's `BODASH_VERSION` plus the bundle (`COPY` into `/app/extensions`, no Next.js build). Push it, and on that
+host set `BODASH_IMAGE_ORG` / `BODASH_VERSION` to it. After a `bodash upgrade` run it again.
+
+### A bodash checkout (catalog blocks too)
+
+Catalog blocks are server components inside the Portal's build, so your own are built into an image
+(`BODASH_EXTENSIONS_DIR`, `apps/portal/scripts/gen-extensions.mjs`). In a checkout at your instance's version
+(`extensions/*` is a pnpm workspace, so `@bodash-app/sdk` resolves without publishing anything):
 
 ```
 extensions/acme/
-  package.json          bodash-extension-acme, depends on "@bodash/sdk": "workspace:*"
+  package.json          bodash-extension-acme, depends on "@bodash-app/sdk": "workspace:*"
   tsconfig.json         extends @bodash/typescript-config/library.json
   bodash.ext.json       { "sdk": "^1", "namespace": "acme" }
   connectors/jira.ts    export default defineConnector({ manifest: { id: "acme.jira", … } })
-  connectors/jira/      its other modules and tests (every .ts directly in connectors/ is a connector)
-  blocks/*.block.tsx    export default defineBlock(…)
+  blocks/*.block.tsx    export default defineBlock(…) — may promote a sandbox block (promotedFrom)
 ```
-
-Your AI agent writes a connector with `get_prompt('build-connector', { id: 'acme.jira' })` (or Integrations ›
-Browse › "Missing an integration?" with a namespace). Check and run it:
 
 ```bash
 pnpm install
@@ -125,6 +185,7 @@ Build your image and point the instance at it (`.env`):
 
 ```bash
 docker build --build-arg BODASH_EXTENSIONS_DIR=extensions/acme --build-arg BODASH_VERSION=0.2.0 \
+  --build-arg SDK_VERSION=$(node -p 'require("./packages/sdk/package.json").version') \
   -t ghcr.io/acme/bodash:0.2.0-acme .
 # .env: BODASH_IMAGE_ORG=acme  BODASH_VERSION=0.2.0-acme   → docker compose up -d
 ```

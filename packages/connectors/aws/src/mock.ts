@@ -1,4 +1,4 @@
-import type { Deployment, Monitor, PipelineRun } from "@bodash/sdk"
+import type { Deployment, Monitor, PipelineRun } from "@bodash-app/sdk"
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const REGION = "eu-west-1"

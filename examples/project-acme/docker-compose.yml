@@ -1,0 +1,45 @@
+# Written by `bodash new`. Ports are published on loopback only: put a TLS reverse proxy
+# in front of `app` before you change that. Never do that for `dev`: it runs without sign-in.
+services:
+  app:
+    image: ghcr.io/${BODASH_IMAGE_ORG:-radoslaw-sz}/bodash:${BODASH_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      BODASH_DATABASE_URL: postgres://bodash:${PG_PASSWORD}@db:5432/bodash
+    # Your connectors, as `bodash deploy` built them (read at start-up).
+    volumes: ["./.bodash/ext:/app/extensions:ro"]
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bodash
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      POSTGRES_DB: bodash
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bodash"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # `bodash dev`: your connectors as you edit them, on data of its own (.bodash-dev/). No sign-in, so loopback only.
+  dev:
+    profiles: [dev]
+    image: ghcr.io/${BODASH_IMAGE_ORG:-radoslaw-sz}/bodash:${BODASH_VERSION:-latest}
+    user: "${BODASH_DEV_UID:-1001}:${BODASH_DEV_GID:-1001}"
+    environment:
+      BODASH_AUTH: disabled
+      # Optional: connections for dev without its form, as JSON in .env (BODASH_DEV_CONNECTIONS=[{ "id", "connector", "credentials" }]).
+      BODASH_CONNECTIONS: ${BODASH_DEV_CONNECTIONS:-}
+      BODASH_DATA_DIR: /data
+      BODASH_TELEMETRY: "0"
+    volumes: ["./.bodash/dev-ext:/app/extensions:ro", "./.bodash-dev:/data"]
+    ports: ["127.0.0.1:${BODASH_DEV_PORT:-3100}:3000"]
+
+volumes:
+  pgdata: {}

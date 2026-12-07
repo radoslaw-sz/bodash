@@ -45,7 +45,7 @@ const server = new McpServer(
     instructions:
       `BoDash (${PORTAL}) is a developer dashboard configured by you. It never runs AI itself. ` +
       "Discovery/onboarding: get_prompt('scan-repo') → follow it, calling report_scan_progress after each step → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
-      "Connectors BoDash does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }) inside the bodash repo. " +
+      "Connectors BoDash does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }): a plain id is built into BoDash (in the bodash repo), '<namespace>.<name>' is the user's own, in their BoDash project (npx @bodash-app/cli new <namespace>). " +
       "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; once repositories are scanned, leave repo/project params out (BoDash fills them per repository); with none scanned, pass them in params. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
       "What no catalog block can show (heatmaps, graphs, joins of sources): a sandbox block — get_prompt('build-sandbox-block') → save_sandbox_block → a widget with block 'sandbox'. " +

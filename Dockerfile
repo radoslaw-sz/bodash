@@ -27,6 +27,10 @@ RUN pnpm --filter "@bodash/portal..." build && pnpm --filter @bodash-app/cli bun
 
 FROM node:${NODE_VERSION}-slim AS runtime
 ARG BODASH_VERSION=dev
+# The SDK this image provides (packages/sdk/package.json; the release and CI pass it): `bodash upgrade`
+# in a BoDash project reads it to tell whether the project's extension runs on this image.
+ARG SDK_VERSION=
+LABEL org.bodash.sdk=${SDK_VERSION}
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 BODASH_VERSION=${BODASH_VERSION}
 RUN groupadd --system --gid 1001 bodash && useradd --system --uid 1001 --gid bodash --home /app bodash
 WORKDIR /app

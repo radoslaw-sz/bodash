@@ -2,7 +2,10 @@
  * bodash CLI.
  *
  *   bodash init             install an instance here: docker-compose.yml + .env with generated secrets, start it, create a token, print the MCP command
- *   bodash upgrade          back up, then move the instance to this CLI's version (or --to)
+ *   bodash new <namespace>  a BoDash project: your own repository with your connectors and sandbox blocks, and the instance that runs them
+ *   bodash dev | deploy     (in a project) a second instance that reloads your connectors | bundle them and restart the instance
+ *   bodash blocks pull      (in a project) save the instance's sandbox blocks into sandbox-blocks/
+ *   bodash upgrade          back up, then move the instance to this CLI's version (or --to); in a project, checks the image runs its connectors
  *   bodash backup | restore <file>   pg_dump + the .env, kept in separate files
  *   bodash mcp              the MCP server for Claude Code (stdio); BODASH_URL, BODASH_TOKEN
  *   bodash scan [dir]       headless discovery: Portal prompt + JSON schema → `claude -p` → POST /api/scan
@@ -21,13 +24,19 @@ import { existsSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { backup, init, restore, upgrade, type InstallFlags } from "./install"
+import { backup, init, instanceDir, restore, upgrade, type InstallFlags } from "./install"
+import { blocksPull, deploy, dev, newProject, projectMcpEnv, upgradeProject } from "./project"
+import { readProject } from "./project-files"
 import { CLI_VERSION } from "./version"
 import { createPortalClient, PortalError, type Discovery, type SubmitScanResponse } from "@bodash/core"
 
 const USAGE = `Usage:
   bodash init [--dir D] [--port N] [--url URL] [--telemetry | --no-telemetry] [--yes] [--dry-run]
-  bodash upgrade [--dir D] [--to VERSION] [--dry-run]
+  bodash new <namespace> [--dir D] [--port N] [--url URL] [--telemetry | --no-telemetry] [--yes] [--dry-run]
+  bodash dev [--dir D] [--port N]                   (in a project)
+  bodash deploy [--dir D] [--skip-tests] [--image TAG]   (in a project)
+  bodash blocks pull [--dir D]                      (in a project)
+  bodash upgrade [--dir D] [--to VERSION] [--force] [--dry-run]
   bodash backup [--dir D]
   bodash restore <backup.sql> [--dir D] --yes
   bodash mcp
@@ -74,6 +83,8 @@ const { values, positionals } = parseArgs({
     port: { type: "string" },
     url: { type: "string" },
     to: { type: "string" },
+    image: { type: "string" },
+    "skip-tests": { type: "boolean", default: false },
     telemetry: { type: "boolean", default: false },
     "no-telemetry": { type: "boolean", default: false },
     yes: { type: "boolean", short: "y", default: false },
@@ -303,19 +314,35 @@ const installFlags = (): InstallFlags => ({
   yes: values.yes,
   dryRun: values["dry-run"],
   to: values.to,
+  force: values.force,
+  image: values.image,
+  skipTests: values["skip-tests"],
   cwd: userCwd,
   log,
 })
 
 /** The MCP server for Claude Code (stdio): `claude mcp add bodash -- npx -y @bodash-app/cli mcp`. Stays alive on stdin. */
 async function mcp() {
+  // In a BoDash project (.mcp.json holds no secret): the URL and token come from its .env.
+  projectMcpEnv(process.cwd())
   await import("@bodash/mcp/run")
   await new Promise(() => {})
 }
 
 const commands: Record<string, () => Promise<void>> = {
   init: () => init(installFlags()),
-  upgrade: () => upgrade(installFlags()),
+  new: () => newProject(installFlags(), positionals[1]),
+  dev: () => dev(installFlags()),
+  deploy: () => deploy(installFlags()),
+  blocks: async () => {
+    if (positionals[1] !== "pull") throw new Error("usage: bodash blocks pull [--dir D]")
+    await blocksPull(installFlags())
+  },
+  upgrade: async () => {
+    const f = installFlags()
+    const project = readProject(instanceDir(f))
+    return project ? upgradeProject(f, project) : upgrade(f)
+  },
   backup: async () => void backup(installFlags()),
   restore: () => restore(installFlags(), positionals[1]),
   mcp,

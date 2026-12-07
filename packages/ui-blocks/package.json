@@ -16,7 +16,7 @@
   "dependencies": {
     "@bodash/core": "workspace:*",
     "@bodash/sandbox": "workspace:*",
-    "@bodash/sdk": "workspace:*",
+    "@bodash-app/sdk": "workspace:*",
     "@bodash/ui": "workspace:*",
     "lucide-react": "^1.82.0",
     "recharts": "3.8.0",

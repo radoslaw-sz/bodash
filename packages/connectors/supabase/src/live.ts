@@ -1,4 +1,4 @@
-import type { Deployment, Project } from "@bodash/sdk"
+import type { Deployment, Project } from "@bodash-app/sdk"
 
 /** Live Supabase Management API client. Maps responses onto core entities. */
 

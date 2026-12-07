@@ -1,5 +1,5 @@
 /**
- * @bodash/sdk: what an extension (a customer's own connector or block) may
+ * @bodash-app/sdk: what an extension (a customer's own connector or block) may
  * import. Everything here is a public contract with semver (`SDK_VERSION`);
  * the packages behind it are the Portal's internals and may change freely.
  * The built-in connectors and blocks import from here too, so the SDK cannot
@@ -7,9 +7,9 @@
  * `src/sdk.test.ts` freezes the list: adding a name is a minor, removing or
  * changing one a major.
  *
- *   import { defineConnector, perValue } from "@bodash/sdk"
- *   import { defineBlock } from "@bodash/sdk"
- *   import { describeConnectorSources } from "@bodash/sdk/testing"
+ *   import { defineConnector, perValue } from "@bodash-app/sdk"
+ *   import { defineBlock } from "@bodash-app/sdk"
+ *   import { describeConnectorSources } from "@bodash-app/sdk/testing"
  */
 
 // ---- connectors

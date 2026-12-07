@@ -1,0 +1,29 @@
+{
+  "title": "Status dots",
+  "description": "One coloured dot per monitor (up / degraded / down / paused), the name on hover. For a compact health overview of many monitors on a card.",
+  "props": {
+    "type": "object",
+    "properties": {
+      "statusField": { "type": "string", "description": "Field with the status (default: status)" }
+    }
+  },
+  "inputs": {
+    "main": { "shapes": ["list"], "description": "monitors" }
+  },
+  "fieldRefs": ["statusField"],
+  "examples": [
+    {
+      "name": "One degraded",
+      "props": { "statusField": "status" },
+      "inputs": {
+        "main": {
+          "rows": [
+            { "id": "api", "name": "API", "status": "up" },
+            { "id": "payments", "name": "Payments", "status": "degraded" },
+            { "id": "search", "name": "Search", "status": "up" }
+          ]
+        }
+      }
+    }
+  ]
+}

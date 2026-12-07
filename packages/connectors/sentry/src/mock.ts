@@ -1,4 +1,4 @@
-import type { ErrorEntity, Project } from "@bodash/sdk"
+import type { ErrorEntity, Project } from "@bodash-app/sdk"
 
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const ORG = "acme"

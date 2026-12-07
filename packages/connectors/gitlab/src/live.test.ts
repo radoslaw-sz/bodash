@@ -1,4 +1,4 @@
-import { MAX_PAGES, QueryBudgetError } from "@bodash/sdk"
+import { MAX_PAGES, QueryBudgetError } from "@bodash-app/sdk"
 import { describe, expect, it } from "vitest"
 import { projectPathOf } from "./index"
 import { checksOf, enrichMergeRequests, environmentOf, fetchCommits, fetchDeployments, fetchMergeRequests, fetchPipelines, nextPage, type GitlabCtx } from "./live"

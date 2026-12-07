@@ -1,4 +1,4 @@
-import { defineConnector, perValue, type Entity, type ViewSpecInput } from "@bodash/sdk"
+import { defineConnector, perValue, type Entity, type ViewSpecInput } from "@bodash-app/sdk"
 import { fetchAlarms, fetchDeployments, fetchPipelineRuns, type AwsCtx } from "./live"
 import { alarms, deploymentClusters, deployments, pipelineRuns } from "./mock"
 

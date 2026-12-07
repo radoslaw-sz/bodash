@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@bodash/core": ["../core/src/index.ts"],
+      "@bodash/core/testing": ["../core/src/server/testing.ts"],
+      "@bodash/core/connector-scan": ["../core/src/server/connector-scan.ts"]
+    }
+  }
+}

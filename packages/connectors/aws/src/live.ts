@@ -1,4 +1,4 @@
-import { isQueryBudgetError, MAX_PAGES, type Deployment, type FetchResult, type Monitor, type PipelineRun } from "@bodash/sdk"
+import { isQueryBudgetError, MAX_PAGES, type Deployment, type FetchResult, type Monitor, type PipelineRun } from "@bodash-app/sdk"
 import { signRequest } from "./sign"
 import { child, members, parseXml, text, type XmlNode } from "./xml"
 
