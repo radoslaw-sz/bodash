@@ -2,6 +2,9 @@ import { defineConnector, perValue, type DimensionValue, type Entity, type PullR
 import { enrichPullRequests, fetchCommits, fetchPullRequests, fetchWorkflowRuns, fetchWorkflows, type GithubCtx } from "./live"
 import { commits, pullRequests, workflowRuns } from "./mock"
 
+/** A table in a dashboard card keeps a few columns, so it fits the card without scrolling sideways. */
+const cardColumns = <C extends { field: string }>(columns: C[], fields: string[]) => columns.filter((c) => fields.includes(c.field))
+
 const repoParam = { key: "repo", label: "Repository (owner/name) — filled from the scope's repositories", example: "acme/storefront" }
 const branchParam = { key: "branch", label: "Branch", example: "main" }
 
@@ -119,7 +122,7 @@ export const githubConnector = defineConnector({
           widgets: [
             { id: "open", block: "stat", source: gh("pull-requests", { params: { state: "open" } }), props: { label: "Ready for review" }, layout: { w: 6 } },
             { id: "failing", block: "stat", source: gh("pull-requests", { params: { state: "open" }, transform: { where: [isIn("checks", ["failing"])] } }), props: { label: "Failing checks", tone: "danger" }, layout: { w: 6 } },
-            { id: "queue", block: "table", source: gh("pull-requests", { params: { state: "open" } }), props: { columns: prColumns, pageSize: 5 }, layout: { w: 12 } },
+            { id: "queue", block: "table", source: gh("pull-requests", { params: { state: "open" } }), props: { columns: cardColumns(prColumns, ["title", "checks", "updatedAt"]), pageSize: 5 }, layout: { w: 12 } },
           ],
         }],
         widgets: [

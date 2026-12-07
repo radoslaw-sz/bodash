@@ -5,9 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@boda
 import { BuildAnyConnector } from "@/components/build-any-connector"
 import { PageHeader } from "@/components/page-header"
 import { RepoSources } from "@/components/repo-identity"
-import { Capabilities } from "@/components/capabilities"
 import { DismissButton, HiddenSuggestions } from "@/components/dismiss-button"
-import { ConfidenceBadge, ConnectorStatusBadge } from "@/components/status-badge"
+import { ConnectorStatusBadge } from "@/components/status-badge"
 import { getBrowseCatalog, type BrowseIntegration } from "@/lib/browse"
 
 export type CatalogMode = "relevant" | "all"
@@ -42,15 +41,10 @@ function IntegrationTile({ i, mode }: { i: BrowseIntegration; mode: CatalogMode 
       <CardHeader>
         <CardTitle className="flex items-start justify-between gap-2">
           {i.name}
-          <span className="flex flex-wrap items-center justify-end gap-1.5">
-            {i.confidence && <ConfidenceBadge confidence={i.confidence} />}
-            <ConnectorStatusBadge status={i.status} />
-          </span>
+          <ConnectorStatusBadge status={i.status} />
         </CardTitle>
         <CardDescription className="space-y-2">
-          {i.category && <span className="block text-xs tracking-wide uppercase">{i.category}</span>}
           {i.description && <span className="block">{i.description}</span>}
-          {i.connector && <Capabilities caps={i.connector.capabilities} />}
           {i.sources.length > 0 && <RepoSources repos={i.sources} />}
         </CardDescription>
       </CardHeader>
@@ -77,11 +71,11 @@ function Section({ title, hint, items, mode }: { title: string; hint: string; it
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="flex items-baseline gap-2 text-sm font-medium">
+        <h2 className="flex items-baseline gap-2 text-base font-semibold">
           {title}
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">{items.length}</span>
+          <span className="text-sm font-normal text-muted-foreground tabular-nums">{items.length}</span>
         </h2>
-        <p className="text-xs text-muted-foreground">{hint}</p>
+        <p className="text-sm text-muted-foreground">{hint}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {items.map((i) => <IntegrationTile key={i.id} i={i} mode={mode} />)}
@@ -92,7 +86,7 @@ function Section({ title, hint, items, mode }: { title: string; hint: string; it
 
 /**
  * `relevant` (Integrations): what is connected or suggested by your repositories.
- * `all` (Library › Browse integrations): every integration the Portal knows.
+ * `all` (Integrations › All integrations): every integration the Portal knows.
  */
 export async function IntegrationsCatalog({ mode }: { mode: CatalogMode }) {
   const { matched: all, others, scanned } = await getBrowseCatalog()
@@ -102,26 +96,7 @@ export async function IntegrationsCatalog({ mode }: { mode: CatalogMode }) {
   const suggested = matched.filter((i) => i.status !== "connected")
   return (
     <>
-      <PageHeader
-        title={mode === "all" ? "Browse integrations" : "Integrations"}
-        description={
-          mode === "all"
-            ? "Every integration BoDash can connect to. Connecting one creates a Connection (credentials + capabilities) shared by all repositories. Anything missing can be built by your AI agent."
-            : "Integrations you have connected and the ones your repositories suggest."
-        }
-        actions={
-          <>
-            <Button asChild size="sm" variant="outline">
-              <Link href={viewsHref(mode)}>{mode === "all" ? "Browse views" : "Views"}</Link>
-            </Button>
-            {mode === "relevant" && (
-              <Button asChild size="sm" variant="ghost">
-                <Link href="/templates/integrations">All integrations</Link>
-              </Button>
-            )}
-          </>
-        }
-      />
+      <PageHeader title="Integrations" section="integrations" />
       <div className="max-w-6xl space-y-8 p-6">
         {!scanned && (
           <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">

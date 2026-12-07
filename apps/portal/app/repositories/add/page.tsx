@@ -36,7 +36,7 @@ export default async function AddRepositoryPage(props: PageProps<"/repositories/
     <>
       <PageHeader
         title={repo ? repo.name : "Add repository"}
-        description={repo ? "What this repository uses, what is already connected and which views fit it." : "Scan a repository with your AI agent — its integrations and suggested views show up here as soon as the scan lands."}
+        description={repo ? undefined : "Scan a repository with your AI agent. Its integrations and suggested views appear here when the scan finishes."}
         actions={
           <Button asChild size="sm" variant="outline">
             <Link href="/repositories">All repositories</Link>

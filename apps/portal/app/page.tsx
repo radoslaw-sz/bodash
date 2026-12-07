@@ -9,6 +9,7 @@ import { DashboardGrid } from "@/components/dashboard-grid"
 import { PageHeader } from "@/components/page-header"
 import { ViewCard } from "@/components/view-card"
 import { isDemo } from "@/lib/demo"
+import { connectors } from "@/lib/plugins"
 import { getCatalog, getDashboard, listRepositories, listViews, resolveCards } from "@/lib/gateway"
 
 /**
@@ -22,12 +23,19 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const demo = isDemo()
   const pinned = new Set(items.map((i) => i.viewId))
   const unpinned = views.filter((v) => !pinned.has(v.id))
+  // Integrations whose cards show sample data: said once above the grid, not on every card.
+  const sampleFrom = [
+    ...new Set(
+      cards.flatMap((c) =>
+        c.widgets.filter((w) => w.mode === "mock" && w.widget.source).map((w) => connectors.get(w.widget.source!.connector)?.manifest.name ?? w.widget.source!.connector),
+      ),
+    ),
+  ]
 
   return (
     <>
       <PageHeader
         title="Dashboard"
-        description={demo ? "Sample cards for acme/storefront. Open a card for the full view." : "Cards from your views — drag by the handle, resize from the corner. Open a card for the full view."}
         actions={
           demo ? undefined : (
             <Button asChild size="sm">
@@ -47,6 +55,18 @@ export default async function DashboardPage(props: PageProps<"/">) {
                 <Link href="/setup" className="underline">Connect them</Link> and <Link href="/views" className="underline">add views</Link>.
               </p>
             </div>
+          </div>
+        )}
+
+        {/* The demo says it once for the whole app, in the layout. */}
+        {sampleFrom.length > 0 && !demo && (
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-muted px-4 py-3 text-sm">
+            <p>
+              These cards show <span className="font-semibold">sample data</span>. Connect {listOf(sampleFrom)} to see your own.
+            </p>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/integrations">Connect</Link>
+            </Button>
           </div>
         )}
 
@@ -80,4 +100,9 @@ export default async function DashboardPage(props: PageProps<"/">) {
       </div>
     </>
   )
+}
+
+/** "A", "A and B", "A, B and C". */
+function listOf(names: string[]) {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 }

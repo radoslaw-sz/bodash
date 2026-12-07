@@ -1,6 +1,5 @@
 import Link from "next/link"
 import { EyeOff, GripVertical, Maximize2, Pin, PinOff, TriangleAlert, X } from "lucide-react"
-import { Badge } from "@bodash/ui/components/badge"
 import { Button } from "@bodash/ui/components/button"
 import { Card } from "@bodash/ui/components/card"
 import { WidgetFrame } from "@bodash/ui-blocks"
@@ -33,43 +32,34 @@ export function ViewCard({
   const sample = shown.some((r) => r.mode === "mock")
   const repos = new Set(shown.flatMap((r) => r.repos?.map((x) => x.name) ?? []))
   const warnings = [...new Set(shown.flatMap((r) => r.warnings?.map((w) => w.message) ?? []))]
-  const label = mode === "dashboard" ? view.title : (card.title ?? "Main card")
+  // On the dashboard a named card leads with its own title; its view is named in the footer.
+  const label = mode === "dashboard" ? (card.title ?? view.title) : (card.title ?? "Main card")
   const fresh = freshnessOf(shown)
+  // Footer line. On the dashboard a banner above the grid says which cards show sample data.
+  const meta = [
+    ...(sample && mode !== "dashboard" ? ["Sample data"] : []),
+    ...(mode === "dashboard" && card.title ? [view.title] : []),
+    ...(repos.size === 1 ? [...repos] : repos.size > 1 ? [`${repos.size} repositories`] : []),
+  ]
   return (
     <Card className="@container h-full gap-0 py-0">
-      <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
+      <div className="flex items-center gap-1.5 border-b px-3 py-2">
         {mode === "dashboard" && !demo && (
           <span className="card-drag flex cursor-grab items-center text-muted-foreground active:cursor-grabbing" aria-label="Drag to move" title="Drag to move">
             <GripVertical className="size-4" />
           </span>
         )}
-        <div className="flex min-w-0 flex-1 items-baseline gap-1.5 text-sm">
+        <h2 className="min-w-0 flex-1 truncate text-sm">
           {mode === "dashboard" ? (
-            <Link href={`/views/${view.id}`} className="truncate font-medium hover:underline">{label}</Link>
+            <Link href={`/views/${view.id}`} className="truncate font-semibold hover:underline">{label}</Link>
           ) : (
-            <span className="truncate font-medium">{label}</span>
+            <span className="truncate font-semibold">{label}</span>
           )}
-          {mode === "dashboard" && card.title && <span className="truncate text-muted-foreground">· {card.title}</span>}
-        </div>
-        {(repos.size > 0 || fresh.fetchedAt !== undefined) && (
-          <span className="hidden items-baseline gap-1.5 text-[10px] leading-none @xs:inline-flex">
-            {repos.size > 0 && (
-              <span className="hidden shrink-0 font-mono text-muted-foreground @sm:inline" title={[...repos].join(", ")}>
-                {repos.size === 1 ? [...repos][0] : `${repos.size} repos`}
-              </span>
-            )}
-            <Freshness {...fresh} />
-          </span>
-        )}
+        </h2>
         {warnings.length > 0 && (
           <span className="shrink-0" title={warnings.join("\n")} aria-label={warnings.join("; ")}>
             <TriangleAlert className="size-3.5 text-warning" />
           </span>
-        )}
-        {sample && (
-          <Badge variant="outline" className="shrink-0 border-dashed text-[10px] font-normal" title="An integration is not connected yet">
-            sample
-          </Badge>
         )}
         {mode === "dashboard" && (
           <>
@@ -125,6 +115,17 @@ export function ViewCard({
           </p>
         )}
       </div>
+      {(meta.length > 0 || fresh.fetchedAt !== undefined) && (
+        <div className="flex items-center gap-1.5 border-t px-3 py-1.5 text-xs text-muted-foreground">
+          {meta.map((m, i) => (
+            <span key={m} className="truncate">
+              {i > 0 && "· "}
+              {m}
+            </span>
+          ))}
+          {fresh.fetchedAt !== undefined && <>{meta.length > 0 && "·"}<Freshness {...fresh} /></>}
+        </div>
+      )}
     </Card>
   )
 }

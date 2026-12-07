@@ -86,9 +86,9 @@ function Stepper({ states, counts }: { states: StepState[]; counts: number[] }) 
               )}
               {st === "active" && <span className="absolute -inset-1 rounded-full border-2 border-signal/40 motion-safe:animate-ping" />}
             </span>
-            <span className={cn("px-0.5 text-[10px] leading-tight sm:text-xs", st === "pending" ? "text-muted-foreground" : "font-medium")}>{SCAN_STEP_LABELS[s]}</span>
+            <span className={cn("px-0.5 text-xs leading-tight sm:text-xs", st === "pending" ? "text-muted-foreground" : "font-medium")}>{SCAN_STEP_LABELS[s]}</span>
             {(counts[i] ?? 0) > 0 && (
-              <span key={counts[i]} className="font-mono text-[10px] text-muted-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+              <span key={counts[i]} className="font-mono text-xs text-muted-foreground motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
                 {counts[i]} found
               </span>
             )}
@@ -198,7 +198,7 @@ export function ScanTimeline({ progress }: { progress: ScanProgress }) {
           {i === last && running && <span aria-hidden className="absolute top-1.5 left-0 size-[11px] rounded-full bg-signal/50 motion-safe:animate-ping" />}
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
             <span className="text-sm font-medium">{SCAN_STEP_LABELS[e.step]}</span>
-            <span suppressHydrationWarning className="font-mono text-[11px] text-muted-foreground">{time(e.at)}</span>
+            <span suppressHydrationWarning className="font-mono text-xs text-muted-foreground">{time(e.at)}</span>
           </div>
           <p className="text-sm text-muted-foreground">{e.message}</p>
           {e.error && <p className="text-sm text-destructive">{e.error}</p>}

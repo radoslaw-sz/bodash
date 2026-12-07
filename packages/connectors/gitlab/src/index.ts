@@ -2,6 +2,9 @@ import { defineConnector, perValue, type Entity, type PullRequest, type ViewSpec
 import { DEFAULT_HOST, enrichMergeRequests, fetchCommits, fetchDeployments, fetchMergeRequests, fetchPipelines, type GitlabCtx } from "./live"
 import { commits, deployments, mergeRequests, pipelines } from "./mock"
 
+/** A table in a dashboard card keeps a few columns, so it fits the card without scrolling sideways. */
+const cardColumns = <C extends { field: string }>(columns: C[], fields: string[]) => columns.filter((c) => fields.includes(c.field))
+
 const projectParam = { key: "project", label: "Project path (group/subgroup/project) — filled from the scope's repositories", example: "acme/storefront" }
 const branchParam = { key: "branch", label: "Branch", example: "main" }
 
@@ -140,7 +143,7 @@ export const gitlabConnector = defineConnector({
           widgets: [
             { id: "open", block: "stat", source: gl("merge-requests", { params: { state: "open" } }), props: { label: "Ready for review" }, layout: { w: 6 } },
             { id: "failing", block: "stat", source: gl("merge-requests", { params: { state: "open" }, transform: { where: [isIn("checks", ["failing"])] } }), props: { label: "Failing pipeline", tone: "danger" }, layout: { w: 6 } },
-            { id: "queue", block: "table", source: gl("merge-requests", { params: { state: "open" } }), props: { columns: mrColumns, pageSize: 5 }, layout: { w: 12 } },
+            { id: "queue", block: "table", source: gl("merge-requests", { params: { state: "open" } }), props: { columns: cardColumns(mrColumns, ["title", "checks", "updatedAt"]), pageSize: 5 }, layout: { w: 12 } },
           ],
         }],
         widgets: [
@@ -205,7 +208,7 @@ export const gitlabConnector = defineConnector({
               props: { items: [{ field: "building", label: "Deploying", tone: "warning" }, { field: "errors", label: "Failed (7d)", tone: "danger" }] },
               layout: { w: 12 },
             },
-            { id: "deployments", block: "table", source: gl("deployments"), props: { columns: deploymentColumns, pageSize: 3 }, layout: { w: 12 } },
+            { id: "deployments", block: "table", source: gl("deployments"), props: { columns: cardColumns(deploymentColumns, ["status", "environment", "createdAt"]), pageSize: 3 }, layout: { w: 12 } },
           ],
         }],
         widgets: [

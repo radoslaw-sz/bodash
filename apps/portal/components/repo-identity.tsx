@@ -60,7 +60,7 @@ export function RepoSources({ repos }: { repos: { id: string; name: string }[] }
             <RepoMark key={r.id} repoId={r.id} name={r.name} size="sm" className={cn("size-5 rounded-full ring-2 ring-card", i > 0 && "-ml-1.5")} />
           ))}
         </span>
-        <span className="text-[11px] font-medium text-muted-foreground">
+        <span className="text-xs font-medium text-muted-foreground">
           {repos.length} repositories
         </span>
       </span>
@@ -69,7 +69,7 @@ export function RepoSources({ repos }: { repos: { id: string; name: string }[] }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {repos.map((r) => (
-        <span key={r.id} style={repoStyle(r.id)} className="inline-flex items-center gap-1 rounded-full border border-(--repo)/40 bg-(--repo)/10 py-0.5 pr-2 pl-0.5 text-[11px] font-medium">
+        <span key={r.id} style={repoStyle(r.id)} className="inline-flex items-center gap-1 rounded-full border border-(--repo)/40 bg-(--repo)/10 py-0.5 pr-2 pl-0.5 text-xs font-medium">
           <RepoMark repoId={r.id} name={r.name} size="sm" className="rounded-full" />
           {r.name}
         </span>

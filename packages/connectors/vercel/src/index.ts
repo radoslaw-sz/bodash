@@ -5,6 +5,9 @@ import { deployments, projects } from "./mock"
 // ---- template building blocks ---------------------------------------------------
 
 type Source = NonNullable<ViewSpecInput["widgets"][number]["source"]>
+/** A table in a dashboard card keeps a few columns, so it fits the card without scrolling sideways. */
+const cardColumns = <C extends { field: string }>(columns: C[], fields: string[]) => columns.filter((c) => fields.includes(c.field))
+
 const vc = (resource: string, extra: Partial<Source> = {}): Source => ({ connector: "vercel", resource, ...extra })
 /** count of rows whose `field` is one of `value` (and, optionally, in one environment). */
 const count = (as: string, field: string, value: string[], environment?: string) => ({
@@ -88,7 +91,7 @@ export const vercelConnector = defineConnector({
               props: { items: [{ field: "building", label: "Building" }, { field: "errors", label: "Failed (7d)", tone: "danger" }] },
               layout: { w: 12 },
             },
-            { id: "deployments", block: "table", source: vc("deployments"), props: { columns: deploymentColumns, pageSize: 3 }, layout: { w: 12 } },
+            { id: "deployments", block: "table", source: vc("deployments"), props: { columns: cardColumns(deploymentColumns, ["status", "environment", "createdAt"]), pageSize: 3 }, layout: { w: 12 } },
           ],
         }],
         widgets: [

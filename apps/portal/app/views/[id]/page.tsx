@@ -110,7 +110,7 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
               className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm"
             >
               <Icon className="size-4" /> {label}
-              {count && <span className="font-mono text-xs text-muted-foreground tabular-nums">{count}</span>}
+              {count && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
             </Link>
           ))}
         </div>
@@ -119,8 +119,8 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
         {saved && !demo ? (
           <ScopePicker viewId={view.id} dimensions={dimensions} scope={scope} />
         ) : saved ? null : (
-          <p className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
-            <Eye className="size-4" /> Preview with sample data — add it to your dashboard, then pick its repositories to see live data from your connections.
+          <p className="flex items-center gap-2 bg-muted px-4 py-3 text-sm">
+            <Eye className="size-4 shrink-0 text-muted-foreground" /> A preview with sample data. Add it to your dashboard and pick its repositories to see your own.
           </p>
         )}
         {tab === "view" ? (

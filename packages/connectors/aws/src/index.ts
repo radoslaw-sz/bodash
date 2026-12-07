@@ -5,6 +5,9 @@ import { alarms, deploymentClusters, deployments, pipelineRuns } from "./mock"
 // ---- template building blocks ---------------------------------------------------
 
 type Source = NonNullable<ViewSpecInput["widgets"][number]["source"]>
+/** A table in a dashboard card keeps a few columns, so it fits the card without scrolling sideways. */
+const cardColumns = <C extends { field: string }>(columns: C[], fields: string[]) => columns.filter((c) => fields.includes(c.field))
+
 const aws = (resource: string, extra: Partial<Source> = {}): Source => ({ connector: "aws", resource, ...extra })
 const isIn = (field: string, value: string[]) => ({ field, op: "in" as const, value })
 const count = (as: string, field: string, value: string[]) => ({ op: "count" as const, as, where: [isIn(field, value)] })
@@ -135,7 +138,7 @@ export const awsConnector = defineConnector({
               props: { items: [{ field: "rolling", label: "Rolling out", tone: "warning" }, { field: "failed", label: "Failed (7d)", tone: "danger" }] },
               layout: { w: 12 },
             },
-            { id: "deployments", block: "table", source: aws("deployments"), props: { columns: deploymentColumns, pageSize: 3 }, layout: { w: 12 } },
+            { id: "deployments", block: "table", source: aws("deployments"), props: { columns: cardColumns(deploymentColumns, ["status", "environment", "createdAt"]), pageSize: 3 }, layout: { w: 12 } },
           ],
         }],
         widgets: [
@@ -165,7 +168,7 @@ export const awsConnector = defineConnector({
               props: { items: [{ field: "firing", label: "In alarm", tone: "danger" }, { field: "ok", label: "OK", tone: "success" }] },
               layout: { w: 12 },
             },
-            { id: "firing", block: "table", source: aws("alarms", { params: { state: "ALARM" } }), props: { columns: alarmColumns, pageSize: 3 }, layout: { w: 12 } },
+            { id: "firing", block: "table", source: aws("alarms", { params: { state: "ALARM" } }), props: { columns: cardColumns(alarmColumns, ["status", "name", "statusSince"]), pageSize: 3 }, layout: { w: 12 } },
           ],
         }],
         widgets: [

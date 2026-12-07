@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Blocks, FolderGit2, KeyRound, LayoutDashboard, LayoutGrid, LayoutTemplate, Plug, Puzzle, Settings2, Shapes } from "lucide-react"
+import { FolderGit2, LayoutDashboard, Plus, Puzzle, Settings2 } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -14,10 +14,13 @@ import { CollapsibleSidebarGroup } from "@/components/collapsible-sidebar-group"
 import { NavItem } from "@/components/nav-item"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { getAuthConfig } from "@/lib/auth"
-import { getCatalog, listViews, viewRequirements } from "@/lib/gateway"
+import { SECTIONS } from "@/lib/sections"
+import { getCatalog, getDiscovery, listViews, viewRequirements } from "@/lib/gateway"
 
 export async function AppSidebar() {
-  const [views, catalog] = await Promise.all([listViews(), getCatalog()])
+  const [views, catalog, { discovery }] = await Promise.all([listViews(), getCatalog(), getDiscovery()])
+  // Found in your repositories, supported, not connected yet.
+  const toConnect = discovery.connectors.filter((c) => c.status === "available" && !c.dismissed).length
   const authOn = getAuthConfig().enabled
   const missing = (v: (typeof views)[number]) => viewRequirements(v, catalog).filter((r) => !r.connected).map((r) => r.connector.name)
   return (
@@ -25,7 +28,7 @@ export async function AppSidebar() {
       <SidebarHeader>
         <div className="flex items-center justify-between gap-1 pr-0.5">
           <Link href="/" className="min-w-0 px-2 py-1.5">
-            <Logo tagline="AI-configured dashboard" />
+            <Logo />
           </Link>
           <ThemeToggle />
         </div>
@@ -42,43 +45,44 @@ export async function AppSidebar() {
           <SidebarMenu>
             {views.map((v) => {
               const needs = missing(v)
-              return <NavItem key={v.id} href={`/views/${v.id}`} label={v.title} hint={needs.length ? `Needs ${needs.join(", ")} — sample data` : undefined} />
+              return (
+                <NavItem
+                  key={v.id}
+                  href={`/views/${v.id}`}
+                  label={v.title}
+                  badge={needs.length ? "sample" : undefined}
+                  title={needs.length ? `Sample data until ${needs.join(", ")} ${needs.length === 1 ? "is" : "are"} connected` : undefined}
+                />
+              )
             })}
-            {!views.length && (
-              <p className="px-2 text-xs text-muted-foreground">
-                Empty — <Link className="underline" href="/views">add a suggested view</Link>
-              </p>
-            )}
+            <NavItem href="/views" icon={<Plus />} label="Add a view" exact also={SECTIONS.views.map((t) => t.href)} muted />
           </SidebarMenu>
         </CollapsibleSidebarGroup>
-        <CollapsibleSidebarGroup label="Configuration">
+        <CollapsibleSidebarGroup label="Workspace">
           <SidebarMenu>
-            <NavItem href="/setup" icon={<Settings2 />} label="Setup" />
             <NavItem href="/repositories" icon={<FolderGit2 />} label="Repositories" />
-            <NavItem href="/integrations" icon={<Puzzle />} label="Integrations" />
-            <NavItem href="/views" icon={<LayoutGrid />} label="Manage views" exact />
-            <NavItem href="/connectors" icon={<Plug />} label="Connections" />
-            <NavItem href="/catalog" icon={<Blocks />} label="Catalog" />
-            <NavItem href="/tokens" icon={<KeyRound />} label="Tokens" />
-          </SidebarMenu>
-        </CollapsibleSidebarGroup>
-        {/* Everything the Portal can offer — not only what is connected or suggested for your repositories. */}
-        <CollapsibleSidebarGroup label="Library">
-          <SidebarMenu>
-            <NavItem href="/templates/integrations" icon={<Shapes />} label="Browse integrations" />
-            <NavItem href="/templates/views" icon={<LayoutTemplate />} label="Browse views" />
+            <NavItem
+              href="/integrations"
+              icon={<Puzzle />}
+              label="Integrations"
+              also={SECTIONS.integrations.map((t) => t.href)}
+              badge={toConnect ? `${toConnect} to connect` : undefined}
+            />
+            <NavItem href="/setup" icon={<Settings2 />} label="Setup" />
           </SidebarMenu>
         </CollapsibleSidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <p className="px-2 text-xs text-muted-foreground">
-          Configure from any MCP client — server <code>bodash</code>
-        </p>
-        {authOn && (
-          <form action="/api/auth/logout" method="post" className="px-2">
-            <button className="text-xs text-muted-foreground underline hover:text-foreground">Sign out</button>
-          </form>
-        )}
+      <SidebarFooter className="border-t">
+        {/* Tools for the AI agent and for admins: the catalog it reads, API tokens. */}
+        <nav aria-label="More" className="flex flex-wrap gap-x-4 gap-y-1 px-2 py-1 text-xs text-muted-foreground">
+          <Link href="/catalog" className="hover:text-foreground hover:underline">Catalog</Link>
+          <Link href="/tokens" className="hover:text-foreground hover:underline">API tokens</Link>
+          {authOn && (
+            <form action="/api/auth/logout" method="post">
+              <button className="hover:text-foreground hover:underline">Sign out</button>
+            </form>
+          )}
+        </nav>
       </SidebarFooter>
     </Sidebar>
   )

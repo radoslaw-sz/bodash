@@ -2,6 +2,7 @@ import Link from "next/link"
 import { Blocks, ChevronRight, MessageSquareText } from "lucide-react"
 import { Badge } from "@bodash/ui/components/badge"
 import { WidgetFrame } from "@bodash/ui-blocks"
+import { AiText, summaryOf } from "@/components/ai-text"
 import { CopyPromptButton } from "@/components/copy-prompt-button"
 import { PageHeader } from "@/components/page-header"
 import { blockExamples, getCatalog, listPrompts } from "@/lib/gateway"
@@ -40,7 +41,7 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
     <>
       <PageHeader
         title="Catalog"
-        description="What an AI agent sees through list_catalog: UI blocks it can put in views and prompts it can run."
+        description="The blocks and prompts your AI agent can use."
       />
       <nav aria-label="Catalog categories" className="px-6 pt-4">
         <div className="inline-flex rounded-lg bg-muted p-1">
@@ -52,7 +53,7 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
               className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm"
             >
               <Icon className="size-4" /> {label}
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              <span className="text-xs text-muted-foreground tabular-nums">
                 {count}
               </span>
             </Link>
@@ -78,7 +79,7 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
                         </code>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        {b.description}
+                        <AiText text={summaryOf(b.description)} />
                       </p>
                     </div>
                     <span className="hidden shrink-0 flex-wrap justify-end gap-1 sm:flex">
@@ -91,7 +92,7 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
                         <Badge
                           key={a}
                           variant="secondary"
-                          className="font-mono text-[10px] font-normal"
+                          className="font-normal"
                         >
                           {a}
                         </Badge>
@@ -99,9 +100,13 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
                     </span>
                   </summary>
                   <div className="space-y-3 border-t bg-muted/20 px-4 py-4 sm:pl-11">
+                    <div className="max-w-3xl space-y-1 text-sm">
+                      <p className="text-xs font-medium text-muted-foreground">What your AI agent reads</p>
+                      <p><AiText text={b.description} /></p>
+                    </div>
                     {example && (
                       <>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Sample data
                           {example.template && (
                             <>
@@ -140,7 +145,7 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
                       <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
                         Props schema
                       </summary>
-                      <pre className="mt-2 max-h-64 overflow-auto rounded bg-muted p-2 text-[11px]">
+                      <pre className="mt-2 max-h-64 overflow-auto rounded bg-muted p-2 text-xs">
                         {JSON.stringify(b.propsSchema, null, 2)}
                       </pre>
                     </details>
@@ -170,7 +175,7 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
                     <Badge
                       key={a.name}
                       variant="outline"
-                      className="font-mono text-[10px] font-normal"
+                      className="font-mono text-xs font-normal"
                       title={a.description}
                     >
                       {a.name}
@@ -178,7 +183,7 @@ export default async function CatalogPage(props: PageProps<"/catalog">) {
                     </Badge>
                   ))}
                 </div>
-                <p className="text-sm text-muted-foreground">{p.description}</p>
+                <p className="text-sm text-muted-foreground"><AiText text={p.description} /></p>
               </article>
             ))}
           </section>

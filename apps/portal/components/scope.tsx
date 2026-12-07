@@ -9,7 +9,7 @@ type RepoRef = Pick<Repository, "id" | "name">
 export function ScopeChips({ scope, repos, className }: { scope: RepoScope | undefined; repos: RepoRef[]; className?: string }) {
   if (!scope || scope === "*")
     return (
-      <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium text-muted-foreground", className)}>
+      <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium text-muted-foreground", className)}>
         <FolderGit2 className="size-3" /> all repositories
       </span>
     )

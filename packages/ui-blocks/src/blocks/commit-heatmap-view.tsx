@@ -75,7 +75,7 @@ export function CommitHeatmapView({ times: initial, truncated: initialTruncated,
           {loading && <span className="ml-2 text-xs text-muted-foreground">loading…</span>}
           {error && <span className="ml-2 text-xs text-destructive">{error}</span>}
         </div>
-        <div className={cn("grid grid-cols-[2.5rem_repeat(24,minmax(0,1fr))] gap-0.5 text-[10px] text-muted-foreground", loading && "opacity-50")}>
+        <div className={cn("grid grid-cols-[2.5rem_repeat(24,minmax(0,1fr))] gap-0.5 text-xs text-muted-foreground", loading && "opacity-50")}>
           <span />
           {Array.from({ length: 24 }, (_, h) => (
             <span key={h} className="text-center">

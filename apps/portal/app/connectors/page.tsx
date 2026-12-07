@@ -23,10 +23,10 @@ export default async function ConnectionsPage() {
   const [{ connectors }, repos, overview] = await Promise.all([getCatalog(), listRepositories(), connectionsOverview()])
   return (
     <>
-      <PageHeader
-        title="Connections"
-        description="Accounts per integration. Add several (work, personal, teams) and pick which one reads each repository. Until you add credentials, views show sample data."
-      />
+      <PageHeader title="Integrations" section="integrations" />
+      <p className="max-w-3xl px-6 pt-6 text-sm text-muted-foreground">
+        Accounts per integration. Add several (work, personal, teams) and pick which one reads each repository.
+      </p>
       <div className="grid gap-4 p-6 lg:grid-cols-2">
         {connectors.map((c) => {
           const connector = registry.get(c.id)
@@ -47,14 +47,14 @@ export default async function ConnectionsPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-1.5">
-                  <div className="text-xs font-medium text-muted-foreground uppercase">Capabilities</div>
+                  <div className="text-xs font-medium text-muted-foreground">Capabilities</div>
                   <Capabilities caps={c.capabilities} />
                   {extras.length > 0 && c.status !== "connected" && (
                     <p className="text-xs text-muted-foreground">Write capabilities are only granted while connected.</p>
                   )}
                 </div>
                 <div>
-                  <div className="mb-1 text-xs font-medium text-muted-foreground uppercase">Resources</div>
+                  <div className="mb-1 text-xs font-medium text-muted-foreground">Resources</div>
                   <ul className="space-y-1 text-sm">
                     {c.resources.map((r) => (
                       <li key={r.id}>
@@ -66,7 +66,7 @@ export default async function ConnectionsPage() {
                 </div>
                 {used.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="text-xs font-medium text-muted-foreground uppercase">Repositories</div>
+                    <div className="text-xs font-medium text-muted-foreground">Repositories</div>
                     <ul className="space-y-1 text-sm">
                       {used.map(({ r, params }) => (
                         <li key={r.id} className="flex flex-wrap items-center gap-2">
@@ -92,7 +92,7 @@ export default async function ConnectionsPage() {
                 )}
                 {accounts.length ? (
                   <div className="space-y-1.5">
-                    <div className="text-xs font-medium text-muted-foreground uppercase">Accounts</div>
+                    <div className="text-xs font-medium text-muted-foreground">Accounts</div>
                     <ul className="divide-y rounded-lg border text-sm">
                       {accounts.map((a) => (
                         <li key={a.id}>

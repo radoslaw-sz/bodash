@@ -44,7 +44,7 @@ function Evidence({ usage }: { usage: DiscoveryUsage }) {
       {Object.keys(usage.identifiers).length > 0 && (
         <div className="flex flex-wrap gap-1 pt-1.5">
           {Object.entries(usage.identifiers).map(([k, v]) => (
-            <Badge key={k} variant="outline" className="font-mono text-[10px]">{k}: {v}</Badge>
+            <Badge key={k} variant="outline" className="font-mono text-xs">{k}: {v}</Badge>
           ))}
         </div>
       )}
@@ -82,7 +82,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
     <div className="space-y-8">
       {!visible.length && (
         <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-          No integrations were found in {repo.name}. You can still connect any integration from <Link className="underline" href="/templates/integrations">Browse integrations</Link>.
+          No integrations were found in {repo.name}. You can still connect any integration from <Link className="underline" href="/templates/integrations">All integrations</Link>.
         </p>
       )}
 
@@ -148,7 +148,7 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
                     <div className="mb-1 text-xs font-medium text-muted-foreground">Resources → entities</div>
                     <ul className="space-y-0.5 text-xs">
                       {p.resources.map((r) => (
-                        <li key={r.id}><code>{r.id}</code> → <Badge variant="outline" className="text-[10px]">{r.entity}</Badge></li>
+                        <li key={r.id}><code>{r.id}</code> → <Badge variant="outline" className="text-xs">{r.entity}</Badge></li>
                       ))}
                     </ul>
                   </div>

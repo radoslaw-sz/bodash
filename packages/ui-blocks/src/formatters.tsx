@@ -110,7 +110,7 @@ export function FormattedValue({ row, field, options }: { row: Record<string, un
         <span className="inline-flex items-center gap-2">
           <Avatar className="size-5">
             {src && <AvatarImage src={src} alt="" />}
-            <AvatarFallback className="text-[9px]">{initials(login)}</AvatarFallback>
+            <AvatarFallback className="text-[10px]">{initials(login)}</AvatarFallback>
           </Avatar>
           <span className="text-muted-foreground">{login}</span>
         </span>

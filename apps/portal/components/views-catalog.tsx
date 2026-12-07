@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/page-header"
 import { TemplateActions } from "@/components/template-actions"
 import { RequirementChips } from "@/components/view-requirements"
 import { RepoSources } from "@/components/repo-identity"
-import { ConfidenceBadge, ConnectorStatusBadge } from "@/components/status-badge"
+import { ConnectorStatusBadge } from "@/components/status-badge"
 import { HiddenSuggestions } from "@/components/dismiss-button"
 import type { CatalogMode } from "@/components/integrations-catalog"
 import { getBrowseCatalog, type BrowseViewGroup, type TemplateRow } from "@/lib/browse"
@@ -35,7 +35,6 @@ function LayoutPreview({ template }: { template: ViewSpecInput }) {
 }
 
 function ViewTile({ template, repos, instances, requires }: TemplateRow) {
-  const blocks = [...new Set(template.widgets.map((w) => w.block))]
   return (
     <Card size="sm">
       <CardHeader>
@@ -44,11 +43,6 @@ function ViewTile({ template, repos, instances, requires }: TemplateRow) {
       </CardHeader>
       <CardContent className="mt-auto space-y-3">
         <LayoutPreview template={template} />
-        <div className="flex flex-wrap gap-1">
-          {blocks.map((b) => (
-            <Badge key={b} variant="outline" className="font-mono text-[10px] font-normal text-muted-foreground">{b}</Badge>
-          ))}
-        </div>
         <RequirementChips requirements={requires} />
         <div className="flex pt-3">
           <TemplateActions templateId={template.id} title={template.title} repos={repos} instances={instances} dismissible />
@@ -62,12 +56,9 @@ function Group({ group: { integration: i, views } }: { group: BrowseViewGroup })
   return (
     <section id={i.id} className="scroll-mt-6 space-y-3">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b pb-2">
-        <h2 className="font-medium">{i.name}</h2>
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">{views.length} {views.length === 1 ? "view" : "views"}</span>
-        <span className="flex flex-wrap items-center gap-1.5">
-          {i.confidence && <ConfidenceBadge confidence={i.confidence} />}
-          <ConnectorStatusBadge status={i.status} />
-        </span>
+        <h2 className="text-base font-semibold">{i.name}</h2>
+        <span className="text-xs text-muted-foreground tabular-nums">{views.length} {views.length === 1 ? "view" : "views"}</span>
+        <ConnectorStatusBadge status={i.status} />
         <span className="ml-auto">{i.sources.length > 0 && <RepoSources repos={i.sources} />}</span>
       </header>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -79,7 +70,7 @@ function Group({ group: { integration: i, views } }: { group: BrowseViewGroup })
 
 /**
  * `relevant` (Views): templates suggested by your
- * repositories or connected integrations. `all` (Library › Browse views):
+ * repositories or connected integrations. `all` (Add a view › All views):
  * every template, grouped by integration.
  */
 export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
@@ -94,31 +85,12 @@ export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
   const others = mode === "all" ? viewGroups.filter((g) => !isRelevant(g)) : []
   return (
     <>
-      <PageHeader
-        title={mode === "all" ? "Browse views" : "Views"}
-        description={
-          mode === "all"
-            ? "Every view template BoDash has, grouped by integration — best matches for your repositories first. Preview any of them (sample data until its integration is connected) and add it to your dashboard."
-            : "Views suggested for your repositories and connected integrations — the ones already added show “Added”."
-        }
-        actions={
-          <>
-            <Button asChild size="sm" variant="outline">
-              <Link href={mode === "all" ? "/templates/integrations" : "/integrations"}>{mode === "all" ? "Browse integrations" : "Integrations"}</Link>
-            </Button>
-            {mode === "relevant" && (
-              <Button asChild size="sm" variant="ghost">
-                <Link href="/templates/views">All views</Link>
-              </Button>
-            )}
-          </>
-        }
-      />
+      <PageHeader title="Add a view" section="views" />
       <div className="max-w-6xl space-y-10 p-6">
         {mode === "all" && (
           <a
             href="#build-view"
-            className="flex items-center gap-2 rounded-lg border border-warning/50 bg-warning/5 px-4 py-2.5 text-sm transition-colors hover:bg-warning/10"
+            className="flex items-center gap-2 bg-muted px-4 py-3 text-sm transition-colors hover:bg-accent"
           >
             <Sparkles className="size-4 text-muted-foreground" />
             <span>
@@ -127,20 +99,17 @@ export async function ViewsCatalog({ mode }: { mode: CatalogMode }) {
             <ArrowDown className="ml-auto size-4 text-muted-foreground" />
           </a>
         )}
-        {mode === "relevant" && matched.length > 0 && (
-          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Suggested</p>
-        )}
         {matched.map((g) => <Group key={g.integration.id} group={g} />)}
         {mode === "relevant" && !matched.length && (
-          <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-            No suggestions yet — <Link className="underline" href="/repositories/add">add a repository</Link> or{" "}
-            <Link className="underline" href="/templates/views">browse all views</Link>.
+          <p className="bg-muted px-4 py-3 text-sm text-muted-foreground">
+            No suggestions yet. <Link className="underline" href="/repositories/add">Add a repository</Link> or see{" "}
+            <Link className="underline" href="/templates/views">all views</Link>.
           </p>
         )}
         {others.length > 0 && (
           <div className="space-y-10">
             {matched.length > 0 && (
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Not found in your repositories</p>
+              <h2 className="text-sm font-semibold text-muted-foreground">Not found in your repositories</h2>
             )}
             {others.map((g) => <Group key={g.integration.id} group={g} />)}
           </div>

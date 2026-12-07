@@ -20,11 +20,11 @@ export function duration(sec?: number): string {
 export type Tone = "neutral" | "success" | "danger" | "warning" | "info"
 
 const toneClass: Record<Tone, string> = {
-  neutral: "bg-muted text-muted-foreground",
-  success: "bg-success/10 text-success",
-  danger: "bg-destructive/10 text-destructive",
-  warning: "bg-warning/10 text-warning",
-  info: "bg-info/10 text-info",
+  neutral: "text-muted-foreground",
+  success: "text-success",
+  danger: "text-destructive",
+  warning: "text-warning",
+  info: "text-info",
 }
 
 const dotClass: Record<Tone, string> = {
@@ -72,7 +72,7 @@ export const toneOf = (status: string): Tone => STATUS_TONE[status] ?? "neutral"
 export function StatusPill({ status, tone: toneProp, className }: { status: string; tone?: Tone; className?: string }) {
   const tone = toneProp ?? toneOf(status)
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", toneClass[tone], className)}>
+    <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap", toneClass[tone], className)}>
       <span className={cn("size-1.5 rounded-full", dotClass[tone])} />
       {status.replace("_", " ")}
     </span>
@@ -80,7 +80,7 @@ export function StatusPill({ status, tone: toneProp, className }: { status: stri
 }
 
 export function Ref({ children }: { children: ReactNode }) {
-  return <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{children}</code>
+  return <code className="font-mono text-xs text-muted-foreground">{children}</code>
 }
 
 export function Empty({ children = "No data" }: { children?: ReactNode }) {

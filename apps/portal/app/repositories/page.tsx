@@ -75,7 +75,7 @@ async function RepoCard({
       <CardContent className="grid gap-6 md:grid-cols-2">
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <div className="text-xs font-medium text-muted-foreground uppercase">Connections</div>
+            <div className="text-xs font-medium text-muted-foreground">Connections</div>
             <ul className="space-y-1 text-sm">
               {connections.map(({ id, connector, status }) => {
                 const params = Object.entries(repoParams(connector!, repo))
@@ -107,7 +107,7 @@ async function RepoCard({
         </div>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <div className="text-xs font-medium text-muted-foreground uppercase">Views reading it</div>
+            <div className="text-xs font-medium text-muted-foreground">Views reading it</div>
             <ul className="space-y-1 text-sm">
               {bound.map((v) => (
                 <li key={v.id}>
@@ -138,7 +138,6 @@ export default async function RepositoriesPage() {
     <>
       <PageHeader
         title="Repositories"
-        description="Repositories found by discovery: their integrations and public identifiers. Widgets read from one, several or all of them."
         actions={
           <Button asChild size="sm">
             <Link href="/repositories/add"><FolderPlus data-icon="inline-start" /> Add repository</Link>

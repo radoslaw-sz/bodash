@@ -36,15 +36,14 @@ export function ViewRequirements({ requirements }: { requirements: ViewRequireme
   if (!missing.length) return null
   const names = missing.map((r) => r.connector.name).join(", ")
   return (
-    <section className="space-y-3 rounded-xl border border-dashed border-warning/50 bg-warning/5 p-4">
+    <section className="space-y-3 bg-muted p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-0 flex-1 text-sm">
-          <p className="font-medium">Showing sample data — {names} {missing.length === 1 ? "is" : "are"} not connected</p>
+          <p className="font-semibold">Sample data: {names} {missing.length === 1 ? "is" : "are"} not connected</p>
           <p className="text-muted-foreground">
-            Connect now or any time later; the view switches to live data as soon as credentials are saved. Credentials stay in BoDash — never sent to the AI.
+            The view switches to your data as soon as you save credentials. They stay in BoDash and never reach the AI.
           </p>
         </div>
-        <RequirementChips requirements={requirements} />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {missing.map(({ connector }) => (
@@ -60,7 +59,7 @@ export function ViewRequirements({ requirements }: { requirements: ViewRequireme
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        All connections: <Link className="underline" href="/connectors">Connections</Link>
+        <Link className="underline" href="/connectors">All connections</Link>
       </p>
     </section>
   )

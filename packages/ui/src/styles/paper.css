@@ -7,7 +7,7 @@ html.theme-paper {
   --radius: 0px;
   --background: #f4f1ea;
   --foreground: #14181f;
-  --card: #f4f1ea;
+  --card: #fbf9f4;
   --card-foreground: #14181f;
   --popover: #fbf9f4;
   --popover-foreground: #14181f;
@@ -80,11 +80,4 @@ html.theme-paper.dark {
   --sidebar-accent-foreground: #f4f1ea;
   --sidebar-border: color-mix(in srgb, #f4f1ea 15%, transparent);
   --sidebar-ring: #e06a32;
-}
-
-html.theme-paper [data-slot="sidebar-group-label"] {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.6875rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
 }

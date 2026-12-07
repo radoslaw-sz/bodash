@@ -49,7 +49,7 @@ export default async function PromptPage(props: PageProps<"/prompts/[name]">) {
         {meta.args && meta.args.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {meta.args.map((a) => (
-              <Badge key={a.name} variant="outline" className="font-mono text-[10px] font-normal" title={a.description}>
+              <Badge key={a.name} variant="outline" className="font-mono text-xs font-normal" title={a.description}>
                 {a.name}
                 {a.required ? "" : "?"}
                 {args[a.name] ? `=${args[a.name]}` : ""}

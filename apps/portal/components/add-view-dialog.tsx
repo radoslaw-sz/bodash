@@ -130,7 +130,7 @@ export function AddViewDialog({
               <li key={c.id} className={cn("rounded-lg border transition-colors", chosen.has(c.id) && "border-foreground/40 bg-muted/30")}>
                 <Row checked={chosen.has(c.id)} onToggle={() => toggleCard(c.id)}>
                   <span className="truncate font-medium">{c.title ?? (i === 0 ? "Main card" : c.id)}</span>
-                  <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">{c.size.w}×{c.size.h}</span>
+                  <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">{c.size.w}×{c.size.h}</span>
                 </Row>
                 <div className="px-3 pb-3">
                   <CardWireframe card={c} />

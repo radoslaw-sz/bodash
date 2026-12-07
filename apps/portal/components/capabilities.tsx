@@ -7,7 +7,7 @@ export function Capabilities({ caps, className }: { caps: string[]; className?: 
   return (
     <span className={cn("flex flex-wrap gap-1", className)}>
       {caps.map((c) => (
-        <Badge key={c} variant="outline" className={cn("font-mono text-[10px] font-normal", c.endsWith(":read") ? "text-muted-foreground" : "text-warning")}>
+        <Badge key={c} variant="outline" className={cn("font-mono text-xs font-normal", c.endsWith(":read") ? "text-muted-foreground" : "text-warning")}>
           {c}
         </Badge>
       ))}

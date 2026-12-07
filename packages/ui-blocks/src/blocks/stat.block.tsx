@@ -6,12 +6,13 @@ import { formatText, FormatSchema } from "../formatters"
 
 export const STAT_TONES = ["default", "success", "danger", "warning", "info"] as const
 
+/** Colour only flags a problem: a good number (success, info) stays in the text colour. */
 export const toneClass: Record<(typeof STAT_TONES)[number], string> = {
   default: "text-foreground",
-  success: "text-success",
+  success: "text-foreground",
   danger: "text-destructive",
   warning: "text-warning",
-  info: "text-info",
+  info: "text-foreground",
 }
 
 const REDUCERS = ["sum", "avg", "min", "max", "first", "last"] as const
@@ -23,7 +24,7 @@ const props = z.object({
     .optional()
     .describe("Omit to count the rows (filter them with source.transform.where). Set it to reduce a field over the rows, e.g. sum of a series metric."),
   format: FormatSchema.optional().describe("number (default) or duration"),
-  tone: z.enum(STAT_TONES).default("default").describe("Colour of the number; a zero stays muted"),
+  tone: z.enum(STAT_TONES).default("default").describe("danger / warning colour the number when it is above zero (a problem); success / info / default keep the text colour"),
 })
 
 function reduce(values: number[], how: (typeof REDUCERS)[number]): number {

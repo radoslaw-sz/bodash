@@ -8,7 +8,7 @@ import { portalUrl } from "@/lib/gateway"
 import { APP_VERSION } from "@/lib/version"
 import { revokeToken } from "./actions"
 
-export const metadata = { title: "Tokens" }
+export const metadata = { title: "API tokens" }
 export const dynamic = "force-dynamic"
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "never")
@@ -18,7 +18,7 @@ export default async function TokensPage() {
   const list = tokens ? await tokens.list() : []
   return (
     <>
-      <PageHeader title="Tokens" description="API tokens for the CLI and MCP clients: one per machine, narrow scopes, revocable at once. The admin password is only for this UI." />
+      <PageHeader title="API tokens" description="For the CLI and MCP clients. Use one per machine with the narrowest scopes." />
       <div className="space-y-6 p-6">
         {!tokens ? (
           <p className="text-sm text-muted-foreground">API tokens are stored in Postgres — set <code>BODASH_DATABASE_URL</code>. Without it (development) the API is open.</p>

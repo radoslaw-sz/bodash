@@ -19,7 +19,7 @@ const examples = [
 
 function Empty({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border-2 border-dashed border-muted-foreground/20 p-4 text-sm text-muted-foreground">
+    <div className="flex flex-col items-start gap-3 bg-muted p-4 text-sm text-muted-foreground">
       {children}
       {action}
     </div>
@@ -33,7 +33,7 @@ function SummaryCard({ icon, title, count, href, children }: { icon: React.React
         <CardTitle className="flex items-center gap-2">
           {icon}
           <Link href={href} className="hover:underline">{title}</Link>
-          <span className="ml-auto font-mono text-2xl font-semibold tabular-nums">{count}</span>
+          <span className="ml-auto text-2xl font-semibold tabular-nums">{count}</span>
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-3">{children}</CardContent>
@@ -56,7 +56,7 @@ export default async function SetupPage() {
 
   return (
     <>
-      <PageHeader title="Setup" description="What BoDash knows about your work: scanned repositories, connections and views." />
+      <PageHeader title="Setup" />
       <div className="space-y-6 p-6">
         <div className="grid gap-4 lg:grid-cols-3">
           <SummaryCard icon={<FolderGit2 className="size-4" />} title="Repositories" count={repos.length} href="/repositories">
@@ -67,7 +67,7 @@ export default async function SetupPage() {
                     <Link href={`/repositories/add?repo=${encodeURIComponent(r.id)}`} className="flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted">
                       <RepoMark repoId={r.id} name={r.name} size="sm" />
                       <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
-                      <span className="font-mono text-xs text-muted-foreground tabular-nums">{r.integrations.length} integrations</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">{r.integrations.length} integrations</span>
                     </Link>
                   </li>
                 ))}
@@ -118,7 +118,7 @@ export default async function SetupPage() {
             )}
             {!connected.length && !toConnect.length && (
               <Button asChild size="sm" className="mt-auto self-start">
-                <Link href="/templates/integrations">Browse integrations <ArrowRight data-icon="inline-end" /></Link>
+                <Link href="/templates/integrations">All integrations <ArrowRight data-icon="inline-end" /></Link>
               </Button>
             )}
           </SummaryCard>
@@ -137,7 +137,7 @@ export default async function SetupPage() {
               <Empty>No views yet.{suggested > 0 && ` ${suggested} suggested views are ready to preview.`}</Empty>
             )}
             <Button asChild size="sm" className="mt-auto self-start">
-              <Link href="/views">Browse views</Link>
+              <Link href="/views">Add a view</Link>
             </Button>
           </SummaryCard>
         </div>

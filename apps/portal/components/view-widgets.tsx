@@ -1,5 +1,4 @@
 import { EyeOff, TriangleAlert } from "lucide-react"
-import { Badge } from "@bodash/ui/components/badge"
 import { WidgetFrame } from "@bodash/ui-blocks"
 import { Freshness } from "@/components/freshness"
 import type { ResolvedWidget } from "@/lib/gateway"
@@ -7,8 +6,8 @@ import { blocks, connectors } from "@/lib/plugins"
 import { sandboxEnv } from "@/lib/sandbox"
 
 /**
- * The 12-column widget grid of a view. Widgets on unconnected integrations are
- * marked as sample data; widgets whose required capabilities nothing connected
+ * The 12-column widget grid of a view (the page says above it which integrations
+ * show sample data). Widgets whose required capabilities nothing connected
  * provides (e.g. write actions on a read-only connection) are hidden.
  */
 export function ViewWidgets({ resolved, viewId }: { resolved: ResolvedWidget[]; viewId?: string }) {
@@ -19,7 +18,7 @@ export function ViewWidgets({ resolved, viewId }: { resolved: ResolvedWidget[]; 
       <div className="grid grid-cols-12 gap-4">
         {resolved
           .filter((r) => !r.missing?.length)
-          .map(({ widget, data, shape, rows, recordCount, fetchedAt, stale, error, needsUpdate, truncated, mode, repos, warnings, inputs }) => {
+          .map(({ widget, data, shape, rows, recordCount, fetchedAt, stale, error, needsUpdate, truncated, repos, warnings, inputs }) => {
             const connector = widget.source && connectors.get(widget.source.connector)
             const from = repos?.map((r) => r.name).join(", ")
             return (
@@ -38,25 +37,19 @@ export function ViewWidgets({ resolved, viewId }: { resolved: ResolvedWidget[]; 
                 meta={
                   connector && (
                     <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={from ? `From ${from}` : undefined}>
-                      {connector.manifest.name}
-                      {repos && repos.length > 1 && <Badge variant="outline" className="text-[10px] font-normal">{repos.length} repos</Badge>}
-                      {repos?.length === 1 && <span className="font-mono text-[10px]">{repos[0]!.name}</span>}
+                      <span>{[connector.manifest.name, repos && repos.length > 1 ? `${repos.length} repositories` : repos?.[0]?.name].filter(Boolean).join(" · ")}</span>
                       {widget.source?.transform && recordCount !== undefined && (
-                        <span className="text-[10px] tabular-nums" title="Records the transform was computed over">
-                          {recordCount}
+                        <span className="tabular-nums" title="Records the transform was computed over">
+                          · {recordCount}
                           {truncated ? "+" : ""} records
                         </span>
                       )}
+                      {fetchedAt !== undefined && <span aria-hidden>·</span>}
                       <Freshness fetchedAt={fetchedAt} stale={stale} />
                       {warnings && warnings.length > 0 && (
                         <span title={warnings.map((w) => w.message).join("\n")} aria-label={warnings.map((w) => w.message).join("; ")}>
                           <TriangleAlert className="size-3.5 text-warning" />
                         </span>
-                      )}
-                      {mode === "mock" && (
-                        <Badge variant="outline" className="border-dashed text-[10px] font-normal" title={`${connector.manifest.name} is not connected yet`}>
-                          sample data
-                        </Badge>
                       )}
                     </span>
                   )
