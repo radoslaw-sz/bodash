@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url"
 import { createPortalClient, PortalError, SDK_VERSION, type ExtensionReport } from "@bodash/core"
 import { savedProjectDir, withLogin } from "./config-files"
 import { readConfig, writeConfig } from "./config"
-import { DEFAULT_IMAGE_ORG, defaultLocation, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, publicUrl, renderEnv, setEnvVar } from "./install-files"
+import { claudeConfigLabel, DEFAULT_IMAGE_ORG, defaultLocation, mcpEntryFits, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, publicUrl, renderEnv, setEnvVar } from "./install-files"
 import {
   ask,
   askTelemetry,
@@ -403,24 +403,35 @@ Your own connectors, in ${dir}:
  */
 async function followUps(f: InstallFlags, dir: string, local: string, token: string, repo: string | undefined) {
   const hasClaude = has("claude", ["--version"])
+  const pkg = CLI_VERSION === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${CLI_VERSION}`
+  const current = hasClaude ? spawnSync("claude", ["mcp", "get", "bodash"], { encoding: "utf8", timeout: 30_000 }) : undefined
+  const fits = current?.status === 0 ? mcpEntryFits(current.stdout, { url: local, pkg }) : null
   const plan = newFollowUps({
     interactive: !!process.stdin.isTTY,
     yes: !!f.yes,
     noMcp: !!f.noMcp,
     noScan: !!f.noScan,
     hasClaude,
-    mcpExists: hasClaude && has("claude", ["mcp", "get", "bodash"]),
+    mcpExists: fits === true,
+    mcpStale: fits === false,
     repo,
   })
   const command = mcpAddCommand({ url: local, cliVersion: CLI_VERSION })
-
-  if (plan.mcp === "exists") f.log(`Claude Code already has a server named "bodash"; left as it is. To point it here:\n  claude mcp remove -s user bodash && ${command}`)
-  else if (plan.mcp === "print") f.log(`Connect Claude Code, for every repository:\n  ${command}`)
-  else if (plan.mcp === "add" || (await confirm(f, "Connect Claude Code to this BoDash, in every repository?"))) {
-    const pkg = CLI_VERSION === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${CLI_VERSION}`
+  const where = claudeConfigLabel()
+  const add = () => {
     const ok = has("claude", ["mcp", "add", "-s", "user", "bodash", "-e", `BODASH_URL=${local}`, "--", "npx", "-y", pkg, "mcp"])
-    f.log(ok ? "✓ Claude Code connected (user scope: every repository)" : `! could not register the MCP server; run it yourself:\n  ${command}`)
-  } else f.log(`Later, to connect Claude Code:\n  ${command}`)
+    f.log(ok ? `✓ Claude Code connected (user scope: every repository; in ${where})` : `! could not register the MCP server; run it yourself:\n  ${command}`)
+    if (ok) f.log(`  Another Claude Code configuration (CLAUDE_CONFIG_DIR)? Run there too: CLAUDE_CONFIG_DIR=<dir> ${command}`)
+  }
+
+  if (plan.mcp === "exists") f.log(`✓ Claude Code already has this BoDash (in ${where})`)
+  else if (plan.mcp === "replace" || (plan.mcp === "ask-replace" && (await confirm(f, `Claude Code (${where}) has a server named "bodash" for another BoDash or CLI version. Replace it with this one?`)))) {
+    has("claude", ["mcp", "remove", "-s", "user", "bodash"])
+    add()
+  } else if (plan.mcp === "ask-replace") f.log(`Left the existing "bodash" server as it is. To point it here:\n  claude mcp remove -s user bodash && ${command}`)
+  else if (plan.mcp === "print") f.log(`Connect Claude Code, for every repository:\n  ${command}`)
+  else if (plan.mcp === "add" || (await confirm(f, "Connect Claude Code to this BoDash, in every repository?"))) add()
+  else f.log(`Later, to connect Claude Code:\n  ${command}`)
 
   const later = `In each repository you want on the dashboard, ask Claude Code: “Scan this repo for BoDash”.`
   if (plan.scan === "skip") return f.log(`\n${later}`)

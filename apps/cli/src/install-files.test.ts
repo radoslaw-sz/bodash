@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { defaultLocation, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, renderEnv, setEnvVar, telemetryChoice } from "./install-files"
+import { claudeConfigLabel, defaultLocation, mcpEntryFits, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, renderEnv, setEnvVar, telemetryChoice } from "./install-files"
 
 describe("instance files", () => {
   it("generates distinct, long secrets", () => {
@@ -80,5 +80,26 @@ describe("after new", () => {
   it("does nothing with Claude Code when it is missing or told not to", () => {
     expect(newFollowUps({ ...base, hasClaude: false, yes: true })).toEqual({ mcp: "print", scan: "skip" })
     expect(newFollowUps({ ...base, noMcp: true, noScan: true, yes: true })).toEqual({ mcp: "print", scan: "skip" })
+  })
+})
+
+describe("an existing bodash MCP server", () => {
+  const out = (url: string, pkg: string) => `bodash:\n  Scope: User config\n  Type: stdio\n  Command: npx\n  Args: -y ${pkg} mcp\n  Environment:\n    BODASH_URL=${url}\n`
+  const want = { url: "http://127.0.0.1:3000", pkg: "@bodash-app/cli@0.3.0" }
+  it("fits only with this URL and this CLI version", () => {
+    expect(mcpEntryFits(out(want.url, want.pkg), want)).toBe(true)
+    expect(mcpEntryFits(out(want.url, "@bodash-app/cli@0.2.1"), want)).toBe(false)
+    expect(mcpEntryFits(out("http://127.0.0.1:3001", want.pkg), want)).toBe(false)
+    expect(mcpEntryFits('No MCP server named "bodash".', want)).toBeNull()
+  })
+  it("is replaced on --yes, asked about on a terminal, only printed otherwise", () => {
+    const base = { interactive: true, yes: false, noMcp: false, noScan: true, hasClaude: true, mcpExists: false, mcpStale: true }
+    expect(newFollowUps(base).mcp).toBe("ask-replace")
+    expect(newFollowUps({ ...base, yes: true }).mcp).toBe("replace")
+    expect(newFollowUps({ ...base, interactive: false }).mcp).toBe("print")
+  })
+  it("says which Claude Code configuration it writes to", () => {
+    expect(claudeConfigLabel({})).toBe("~/.claude.json")
+    expect(claudeConfigLabel({ CLAUDE_CONFIG_DIR: "/home/me/.claude-work" })).toContain("/home/me/.claude-work/.claude.json")
   })
 })

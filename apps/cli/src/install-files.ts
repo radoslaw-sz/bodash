@@ -111,21 +111,45 @@ export interface FollowUpInput {
   noScan: boolean
   /** `claude` is on the PATH. */
   hasClaude: boolean
-  /** Claude Code already has a server named bodash (left alone: it may point at another instance). */
+  /** Claude Code already has a server named bodash for this instance and this CLI version (left alone). */
   mcpExists: boolean
+  /** It has one, but for another URL or another CLI version (e.g. from an older install): offered to replace. */
+  mcpStale?: boolean
   /** The git repository `new` was run in, if any (not the project itself). */
   repo?: string
 }
 
 export interface FollowUps {
-  mcp: "add" | "ask" | "exists" | "print"
+  mcp: "add" | "ask" | "exists" | "replace" | "ask-replace" | "print"
   scan: "run" | "ask" | "skip"
 }
 
 /** Connect Claude Code and scan the repository by itself, asking first on a terminal; without one only with --yes. */
 export function newFollowUps(i: FollowUpInput): FollowUps {
   const auto = i.yes ? "yes" : i.interactive ? "ask" : "no"
-  const mcp = i.noMcp || !i.hasClaude ? "print" : i.mcpExists ? "exists" : auto === "yes" ? "add" : auto === "ask" ? "ask" : "print"
+  const mcp =
+    i.noMcp || !i.hasClaude
+      ? "print"
+      : i.mcpExists
+        ? "exists"
+        : i.mcpStale
+          ? auto === "yes" ? "replace" : auto === "ask" ? "ask-replace" : "print"
+          : auto === "yes" ? "add" : auto === "ask" ? "ask" : "print"
   const scan = i.noScan || !i.hasClaude || !i.repo ? "skip" : auto === "yes" ? "run" : auto === "ask" ? "ask" : "skip"
   return { mcp, scan }
 }
+
+/**
+ * Does `claude mcp get bodash` describe the server `new` would add (this instance's URL, this CLI version)?
+ * `null` when the output names no server.
+ */
+export function mcpEntryFits(getOutput: string, o: { url: string; pkg: string }): boolean | null {
+  const args = getOutput.match(/^\s*Args:\s*(.*)$/m)?.[1]
+  if (args === undefined) return null
+  const url = getOutput.match(/BODASH_URL=(\S+)/)?.[1]
+  return url === o.url && args.split(/\s+/).includes(o.pkg)
+}
+
+/** Which Claude Code configuration `claude mcp add -s user` writes to: $CLAUDE_CONFIG_DIR, else the default. */
+export const claudeConfigLabel = (env: NodeJS.ProcessEnv = process.env) =>
+  env.CLAUDE_CONFIG_DIR?.trim() ? `${env.CLAUDE_CONFIG_DIR.trim()}/.claude.json (CLAUDE_CONFIG_DIR)` : "~/.claude.json"
