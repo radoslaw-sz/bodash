@@ -223,8 +223,11 @@ const installFlags = (): InstallFlags => ({
 
 /** The MCP server for Claude Code (stdio): `claude mcp add -s user bodash -- npx -y @bodash-app/cli mcp`. Stays alive on stdin. */
 async function mcp() {
+  // Where the token comes from, so a 401 says what to fix: the MCP entry's BODASH_TOKEN, a project's .env, the login.
+  const fromEntry = !!process.env.BODASH_TOKEN?.trim()
   // In a BoDash project: the URL and token come from its .env.
   projectMcpEnv(process.cwd())
+  const fromProject = !fromEntry && !!process.env.BODASH_TOKEN?.trim()
   // Elsewhere from `bodash login` (`claude mcp add` and the plugin hold only the URL, or nothing).
   const cfg = readConfig()
   const c = resolveConnection({ url: process.env.BODASH_URL, token: process.env.BODASH_TOKEN }, cfg)
@@ -232,6 +235,7 @@ async function mcp() {
   else delete process.env.BODASH_URL
   if (c.token) process.env.BODASH_TOKEN = c.token
   else delete process.env.BODASH_TOKEN
+  if (c.token) process.env.BODASH_TOKEN_SOURCE = fromEntry ? "entry" : fromProject ? "project" : "login"
   // Where this instance's project is on this computer: the MCP server names it in build-connector.
   const dir = process.env.BODASH_PROJECT_DIR?.trim() || savedProjectDir(cfg, c.url)
   if (dir) process.env.BODASH_PROJECT_DIR = dir

@@ -1,4 +1,6 @@
 import { randomBytes } from "node:crypto"
+import os from "node:os"
+import path from "node:path"
 import { mcpAddCommand as mcpAdd } from "@bodash/core"
 
 /**
@@ -147,7 +149,58 @@ export function mcpEntryFits(getOutput: string, o: { url: string; pkg: string })
   const args = getOutput.match(/^\s*Args:\s*(.*)$/m)?.[1]
   if (args === undefined) return null
   const url = getOutput.match(/BODASH_URL=(\S+)/)?.[1]
-  return url === o.url && args.split(/\s+/).includes(o.pkg)
+  return sameUrl(url, o.url) && args.split(/\s+/).includes(o.pkg)
+}
+
+/** Same origin, `localhost` and `127.0.0.1` being one. */
+function sameUrl(a: string | undefined, b: string): boolean {
+  const norm = (u: string) => {
+    try {
+      const x = new URL(u)
+      if (x.hostname === "127.0.0.1" || x.hostname === "[::1]") x.hostname = "localhost"
+      return x.origin
+    } catch {
+      return u
+    }
+  }
+  return !!a && norm(a) === norm(b)
+}
+
+/** Claude Code's own configuration file: $CLAUDE_CONFIG_DIR/.claude.json, else ~/.claude.json. */
+export const claudeConfigFile = (env: NodeJS.ProcessEnv = process.env) => path.join(env.CLAUDE_CONFIG_DIR?.trim() || os.homedir(), ".claude.json")
+
+export interface ShadowingEntry {
+  /** The repository the local-scope entry belongs to. */
+  dir: string
+  why: string
+}
+
+interface McpEntry {
+  args?: unknown
+  env?: Record<string, unknown>
+}
+
+/**
+ * Local-scope `bodash` servers in Claude Code's configuration (one per repository, under `projects`) that are
+ * not this one: in their repository they win over the user-scope server `new` registers, so Claude Code would
+ * talk to another BoDash, an older CLI, or with a token written into the entry (often revoked by now).
+ */
+export function shadowingEntries(config: unknown, o: { url: string; pkg: string }): ShadowingEntry[] {
+  const projects = (config as { projects?: Record<string, { mcpServers?: Record<string, McpEntry> }> } | null)?.projects ?? {}
+  const out: ShadowingEntry[] = []
+  for (const [dir, p] of Object.entries(projects)) {
+    const e = p?.mcpServers?.bodash
+    if (!e) continue
+    const args = Array.isArray(e.args) ? e.args.map(String) : []
+    const env = e.env ?? {}
+    const why = [
+      typeof env.BODASH_TOKEN === "string" && env.BODASH_TOKEN && "a token written into the entry",
+      !sameUrl(typeof env.BODASH_URL === "string" ? env.BODASH_URL : undefined, o.url) && `another URL (${String(env.BODASH_URL ?? "none")})`,
+      !args.includes(o.pkg) && `another CLI (${args.find((a) => a.startsWith("@bodash-app/cli")) ?? args.join(" ")})`,
+    ].filter(Boolean)
+    if (why.length) out.push({ dir, why: why.join(", ") })
+  }
+  return out
 }
 
 /** Which Claude Code configuration `claude mcp add -s user` writes to: $CLAUDE_CONFIG_DIR, else the default. */

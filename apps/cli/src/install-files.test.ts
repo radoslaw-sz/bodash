@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { claudeConfigLabel, defaultLocation, mcpEntryFits, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, renderEnv, setEnvVar, telemetryChoice } from "./install-files"
+import { claudeConfigLabel, defaultLocation, mcpEntryFits, shadowingEntries, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, renderEnv, setEnvVar, telemetryChoice } from "./install-files"
 
 describe("instance files", () => {
   it("generates distinct, long secrets", () => {
@@ -101,5 +101,28 @@ describe("an existing bodash MCP server", () => {
   it("says which Claude Code configuration it writes to", () => {
     expect(claudeConfigLabel({})).toBe("~/.claude.json")
     expect(claudeConfigLabel({ CLAUDE_CONFIG_DIR: "/home/me/.claude-work" })).toContain("/home/me/.claude-work/.claude.json")
+  })
+})
+
+describe("local bodash servers in other repositories", () => {
+  const want = { url: "http://127.0.0.1:3000", pkg: "@bodash-app/cli@0.3.1" }
+  const entry = (args: string[], env: Record<string, string>) => ({ mcpServers: { bodash: { type: "stdio", command: "npx", args, env } } })
+  it("lists the ones that are not this server, with why", () => {
+    const config = {
+      projects: {
+        "/work/old": entry(["-y", "@bodash-app/cli@0.1.1", "mcp"], { BODASH_URL: "http://localhost:3000", BODASH_TOKEN: "bdsh_x" }),
+        "/work/same": entry(["-y", "@bodash-app/cli@0.3.1", "mcp"], { BODASH_URL: "http://localhost:3000" }),
+        "/work/other": entry(["-y", "@bodash-app/cli@0.3.1", "mcp"], { BODASH_URL: "https://dash.example.com" }),
+        "/work/none": { mcpServers: { github: {} } },
+      },
+    }
+    const found = shadowingEntries(config, want)
+    expect(found.map((e) => e.dir)).toEqual(["/work/old", "/work/other"])
+    expect(found[0]!.why).toMatch(/token written into the entry.*another CLI \(@bodash-app\/cli@0\.1\.1\)/)
+    expect(found[1]!.why).toMatch(/another URL \(https:\/\/dash\.example\.com\)/)
+  })
+  it("copes with a config without projects", () => {
+    expect(shadowingEntries({}, want)).toEqual([])
+    expect(shadowingEntries(null, want)).toEqual([])
   })
 })

@@ -7,12 +7,13 @@
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
-import { catalogSummary, createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, type Catalog, type PortalResponse } from "@bodash/core"
+import { catalogSummary, createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, type Catalog, type PortalResponse, type TokenSource } from "@bodash/core"
 import { z } from "zod"
 import { buildContract, fetchContract } from "./contract"
 import { projectHint } from "./project-hint"
 
-const portal = createPortalClient(process.env.BODASH_URL, { token: process.env.BODASH_TOKEN })
+const tokenSource = process.env.BODASH_TOKEN_SOURCE as TokenSource | undefined
+const portal = createPortalClient(process.env.BODASH_URL, { token: process.env.BODASH_TOKEN, tokenSource })
 const PORTAL = portal.baseUrl
 // A client and a Portal on different API versions fail here with a clear message, not with odd 400s later.
 await portal.checkCompatible().catch((err: Error) => {

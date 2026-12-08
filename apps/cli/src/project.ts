@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url"
 import { createPortalClient, PortalError, SDK_VERSION, type ExtensionReport } from "@bodash/core"
 import { savedProjectDir, withLogin } from "./config-files"
 import { readConfig, writeConfig } from "./config"
-import { claudeConfigLabel, DEFAULT_IMAGE_ORG, defaultLocation, mcpEntryFits, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, publicUrl, renderEnv, setEnvVar } from "./install-files"
+import { claudeConfigFile, claudeConfigLabel, DEFAULT_IMAGE_ORG, shadowingEntries, defaultLocation, mcpEntryFits, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, publicUrl, renderEnv, setEnvVar } from "./install-files"
 import {
   ask,
   askTelemetry,
@@ -432,6 +432,7 @@ async function followUps(f: InstallFlags, dir: string, local: string, token: str
   else if (plan.mcp === "print") f.log(`Connect Claude Code, for every repository:\n  ${command}`)
   else if (plan.mcp === "add" || (await confirm(f, "Connect Claude Code to this BoDash, in every repository?"))) add()
   else f.log(`Later, to connect Claude Code:\n  ${command}`)
+  if (hasClaude && !f.noMcp) await removeShadowing(f, local, pkg)
 
   const later = `In each repository you want on the dashboard, ask Claude Code: “Scan this repo for BoDash”.`
   if (plan.scan === "skip") return f.log(`\n${later}`)
@@ -443,6 +444,33 @@ async function followUps(f: InstallFlags, dir: string, local: string, token: str
     f.log(`! the scan did not finish: ${(e as Error).message}\n  Try again with \`npx @bodash-app/cli scan ${repo}\`, or ask Claude Code “Scan this repo for BoDash”.`)
   }
   f.log(`\n${later}`)
+}
+
+/**
+ * Local-scope `bodash` servers left in other repositories (an older install, a token pasted into the entry) win
+ * over the user-scope one there: listed, and removed after a yes (`claude mcp remove -s local` in each).
+ */
+async function removeShadowing(f: InstallFlags, local: string, pkg: string) {
+  const file = claudeConfigFile()
+  let config: unknown
+  try {
+    config = JSON.parse(readFileSync(file, "utf8"))
+  } catch {
+    return
+  }
+  const found = shadowingEntries(config, { url: local, pkg })
+  if (!found.length) return
+  f.log(`\nOlder "bodash" servers in ${file} win over this one in their repositories:`)
+  for (const e of found) f.log(`  ${e.dir}: ${e.why}`)
+  const cmd = (dir: string) => `cd ${JSON.stringify(dir)} && claude mcp remove -s local bodash`
+  if (!(f.yes || (process.stdin.isTTY && (await confirm(f, "Remove them, so those repositories use this BoDash?"))))) {
+    f.log(`Left as they are. To remove them later:\n${found.map((e) => `  ${cmd(e.dir)}`).join("\n")}`)
+    return
+  }
+  for (const e of found) {
+    const ok = existsSync(e.dir) && spawnSync("claude", ["mcp", "remove", "-s", "local", "bodash"], { cwd: e.dir, stdio: "ignore", timeout: 30_000 }).status === 0
+    f.log(ok ? `  ✓ removed in ${e.dir}` : `  ! could not remove it in ${e.dir}; run: ${cmd(e.dir)}`)
+  }
 }
 
 // ---- open / backup / restore -------------------------------------------------------------------

@@ -28,7 +28,24 @@ export interface PortalResponse<T = unknown> {
  * caller reads it from `BODASH_TOKEN`. Without it a Portal that has auth on
  * answers 401, which this client turns into a message that says what to do.
  */
-export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: { token?: string } = {}) {
+/** Where the token came from, so a 401 says what to fix (`bodash mcp` sets it). */
+export type TokenSource = "entry" | "project" | "login"
+
+/**
+ * What to do when BoDash answers 401. A token written into a Claude Code MCP entry (BODASH_TOKEN) is usually
+ * left from an older install: the fix is removing that entry, never pasting a new token into it.
+ */
+export function unauthorizedMessage(base: string, token: string | undefined, source?: TokenSource): string {
+  const login = `\`npx @bodash-app/cli login ${base}\``
+  if (!token) return `BoDash needs an API token. Sign in once on this computer: ${login} (or set BODASH_TOKEN to a token from BoDash › API tokens).`
+  if (source === "entry")
+    return `BoDash rejected the token (invalid or revoked). It comes from BODASH_TOKEN in this MCP server's entry in Claude Code's configuration, usually left from an older install. Do not paste a new token there: remove that entry (\`claude mcp list\` shows it; \`claude mcp remove -s local bodash\` in this repository, or -s project / -s user), so the server installed by \`npx @bodash-app/cli new\` — which reads the token saved by ${login} — takes over; then reconnect it (/mcp).`
+  if (source === "project")
+    return `BoDash rejected the token (invalid or revoked). It comes from BODASH_TOKEN in the BoDash project's .env: replace it with a token from BoDash › API tokens, or remove it and sign in with ${login}; then reconnect (/mcp).`
+  return `BoDash rejected the token (invalid or revoked). Sign in again: ${login}${source === "login" ? ", then reconnect the MCP server (/mcp)" : ""}.`
+}
+
+export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: { token?: string; tokenSource?: TokenSource } = {}) {
   const base = baseUrl.replace(/\/$/, "")
   const auth: Record<string, string> = opts.token ? { authorization: `Bearer ${opts.token}` } : {}
 
@@ -40,13 +57,7 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: {
       throw new PortalError(`BoDash is not reachable at ${base}. Is it running? (\`docker compose up -d\` in your BoDash project, or \`pnpm dev\` in the bodash repo)`, 0, null)
     }
     if (res.status === 401 && !res.redirected) {
-      throw new PortalError(
-        opts.token
-          ? `BoDash rejected the token (invalid or revoked). Sign in again: \`npx @bodash-app/cli login ${base}\`.`
-          : `BoDash needs an API token. Sign in once on this computer: \`npx @bodash-app/cli login ${base}\` (or set BODASH_TOKEN to a token from BoDash › API tokens).`,
-        401,
-        null,
-      )
+      throw new PortalError(unauthorizedMessage(base, opts.token, opts.tokenSource), 401, null)
     }
     const body = res.status === 204 ? ("ok" as T) : ((await res.json().catch(() => ({}))) as T)
     return { ok: res.ok, status: res.status, body }
