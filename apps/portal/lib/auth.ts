@@ -33,7 +33,7 @@ export const getTokenStore = () => state().tokens
 export const getLoginLimiter = () => state().limiter
 
 /**
- * A sign-in link from `bodash init` / `bodash open` (`signLoginTicket`): valid for 10 minutes and once. "Once" is
+ * A sign-in link from `bodash new` / `bodash open` (`signLoginTicket`): valid for 10 minutes and once. "Once" is
  * remembered per process — with several replicas a ticket could be used once on each, still only inside its
  * 10 minutes; it is opened on the machine that runs the instance.
  */

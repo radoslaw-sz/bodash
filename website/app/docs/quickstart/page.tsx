@@ -10,15 +10,12 @@ export default function Quickstart() {
   return (
     <>
       <PageTitle eyebrow="Docs">Quickstart</PageTitle>
-      <P>You need Docker and Node 20.9+. There are three ways to use BoDash:</P>
+      <P>You need Docker and Node 20.9+. There are two ways to use BoDash:</P>
       <UL>
         <li>
-          <strong>Run it</strong>: <C>npx @bodash-app/cli init</C>. The official image, configured by your agent; no code of yours.
-        </li>
-        <li>
-          <strong>Your own project</strong>: <C>npx @bodash-app/cli new &lt;namespace&gt;</C>. A repository of yours with your own
-          connectors (written against <C>@bodash-app/sdk</C>) and sandbox blocks in git, next to the instance that runs them. No
-          image to build. See <Link href="/docs/own-project" className="underline underline-offset-4">Your own project</Link>.
+          <strong>Run it</strong>: <C>npx @bodash-app/cli new</C>. A folder of yours that runs BoDash from the official image
+          and holds your own connectors and sandbox blocks, when you want some. See{" "}
+          <Link href="/docs/own-project" className="underline underline-offset-4">Your own connectors</Link>.
         </li>
         <li>
           <strong>Contribute</strong>: clone the repository. Built-in connectors and catalog blocks, through a pull request.
@@ -26,19 +23,23 @@ export default function Quickstart() {
       </UL>
       <P>To run it:</P>
       <H2>1. Install</H2>
-      <Code>{`npx @bodash-app/cli init`}</Code>
+      <Code>{`mkdir bodash && cd bodash
+npx @bodash-app/cli new`}</Code>
       <P>
-        Run it in your repository. Writes <code>docker-compose.yml</code> and a <code>.env</code> with generated
-        secrets to <code>~/.bodash</code> (never into your repository), starts BoDash and Postgres on the first
-        free port from 3000, signs this computer&apos;s CLI in and opens BoDash in your browser, already signed
-        in. Then it asks two questions: connect Claude Code (it runs <code>claude mcp add -s user …</code>, a
-        command with no secret in it), and scan this repository now (you watch it live in the browser).{" "}
-        <code>--yes</code> answers both; <code>--no-mcp</code> / <code>--no-scan</code> skips them. Later,{" "}
-        <code>npx @bodash-app/cli open</code> opens BoDash again.
+        Make a folder for BoDash first: it becomes your BoDash project, a folder you can keep in git. <code>new</code> asks
+        where to put it (this folder, or <code>~/bodash</code> when this one is not empty or sits inside a git
+        repository) and a namespace for your own connectors (Enter takes a random one, e.g. <code>calm-otter</code>;
+        it goes into their ids, so pick a readable one if you like). It writes <code>docker-compose.yml</code> and a{" "}
+        <code>.env</code> with generated secrets (kept out of git), starts BoDash and Postgres on the first free port
+        from 3000, signs this computer&apos;s CLI in and opens BoDash in your browser, already signed in. Then it asks:
+        connect Claude Code (it runs <code>claude mcp add -s user …</code>, a command with no secret in it), and, when
+        you ran it inside a repository, scan that repository now (you watch it live in the browser).{" "}
+        <code>--yes</code> takes the defaults; <code>--no-mcp</code> / <code>--no-scan</code> skip the questions. Later,{" "}
+        <code>npx @bodash-app/cli open</code> opens BoDash again, from anywhere.
       </P>
       <H2>2. Connect Claude Code</H2>
       <P>
-        <code>init</code> does it on the machine it runs on. On another computer, or for a BoDash on a server:
+        <code>new</code> does it on the machine it runs on. On another computer, or for a BoDash on a server:
       </P>
       <Code>{`npx @bodash-app/cli login https://bodash.example.com`}</Code>
       <P>
@@ -54,7 +55,7 @@ export default function Quickstart() {
         <code>BODASH_URL</code> and <code>BODASH_TOKEN</code> in their settings.
       </P>
       <H2>3. Scan and ask</H2>
-      <P>If you did not let <code>init</code> scan, in Claude Code, in your repository:</P>
+      <P>In Claude Code, in each repository you want on the dashboard:</P>
       <Code>{`Scan this repo for BoDash.`}</Code>
       <P>
         The agent reports progress live in the browser. Add your provider token (GitHub, GitLab, Vercel, …) in the

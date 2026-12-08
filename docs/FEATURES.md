@@ -19,7 +19,7 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | Cards + pinned dashboard | stable | `/`, `/api/dashboard` |
 | SWR cache, ETag, per-widget budget, "updated X ago" | stable | `core` `createSwrCache`, `lib/http.ts` |
 | MCP (stdio, local process) with tools: `create_view`, `update_view`, `delete_view`, `list_views`, `get_view`, `get_resource_data`, `list_catalog`, `list_repositories`, `get_discovery`, `list_scans`, `get_dashboard`, `update_dashboard`, `get_prompt`, `request_credentials`, `report_scan_progress`, `submit_scan_result`, sandbox block tools | stable | `apps/mcp` |
-| CLI `bodash`: `init`, `upgrade`, `backup`, `restore`, `mcp`, `scan`, `store import`, `migrate`, `token`, `secrets rotate` | stable | `apps/cli` |
+| CLI `bodash`: `new`, `open`, `login`, `dev`, `deploy`, `upgrade`, `backup`, `restore`, `mcp`, `scan`, `store import`, `migrate`, `token`, `secrets rotate` | stable | `apps/cli` |
 | Docker image + Postgres, encrypted credentials, API tokens with scopes, multi-replica | stable | `Dockerfile`, `store-postgres`, docs/DEPLOY.md |
 | SSRF guard for connectors | stable | `core/server/safe-fetch.ts` |
 | `@bodash-app/sdk` 1.2 (own semver, extensions, namespaces, `renamedFrom`; 1.1 adds the `error` and `monitor` kinds; 1.2 adds `./build`) | beta | `packages/sdk`, on npm from the next release |

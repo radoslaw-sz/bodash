@@ -61,7 +61,10 @@ describe("build-connector prompt", () => {
     expect(new TextEncoder().encode(text).length).toBeLessThan(16_000)
     expect(text).toContain("Mode: **extension**")
     expect(text).toContain("**BoDash project**")
-    expect(text).toContain("npx @bodash-app/cli new acme")
+    expect(text).toContain("npx @bodash-app/cli new --namespace acme")
+    // The project may be elsewhere: the MCP server names it; else the agent asks.
+    expect(text).toContain("the BoDash MCP server names it at the end of this prompt")
+    expect(text).toContain("ask the user where it is")
     expect(text).toContain('id: "acme.render"')
     expect(text).toContain("`connectors/render.ts`: the connector, `export default defineConnector(...)`")
     expect(text).toContain("connectors/render/live.ts")

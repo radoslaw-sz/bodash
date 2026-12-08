@@ -34,28 +34,28 @@ Full comparison with Backstage, Port and Grafana: [How it compares](#how-it-comp
 
 ## Quickstart
 
-You need Docker and Node 20.9+. There are three ways to use BoDash:
+You need Docker and Node 20.9+. There are two ways to use BoDash:
 
 | | For | Start with |
 |---|---|---|
-| [**Run it**](#1-run-it) | Using BoDash with the built-in integrations | `npx @bodash-app/cli init` |
-| [**Your own project**](#2-your-own-project) | Your own connectors (an internal API, your status page) in a repository of yours | `npx @bodash-app/cli new <namespace>` |
-| [**Contribute**](#3-contribute) | Built-in connectors and catalog blocks, through a pull request | `git clone` this repository |
+| [**Run it**](#1-run-it) | Using BoDash, with the built-in integrations and your own connectors | `npx @bodash-app/cli new` |
+| [**Contribute**](#2-contribute) | Built-in connectors and catalog blocks, through a pull request | `git clone` this repository |
 
 ### 1. Run it
 
-In your repository:
+Make a folder for BoDash first: it becomes your BoDash project, a folder you can keep in git.
 
 ```bash
-npx @bodash-app/cli init
+mkdir bodash && cd bodash
+npx @bodash-app/cli new
 ```
 
-It starts BoDash and Postgres in Docker (config and generated secrets go to `~/.bodash`, never into your repository), opens it in your browser, already signed in, and asks two questions:
+It asks where to put the project (this folder, or `~/bodash`) and a namespace for your own connectors (Enter takes a random one, e.g. `calm-otter`). Then it starts BoDash and Postgres in Docker (`docker-compose.yml` and `.env` with generated secrets, kept out of git), opens it in your browser, already signed in, and asks:
 
 - **Connect Claude Code?** Registers BoDash's MCP server for every repository (the command holds no secret).
-- **Scan this repository now?** Claude Code reads it, read-only, while the browser shows the progress live.
+- **Scan this repository now?** Only when you ran it inside a repository: Claude Code reads it, read-only, while the browser shows the progress live.
 
-Then add your provider token (GitHub, GitLab, Vercel, …) in the BoDash form, never in chat.
+In every other repository, ask Claude Code: “Scan this repo for BoDash”. Then add your provider token (GitHub, GitLab, Vercel, …) in the BoDash form, never in chat.
 
 **Your first view.** In Claude Code, ask:
 
@@ -65,22 +65,16 @@ Then add your provider token (GitHub, GitLab, Vercel, …) in the BoDash form, n
 
 The agent builds the view and gives you its link. Pin its cards to the dashboard from the view page, or ask the agent to.
 
-`npx @bodash-app/cli open` opens BoDash again later. Upgrades, backups, a BoDash on a server, other MCP clients: [docs/DEPLOY.md](docs/DEPLOY.md) · [Connect Claude Code from another computer](#connect-claude-code-from-another-computer).
-
-### 2. Your own project
-
-When BoDash lacks a connector for a service you use and it would not belong in BoDash itself, keep it in a repository of yours, written against [`@bodash-app/sdk`](packages/sdk). The official image loads it; no image to build.
+**Your own connectors.** When a scan finds a service BoDash has no connector for (your Jira, an internal API, your status page), BoDash offers `/mcp__bodash__build-connector calm-otter.jira`. Paste it into Claude Code, from any repository: the agent writes the connector in your project, written against [`@bodash-app/sdk`](packages/sdk), and the official image loads it. There is no image to build.
 
 ```bash
-npx @bodash-app/cli new acme      # acme-bodash/: the project, and an instance that runs it
-cd acme-bodash && claude          # "build a connector acme.jira" (build-connector prompt)
-npx bodash dev                    # a dev instance on 127.0.0.1:3100 that reloads your connectors
-npx bodash deploy                 # tests, bundle, restart the instance
+npx bodash dev       # in the project: a second instance on 127.0.0.1:3100 that reloads your connectors
+npx bodash deploy    # tests, bundle, restart your instance
 ```
 
-Sandbox blocks live in `sandbox-blocks/` in git (`bodash blocks pull`). Reference project: [examples/project-acme](examples/project-acme). Details: [docs/DEPLOY.md](docs/DEPLOY.md#a-bodash-project-connectors-no-build).
+Sandbox blocks live in `sandbox-blocks/` in git (`bodash blocks pull`). `npx @bodash-app/cli open` opens BoDash again later, from anywhere. Reference project: [examples/project-acme](examples/project-acme). Upgrades, backups, a BoDash on a server, other MCP clients: [docs/DEPLOY.md](docs/DEPLOY.md) · [Connect Claude Code from another computer](#connect-claude-code-from-another-computer).
 
-### 3. Contribute
+### 2. Contribute
 
 ```bash
 git clone https://github.com/radoslaw-sz/bodash && cd bodash
@@ -88,11 +82,11 @@ pnpm install
 pnpm dev            # app http://localhost:3000, site http://localhost:3001
 ```
 
-From a checkout, data lives in `.bodash/` with no auth. Connect Claude Code from this directory (`.mcp.json` is included), then scan and ask as in [Run it](#1-run-it). Architecture and conventions: [CLAUDE.md](CLAUDE.md); how to send a change: [Contributing](#contributing).
+From a checkout, data lives in `.bodash/` with no auth. Connect Claude Code from this directory (`.mcp.json` is included), then scan and ask as in [Run it](#1-run-it). A plain connector id (`/mcp__bodash__build-connector jira`) builds a connector into BoDash itself. Architecture and conventions: [CLAUDE.md](CLAUDE.md); how to send a change: [Contributing](#contributing).
 
 ### Connect Claude Code from another computer
 
-`init` does it on the machine it runs on. Elsewhere, or for a BoDash on a server:
+`new` does it on the machine it runs on. Elsewhere, or for a BoDash on a server:
 
 ```bash
 npx @bodash-app/cli login https://bodash.example.com   # opens BoDash; one click on Authorize
@@ -172,7 +166,7 @@ All "smart" behaviour is a prompt the agent fetches from BoDash; BoDash itself n
 |---|---|---|---|---|
 | Hosting | Self-hosted (Docker + Postgres) | Self-hosted | SaaS (some self-hosted options) | Self-hosted or Grafana Cloud |
 | Who configures it | Your coding agent, in conversation | A platform team: YAML catalog, plugins, React code | Admins in a UI (blueprints, scorecards) | Dashboard authors: queries and panels |
-| Setup | `npx @bodash-app/cli init`, one container | Scaffold an app, wire plugins, build and deploy it | Sign up, install integrations | Install, add data sources |
+| Setup | `npx @bodash-app/cli new`, one container | Scaffold an app, wire plugins, build and deploy it | Sign up, install integrations | Install, add data sources |
 | A new view | One sentence to the agent | Write or install a plugin | Configure a blueprint or widget | Build a panel and query |
 | Data | Live provider APIs, read-only | Software catalog + plugins | Synced catalog entities | Data sources (metrics, logs, SQL) |
 | When nothing fits | The agent writes a sandboxed block; good ones are promoted to the catalog | Write a plugin | Limited to what the product offers | Panel plugins |
@@ -183,7 +177,7 @@ This is a summary of how each tool is typically used; check each product for cur
 
 ## Security
 
-Self-hosted, read-only connectors, credentials encrypted on the server and never sent through MCP, auth always on in production, an SSRF-safe outbound client, and AI-written code sandboxed in an iframe. An optional anonymous usage ping is off by default ([docs/TELEMETRY.md](docs/TELEMETRY.md)). Full model: [docs/DEPLOY.md](docs/DEPLOY.md#security-model).
+Self-hosted, read-only connectors, credentials encrypted on the server and never sent through MCP, auth always on in production, an SSRF-safe outbound client, and AI-written code sandboxed in an iframe. An anonymous usage ping (counts only) is on by default when you answer yes in `new`; it stays off without a terminal and with `DO_NOT_TRACK=1` ([docs/TELEMETRY.md](docs/TELEMETRY.md)). Full model: [docs/DEPLOY.md](docs/DEPLOY.md#security-model).
 
 ## Roadmap
 

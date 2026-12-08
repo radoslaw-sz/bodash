@@ -17,9 +17,10 @@ export default function TelemetryPage() {
       <p className="font-mono text-xs tracking-widest text-signal uppercase">Usage ping</p>
       <h1 className="mt-4 text-4xl leading-tight font-medium tracking-tight">What the anonymous ping sends</h1>
       <p className="text-ink/80 mt-4 text-lg leading-snug">
-        It is <strong>off</strong> unless you turn it on: <code>bodash init</code> asks, and a deployment without
-        <code> BODASH_TELEMETRY=1</code> sends nothing. When on, your instance sends one small JSON message a day. Setup
-        in the app shows the exact message.
+        <code>bodash new</code> asks, showing what it sends; the answer defaults to <strong>yes</strong>. It stays{" "}
+        <strong>off</strong> without a terminal (CI, scripts), with <code>--no-telemetry</code> or{" "}
+        <code>DO_NOT_TRACK=1</code>, and a deployment without <code>BODASH_TELEMETRY=1</code> sends nothing. When on,
+        your instance sends one small JSON message a day. Setup in the app shows the exact message.
       </p>
       <h2 className="mt-10 text-xl font-medium">Sent</h2>
       <dl className="mt-3 divide-y">

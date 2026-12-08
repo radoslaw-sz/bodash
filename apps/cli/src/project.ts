@@ -6,8 +6,26 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { createPortalClient, PortalError, SDK_VERSION, type ExtensionReport } from "@bodash/core"
-import { DEFAULT_IMAGE_ORG, generateSecrets, imageTag, parseEnv, publicUrl, renderEnv, setEnvVar } from "./install-files"
-import { askTelemetry, backup, COMPOSE_FILE, docker, loginUrl, openBrowser, pickPort, portOf, requireDocker, requireInstance, waitHealthy, type InstallFlags } from "./install"
+import { savedProjectDir, withLogin } from "./config-files"
+import { readConfig, writeConfig } from "./config"
+import { DEFAULT_IMAGE_ORG, defaultLocation, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, publicUrl, renderEnv, setEnvVar } from "./install-files"
+import {
+  ask,
+  askTelemetry,
+  backup,
+  confirm,
+  COMPOSE_FILE,
+  docker,
+  loginUrl,
+  openBrowser,
+  pickPort,
+  portOf,
+  requireDocker,
+  requireInstance,
+  restore,
+  waitHealthy,
+  type InstallFlags,
+} from "./install"
 import {
   DEFAULT_DEV_PORT,
   DEV_DATA,
@@ -22,25 +40,42 @@ import {
   SDK_LABEL,
   sdkCompatible,
   checkNamespace,
+  PROJECT_MANIFEST,
+  randomNamespace,
   type Project,
   type SandboxBlockSource,
 } from "./project-files"
+import { runScan } from "./scan"
 import { CLI_VERSION } from "./version"
 
 /**
- * A BoDash project (docs/DEPLOY.md › Extensions): the user's own repository with their connectors and
- * sandbox blocks, next to the instance that runs them from the official image. `new` makes one; `dev`
- * runs a second instance that reloads the connectors as they change; `deploy` builds the bundle the
- * instance loads at start-up and restarts it; `blocks pull` saves the instance's sandbox blocks into git.
+ * A BoDash project (docs/DEPLOY.md): the folder that runs the user's BoDash from the official image and holds
+ * their own connectors and sandbox blocks. `new` makes one and starts it; `open`, `upgrade`, `backup`,
+ * `restore` look after its instance; `dev` runs a second instance that reloads the connectors as they change;
+ * `deploy` builds the bundle the instance loads at start-up and restarts it; `blocks pull` saves the
+ * instance's sandbox blocks into git.
  */
 
 type Portal = ReturnType<typeof createPortalClient>
 
-/** The project in --dir or the current directory; an error that says how to make one otherwise. */
+/**
+ * The project a command works on: --dir, else the current directory when it is one, else the one this
+ * computer's default login was made by (`new` saves it) — said first, so a command run from another
+ * repository never touches an instance silently.
+ */
 export function requireProject(f: InstallFlags): Project {
-  const dir = path.resolve(f.cwd, f.dir ?? ".")
-  const p = readProject(dir)
-  if (!p) throw new Error(`${dir} is not a BoDash project (no bodash.ext.json). Make one with \`npx @bodash-app/cli new <namespace>\`, or pass --dir.`)
+  if (f.dir) {
+    const dir = path.resolve(f.cwd, f.dir)
+    const p = readProject(dir)
+    if (!p) throw new Error(`${dir} is not a BoDash project (no ${PROJECT_MANIFEST}).`)
+    return p
+  }
+  const here = readProject(path.resolve(f.cwd))
+  if (here) return here
+  const saved = savedProjectDir(readConfig())
+  const p = saved && existsSync(path.join(saved, PROJECT_MANIFEST)) ? readProject(saved) : undefined
+  if (!p) throw new Error(`${path.resolve(f.cwd)} is not a BoDash project (no ${PROJECT_MANIFEST}). Make one with \`npx @bodash-app/cli new\`, or pass --dir.`)
+  f.log(`project: ${p.dir}`)
   return p
 }
 
@@ -53,8 +88,8 @@ function instancePortal(p: Project): Portal {
 }
 
 /**
- * `bodash mcp` started in a project (its .mcp.json holds no secret): BODASH_URL / BODASH_TOKEN come from
- * the project's .env, unless the environment sets them.
+ * `bodash mcp` started in a project: BODASH_URL / BODASH_TOKEN come from the project's .env, unless the
+ * environment sets them; BODASH_PROJECT_DIR is the project.
  */
 export function projectMcpEnv(cwd: string): void {
   const p = readProject(cwd)
@@ -63,6 +98,7 @@ export function projectMcpEnv(cwd: string): void {
   // An empty variable is not set: the plugin passes \`\${BODASH_URL:-}\`.
   if (!process.env.BODASH_URL?.trim()) process.env.BODASH_URL = `http://127.0.0.1:${portOf(cwd)}`
   if (env.BODASH_TOKEN && !process.env.BODASH_TOKEN?.trim()) process.env.BODASH_TOKEN = env.BODASH_TOKEN
+  if (!process.env.BODASH_PROJECT_DIR?.trim()) process.env.BODASH_PROJECT_DIR = cwd
 }
 
 function run(cmd: string, args: string[], cwd: string, what: string) {
@@ -76,6 +112,14 @@ function packageManager(dir: string): string {
   if (existsSync(path.join(dir, "pnpm-lock.yaml"))) return "pnpm"
   if (existsSync(path.join(dir, "yarn.lock"))) return "yarn"
   return "npm"
+}
+
+/** The project's dependencies, installed when they are missing (a fresh clone). */
+function ensureInstalled(p: Project, log: (m: string) => void) {
+  if (existsSync(path.join(p.dir, "node_modules", "@bodash-app", "sdk", "package.json"))) return
+  const pm = packageManager(p.dir)
+  log(`→ installing the project's dependencies (${pm} install)`)
+  run(pm, pm === "npm" ? ["install", "--no-audit", "--no-fund"] : ["install"], p.dir, `${pm} install`)
 }
 
 // ---- building: the project's own SDK ------------------------------------------------------------
@@ -226,26 +270,95 @@ export async function blocksPull(f: InstallFlags) {
 
 // ---- new ------------------------------------------------------------------------------------
 
+/** The git work tree `dir` is in (its top level), if any. */
+function gitTopLevel(dir: string): string | undefined {
+  const r = spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir, encoding: "utf8", timeout: 15_000 })
+  return r.status === 0 && r.stdout.trim() ? path.resolve(r.stdout.trim()) : undefined
+}
+
+const has = (cmd: string, args: string[]) => {
+  const r = spawnSync(cmd, args, { stdio: "ignore", timeout: 15_000 })
+  return !r.error && r.status === 0
+}
+
+const homeProject = () => path.join(os.homedir(), "bodash")
+const tilde = (p: string) => (p.startsWith(os.homedir() + path.sep) ? `~${p.slice(os.homedir().length)}` : p)
+
+/** --dir, else this directory or ~/bodash: asked on a terminal, the default as `defaultLocation` says. */
+async function chooseDir(f: InstallFlags, cwd: string, repo: string | undefined): Promise<string> {
+  if (f.dir) return path.resolve(cwd, f.dir)
+  const empty = readdirSync(cwd).length === 0
+  const def = defaultLocation({ empty, repo })
+  const home = homeProject()
+  if (cwd === home) return home
+  if (def.why) f.log(`(${def.why}: the default is ${tilde(home)})`)
+  const answer = await ask(f, `Create the BoDash project in:\n  [1] this directory (${tilde(cwd)})\n  [2] ${tilde(home)}\nChoose`, def.where === "here" ? "1" : "2")
+  if (answer.trim() === "1") {
+    if (repo) f.log(`! ${cwd} is inside the git repository ${repo}: the project's files (and .env, which .gitignore keeps out) go into it.`)
+    return cwd
+  }
+  if (answer.trim() !== "2") throw new Error(`answer 1 or 2 (got "${answer.trim()}")`)
+  return home
+}
+
+/** --namespace / the argument, else asked on a terminal with a random default; checked either way. */
+async function chooseNamespace(f: InstallFlags, given: string | undefined): Promise<string> {
+  if (given) return checkNamespace(given)
+  const fallback = randomNamespace()
+  for (let tries = 0; ; tries++) {
+    const ns = (await ask(f, `Namespace for your own connectors (in their ids, e.g. ${fallback}.jira; hard to change later)`, fallback)).trim()
+    try {
+      return checkNamespace(ns)
+    } catch (e) {
+      if (tries >= 2 || !process.stdin.isTTY || f.yes) throw e
+      f.log(`  ${(e as Error).message}`)
+    }
+  }
+}
+
+/** Files of the skeleton that would overwrite something already in `dir`. */
+const clashes = (dir: string, files: string[]) => files.filter((file) => existsSync(path.join(dir, file)))
+
+/**
+ * `bodash new`: a BoDash project and its instance, started — the one way to run BoDash. Then this computer
+ * is signed in (the login keeps the project's dir), the browser opens signed in, and, asked first, Claude Code
+ * gets the MCP server (every repository) and the repository `new` was run in is scanned.
+ */
 export async function newProject(f: InstallFlags, namespaceArg: string | undefined) {
-  const namespace = checkNamespace(namespaceArg)
-  const dir = path.resolve(f.cwd, f.dir ?? `${namespace}-bodash`)
-  if (existsSync(path.join(dir, "bodash.ext.json")) || existsSync(path.join(dir, ".env"))) throw new Error(`${dir} already holds a BoDash project or instance.`)
+  const cwd = path.resolve(f.cwd)
+  const legacy = path.join(os.homedir(), ".bodash")
+  if (existsSync(path.join(legacy, COMPOSE_FILE)) && !existsSync(path.join(legacy, PROJECT_MANIFEST)))
+    f.log(`! ${legacy} holds an instance made by \`bodash init\`, which is no longer supported (the new project is a separate instance). Remove it when you no longer need it: cd ${legacy} && docker compose down -v`)
+
+  // Before anything is written: a half-made project would refuse the next attempt.
+  if (!f.dryRun) requireDocker()
+  const repo = gitTopLevel(cwd)
+  const dir = await chooseDir(f, cwd, repo)
+  if (existsSync(path.join(dir, PROJECT_MANIFEST)) || existsSync(path.join(dir, ".env"))) throw new Error(`${dir} already holds a BoDash project or instance.`)
+  const namespace = await chooseNamespace(f, namespaceArg ?? f.namespace)
 
   // Never the port of `bodash dev`, which this project starts next to it.
   const port = await pickPort(f, [DEFAULT_DEV_PORT])
   const url = (f.url ?? publicUrl(port)).replace(/\/$/, "")
   const telemetry = await askTelemetry(f)
 
+  const skeleton = projectSkeleton(namespace, { sdkVersion: SDK_VERSION, cliVersion: CLI_VERSION, port })
+  if (existsSync(dir)) {
+    const taken = clashes(dir, Object.keys(skeleton))
+    if (taken.length) throw new Error(`${dir} already has ${taken.join(", ")}: pick an empty directory (or --dir).`)
+  }
   mkdirSync(dir, { recursive: true })
-  for (const [file, text] of Object.entries(projectSkeleton(namespace, { sdkVersion: SDK_VERSION, cliVersion: CLI_VERSION, port }))) writeFileSync(path.join(dir, file), text)
+  for (const [file, text] of Object.entries(skeleton)) writeFileSync(path.join(dir, file), text)
   // Created here (not by Docker, which would make them root's): the bundle the instance mounts, the dev instance's.
   for (const d of ["connectors", SANDBOX_DIR, EXT_OUT, DEV_EXT_OUT, DEV_DATA]) mkdirSync(path.join(dir, d), { recursive: true })
   for (const d of ["connectors", SANDBOX_DIR]) writeFileSync(path.join(dir, d, ".gitkeep"), "")
   const secrets = generateSecrets()
-  writeFileSync(path.join(dir, ".env"), renderEnv({ url, version: imageTag(CLI_VERSION), telemetry }, secrets), { mode: 0o600 })
-  chmodSync(path.join(dir, ".env"), 0o600)
-  f.log(`✓ BoDash project "${namespace}" in ${dir}`)
-  if (!existsSync(path.join(dir, ".git")) && spawnSync("git", ["init", "-q"], { cwd: dir }).status === 0) f.log("✓ git init")
+  const envPath = path.join(dir, ".env")
+  writeFileSync(envPath, renderEnv({ url, version: imageTag(CLI_VERSION), telemetry, namespace }, secrets), { mode: 0o600 })
+  chmodSync(envPath, 0o600)
+  f.log(`✓ BoDash project in ${dir} (namespace "${namespace}": your connectors will be ${namespace}.<name>)`)
+  // Its own repository, unless it sits inside one already.
+  if (!gitTopLevel(dir) && spawnSync("git", ["init", "-q"], { cwd: dir }).status === 0) f.log("✓ git init")
 
   if (f.dryRun) {
     f.log("(dry run: not installing or starting anything)")
@@ -253,38 +366,100 @@ export async function newProject(f: InstallFlags, namespaceArg: string | undefin
   }
   f.log("→ installing @bodash-app/sdk…")
   run("npm", ["install", "--no-audit", "--no-fund"], dir, "npm install")
-  requireDocker()
-  f.log("→ starting the instance (the first start pulls the images)…")
+  f.log("→ starting BoDash (the first start pulls the images)…")
   docker(dir, ["up", "-d"])
   const local = `http://127.0.0.1:${port}`
   await waitHealthy(local, dir)
   const out = docker(dir, ["exec", "-T", "app", "bodash", "token", "create", `${os.hostname()}-${namespace}`], { capture: true })
   const token = out.split("\n").map((l) => l.trim()).filter(Boolean).pop()!
-  const envPath = path.join(dir, ".env")
   writeFileSync(envPath, setEnvVar(readFileSync(envPath, "utf8"), "BODASH_TOKEN", token), { mode: 0o600 })
+  // This computer's CLI is signed in (as `bodash login` would), with the project's dir: `bodash mcp` and the
+  // project commands find it from any repository.
+  const config = writeConfig(withLogin(readConfig(f.log), local, token, { makeDefault: true, dir }))
 
   const link = await loginUrl(url, secrets.authSecret)
   f.log(`
 BoDash is running at ${url}
-  Opening a sign-in link (valid 10 minutes, once; \`npx bodash open\` makes a new one):
+  Opening a sign-in link (valid 10 minutes, once; \`npx @bodash-app/cli open\` makes a new one, from anywhere):
     ${link}
   Admin password, for later (also in ${envPath}):
     ${secrets.adminPassword}
+  This computer's API token: ${config} (readable by you only; revoke it any time under API tokens).
 
-Next, in ${dir}:
-  claude                      the MCP server is in .mcp.json (it reads the token from .env, which stays out of git)
-                              → get_prompt('build-connector', { id: '${namespace}.<name>' }) writes a connector
-  npx bodash dev              a second instance on http://127.0.0.1:${DEFAULT_DEV_PORT} that reloads your connectors
-  npx bodash deploy           tests, bundle, restart this instance — no image to build
+Back up ${envPath} separately from the database (\`npx @bodash-app/cli backup\`): the dump cannot be read without its key.
+`)
+  openBrowser(link)
+  await followUps(f, dir, local, token, repo && repo !== dir ? repo : undefined)
+  f.log(`
+Your own connectors, in ${dir}:
+  BoDash offers \`/mcp__bodash__build-connector ${namespace}.<name>\` for each one a scan proposes
+  npx bodash dev       a second instance on http://127.0.0.1:${DEFAULT_DEV_PORT} that reloads your connectors
+  npx bodash deploy    tests, bundle, restart this instance — no image to build`)
+}
 
-Back up .env separately from the database (\`npx bodash backup\`).`)
+/**
+ * After `new`: connect Claude Code (user scope, no secret: `bodash mcp` reads the saved login) and scan the
+ * repository `new` was run in, so the browser that just opened shows it live. Asked first on a terminal.
+ */
+async function followUps(f: InstallFlags, dir: string, local: string, token: string, repo: string | undefined) {
+  const hasClaude = has("claude", ["--version"])
+  const plan = newFollowUps({
+    interactive: !!process.stdin.isTTY,
+    yes: !!f.yes,
+    noMcp: !!f.noMcp,
+    noScan: !!f.noScan,
+    hasClaude,
+    mcpExists: hasClaude && has("claude", ["mcp", "get", "bodash"]),
+    repo,
+  })
+  const command = mcpAddCommand({ url: local, cliVersion: CLI_VERSION })
+
+  if (plan.mcp === "exists") f.log(`Claude Code already has a server named "bodash"; left as it is. To point it here:\n  claude mcp remove -s user bodash && ${command}`)
+  else if (plan.mcp === "print") f.log(`Connect Claude Code, for every repository:\n  ${command}`)
+  else if (plan.mcp === "add" || (await confirm(f, "Connect Claude Code to this BoDash, in every repository?"))) {
+    const pkg = CLI_VERSION === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${CLI_VERSION}`
+    const ok = has("claude", ["mcp", "add", "-s", "user", "bodash", "-e", `BODASH_URL=${local}`, "--", "npx", "-y", pkg, "mcp"])
+    f.log(ok ? "✓ Claude Code connected (user scope: every repository)" : `! could not register the MCP server; run it yourself:\n  ${command}`)
+  } else f.log(`Later, to connect Claude Code:\n  ${command}`)
+
+  const later = `In each repository you want on the dashboard, ask Claude Code: “Scan this repo for BoDash”.`
+  if (plan.scan === "skip") return f.log(`\n${later}`)
+  if (plan.scan === "ask" && !(await confirm(f, `Scan ${repo} now? Claude Code reads it (read-only) and BoDash shows the progress; a few minutes.`))) return f.log(`\n${later}`)
+  const portal = createPortalClient(local, { token })
+  try {
+    await runScan({ dir: repo!, portal, token, claudeBin: "claude", progress: true, log: f.log })
+  } catch (e) {
+    f.log(`! the scan did not finish: ${(e as Error).message}\n  Try again with \`npx @bodash-app/cli scan ${repo}\`, or ask Claude Code “Scan this repo for BoDash”.`)
+  }
+  f.log(`\n${later}`)
+}
+
+// ---- open / backup / restore -------------------------------------------------------------------
+
+/** `bodash open`: a fresh sign-in link to the project's instance (the one `new` opened lasts 10 minutes). */
+export async function open(f: InstallFlags) {
+  const p = requireProject(f)
+  requireInstance(p.dir)
+  const env = envOf(p.dir)
+  const url = env.BODASH_URL || publicUrl(portOf(p.dir))
+  if (!env.BODASH_AUTH_SECRET) {
+    f.log(url)
+    openBrowser(url)
+    return
+  }
+  const link = await loginUrl(url, env.BODASH_AUTH_SECRET)
+  f.log(`Sign-in link (valid 10 minutes, once):\n  ${link}`)
   openBrowser(link)
 }
+
+export const backupProject = (f: InstallFlags) => void backup(f, requireProject(f).dir)
+export const restoreProject = (f: InstallFlags, file: string | undefined) => restore(f, requireProject(f).dir, file)
 
 // ---- deploy ---------------------------------------------------------------------------------
 
 export async function deploy(f: InstallFlags) {
   const p = requireProject(f)
+  ensureInstalled(p, f.log)
   if (!f.skipTests && existsSync(path.join(p.dir, "package.json"))) {
     const scripts = (JSON.parse(readFileSync(path.join(p.dir, "package.json"), "utf8")) as { scripts?: Record<string, string> }).scripts
     if (scripts?.test) {
@@ -322,6 +497,7 @@ export async function deploy(f: InstallFlags) {
 
 export async function dev(f: InstallFlags) {
   const p = requireProject(f)
+  ensureInstalled(p, f.log)
   requireDocker()
   const port = Number(f.port ?? DEFAULT_DEV_PORT)
   for (const d of [DEV_EXT_OUT, DEV_DATA]) mkdirSync(path.join(p.dir, d), { recursive: true })
@@ -427,7 +603,7 @@ export async function upgradeProject(f: InstallFlags, p: Project) {
     f.log(`(dry run) would back up, set BODASH_VERSION=${target}, restart and deploy`)
     return
   }
-  const saved = backup({ ...f, dir: p.dir })
+  const saved = backup(f, p.dir)
   writeFileSync(envPath, setEnvVar(before, "BODASH_VERSION", target), { mode: 0o600 })
   docker(p.dir, ["up", "-d"])
   await deploy({ ...f, dir: p.dir, skipTests: true })

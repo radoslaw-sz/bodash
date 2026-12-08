@@ -8,8 +8,9 @@ import type { PromptDefinition } from "./index"
  * the id (the `Registry` naming rule):
  * - `render` → built in: a package in packages/connectors (a pull request to bodash);
  * - `acme.render` → the user's own: connectors/render.ts in their BoDash project
- *   (`bodash new acme`), written against @bodash-app/sdk from npm and loaded by
- *   their instance at start-up after `bodash deploy` (docs/DEPLOY.md › Extensions).
+ *   (the folder `bodash new` made; the MCP server names it when it is elsewhere),
+ *   written against @bodash-app/sdk from npm and loaded by their instance at
+ *   start-up after `bodash deploy` (docs/DEPLOY.md › Extensions).
  *   A bodash checkout's extensions/acme still works (a short note says how).
  * The Portal's part is deterministic: the connector contract (`connector.ts`),
  * `ctx.http` (cache, budget, SSRF guard), the `describeConnectorSources` test
@@ -38,7 +39,7 @@ interface Layout {
 function builtIn(id: string): Layout {
   const pkg = `packages/connectors/${id}`
   return {
-    where: `You must be in a bodash checkout (it contains \`packages/connectors/\`). If not, stop and tell the user to run this from one.`,
+    where: `You must be in a bodash checkout (it contains \`packages/connectors/\`). If not, stop: tell the user this id builds a connector into BoDash itself (a pull request, from a checkout), and that their own connector, in their BoDash project, takes their namespace: \`get_prompt('build-connector', { id: '<namespace>.${id}' })\` (BoDash shows it on the proposed integration).`,
     intro: `Mode: **built-in connector** — a package in the bodash repository, shipped to everyone (a pull request). For the user's own connector, kept out of BoDash's code, use an id with their namespace instead: \`get_prompt('build-connector', { id: '<namespace>.${id}' })\`.`,
     readFirst: `- \`packages/connectors/vercel\` — the reference: \`package.json\`, \`tsconfig.json\`, \`src/index.ts\` (manifest, templates, bind, fetch), \`src/live.ts\` (paging inside a range), \`src/mock.ts\`, \`src/live.test.ts\`, \`src/network.test.ts\`.
 - \`packages/connectors/github/src\` — \`enrich\` (per-item requests) and \`ctx.order\`.
@@ -54,7 +55,7 @@ function builtIn(id: string): Layout {
 /** The user's own connector, in their BoDash project (`bodash new <namespace>`): no BoDash code, no image build. */
 function project(namespace: string, name: string): Layout {
   return {
-    where: `You must be in the user's **BoDash project**: \`bodash.ext.json\` with \`"namespace": "${namespace}"\` in the current directory (\`AGENTS.md\` there says the same). If there is none, stop and tell the user to make one: \`npx @bodash-app/cli new ${namespace}\`. (In a bodash checkout instead: the same files go in \`extensions/${namespace}/\` — a pnpm workspace package with \`"@bodash-app/sdk": "workspace:*"\`, run with \`BODASH_EXTENSIONS_DIR=extensions/${namespace} pnpm dev:app\`, built into an image as docs/DEPLOY.md › Extensions says — and the steps below otherwise hold.)`,
+    where: `Work in the user's **BoDash project** for the namespace \`${namespace}\`: the folder \`npx @bodash-app/cli new\` made, with \`bodash.ext.json\` saying \`"namespace": "${namespace}"\` (\`AGENTS.md\` there says the same). It is the current directory when that file is here; else the BoDash MCP server names it at the end of this prompt (it may not be the current directory — work there). If neither, ask the user where it is; with none, they make one with \`npx @bodash-app/cli new --namespace ${namespace}\`. (In a bodash checkout instead: the same files go in \`extensions/${namespace}/\` — a pnpm workspace package with \`"@bodash-app/sdk": "workspace:*"\`, run with \`BODASH_EXTENSIONS_DIR=extensions/${namespace} pnpm dev:app\`, built into an image as docs/DEPLOY.md › Extensions says — and the steps below otherwise hold.)`,
     intro: `Mode: **extension** — the user's own connector \`${namespace}.${name}\` in their BoDash project. It uses \`@bodash-app/sdk\` from npm (installed by \`bodash new\`); \`bodash deploy\` bundles it and their instance loads it at start-up — no image to build, BoDash's own code is not here and is not changed.`,
     readFirst: `- \`node_modules/@bodash-app/sdk/dist/index.d.ts\` — the contract: \`FetchContext\` (\`http\`, \`hint\`, \`range\`, \`order\`), \`FetchResult\`, \`ConnectorManifest\` and the entity types.
 - The reference connector, read from the public repository: ${REPO}/packages/connectors/vercel/src (\`index.ts\` manifest, templates, bind, fetch; \`live.ts\` paging inside a range; \`mock.ts\`; \`live.test.ts\`), and \`packages/connectors/github/src\` for \`enrich\` and \`ctx.order\`.

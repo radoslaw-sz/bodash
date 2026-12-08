@@ -4,7 +4,7 @@ export const comparisonColumns = ["BoDash", "Backstage", "Port / Cortex / OpsLev
 export const comparisonRows: { label: string; cells: [string, string, string, string] }[] = [
   { label: "Hosting", cells: ["Self-hosted (Docker + Postgres)", "Self-hosted", "SaaS (some self-hosted options)", "Self-hosted or Grafana Cloud"] },
   { label: "Who configures it", cells: ["Your coding agent, in conversation", "A platform team: YAML catalog, plugins, React", "Admins in a UI: blueprints, scorecards", "Dashboard authors: queries and panels"] },
-  { label: "Setup", cells: ["npx @bodash-app/cli init, one container", "Scaffold an app, wire plugins, build and deploy", "Sign up, install integrations", "Install, add data sources"] },
+  { label: "Setup", cells: ["npx @bodash-app/cli new, one container", "Scaffold an app, wire plugins, build and deploy", "Sign up, install integrations", "Install, add data sources"] },
   { label: "A new view", cells: ["One sentence to the agent", "Write or install a plugin", "Configure a blueprint or widget", "Build a panel and query"] },
   { label: "Data", cells: ["Live provider APIs, read-only", "Software catalog + plugins", "Synced catalog entities", "Metrics, logs, SQL data sources"] },
   { label: "When nothing fits", cells: ["Agent writes a sandboxed block; good ones get promoted", "Write a plugin", "Limited to what the product offers", "Panel plugins"] },

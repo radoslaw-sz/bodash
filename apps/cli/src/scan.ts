@@ -80,7 +80,7 @@ async function warnWithoutProgress(o: ScanOptions, repoId: string | undefined, s
 }
 
 /**
- * Headless discovery (\`bodash scan\`, and \`bodash init\` in a repository): BoDash's scan prompt + ScanResult schema →
+ * Headless discovery (\`bodash scan\`, and \`bodash new\` run in a repository): BoDash's scan prompt + ScanResult schema →
  * \`claude -p\` with read-only tools (and the progress tool, so the browser shows the scan live) → POST /api/scan.
  * Returns whether BoDash took the result.
  */

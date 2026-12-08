@@ -8,6 +8,7 @@ import { RepoSources } from "@/components/repo-identity"
 import { DismissButton, HiddenSuggestions } from "@/components/dismiss-button"
 import { ConnectorStatusBadge } from "@/components/status-badge"
 import { getBrowseCatalog, type BrowseIntegration } from "@/lib/browse"
+import { ownConnectorId, projectNamespace } from "@/lib/namespace"
 
 export type CatalogMode = "relevant" | "all"
 
@@ -26,7 +27,7 @@ function IntegrationAction({ i }: { i: BrowseIntegration }) {
   if (i.proposal)
     return (
       <Button asChild size="sm">
-        <Link href={`/prompts/build-connector?id=${encodeURIComponent(i.id)}`}>
+        <Link href={`/prompts/build-connector?id=${encodeURIComponent(ownConnectorId(i.id))}`}>
           <Hammer data-icon="inline-start" /> Build connector
         </Link>
       </Button>
@@ -118,7 +119,7 @@ export async function IntegrationsCatalog({ mode }: { mode: CatalogMode }) {
             <Section mode={mode} title="Connected" hint="Credentials saved." items={[...matched, ...others].filter((i) => i.status === "connected")} />
             <Section mode={mode} title="Available" hint="Ready to connect — enter credentials and it serves every repository." items={[...matched, ...others].filter((i) => i.status !== "connected" && i.connector)} />
             <Section mode={mode} title="Proposed by scans" hint="Found in your repositories, but BoDash has no connector yet — your AI agent can build it." items={matched.filter((i) => !i.connector)} />
-            <BuildAnyConnector />
+            <BuildAnyConnector defaultNamespace={projectNamespace()} />
           </>
         ) : (
           <>

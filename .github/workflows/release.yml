@@ -15,7 +15,7 @@ env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/bodash
 
 jobs:
-  # `bodash init` picks the image tag from the CLI's own version: the tag, the CLI and the Portal must agree.
+  # `bodash new` picks the image tag from the CLI's own version: the tag, the CLI and the Portal must agree.
   versions:
     runs-on: ubuntu-24.04
     steps:

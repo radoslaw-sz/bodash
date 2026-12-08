@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto"
 import { mcpAddCommand as mcpAdd } from "@bodash/core"
 
 /**
- * The files `bodash init` writes and the edits `upgrade` makes — pure
+ * The instance's secrets and `.env`, the edits `upgrade` makes and the choices `new` makes — pure
  * functions, so they are tested without Docker.
  */
 
@@ -29,53 +29,22 @@ export interface EnvOptions {
   url: string
   version: string
   telemetry: boolean
+  /** The project's namespace: BoDash offers `build-connector <namespace>.<id>` for a proposed connector. */
+  namespace?: string
 }
 
 export function renderEnv(o: EnvOptions, s: Secrets): string {
-  return `# Written by \`bodash init\`. Back this file up SEPARATELY from the database dump:
+  return `# Written by \`bodash new\`. Back this file up SEPARATELY from the database dump:
 # the dump without the key cannot be read, the key with the dump is everything an attacker needs.
 BODASH_VERSION=${o.version}
 BODASH_URL=${o.url}
-PG_PASSWORD=${s.pgPassword}
+${o.namespace ? `BODASH_NAMESPACE=${o.namespace}\n` : ""}PG_PASSWORD=${s.pgPassword}
 BODASH_ADMIN_PASSWORD=${s.adminPassword}
 BODASH_AUTH_SECRET=${s.authSecret}
 BODASH_ENCRYPTION_KEY=${s.encryptionKey}
 # While rotating the key: the previous one(s), comma separated (docs/DEPLOY.md).
 # BODASH_ENCRYPTION_KEYS_OLD=
 BODASH_TELEMETRY=${o.telemetry ? "1" : "0"}
-`
-}
-
-export function renderCompose(port: number): string {
-  return `# Written by \`bodash init\`. The port is published on loopback only: put a TLS
-# reverse proxy in front before you change that.
-services:
-  app:
-    image: ghcr.io/\${BODASH_IMAGE_ORG:-${DEFAULT_IMAGE_ORG}}/bodash:\${BODASH_VERSION:-latest}
-    restart: unless-stopped
-    env_file: .env
-    environment:
-      BODASH_DATABASE_URL: postgres://bodash:\${PG_PASSWORD}@db:5432/bodash
-    ports: ["127.0.0.1:${port}:3000"]
-    depends_on:
-      db: { condition: service_healthy }
-
-  db:
-    image: postgres:16
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: bodash
-      POSTGRES_PASSWORD: \${PG_PASSWORD}
-      POSTGRES_DB: bodash
-    volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U bodash"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-volumes:
-  pgdata: {}
 `
 }
 
@@ -95,22 +64,6 @@ export function setEnvVar(text: string, key: string, value: string): string {
   return re.test(text) ? text.replace(re, `${key}=${value}`) : `${text.replace(/\n?$/, "\n")}${key}=${value}\n`
 }
 
-/**
- * The organization of an image the user built themselves (BODASH_IMAGE_ORG other than BoDash's), e.g. one
- * with their own connectors (docs/DEPLOY.md › Extensions) — undefined for the official image. `upgrade` must
- * not move such an instance to the official image: that would drop their extension without a word.
- */
-export function customImageOrg(env: Record<string, string>): string | undefined {
-  const org = env.BODASH_IMAGE_ORG?.trim()
-  return org && org !== DEFAULT_IMAGE_ORG ? org : undefined
-}
-
-/** The instance directory's .gitignore: its secrets and backups never go into git, wherever it lives. */
-export const renderInstanceGitignore = () => `# Written by \`bodash init\`: secrets and backups stay out of git.
-.env
-backups/
-`
-
 export const publicUrl = (port: number) => `http://localhost:${port}`
 
 /** Without a token: \`bodash mcp\` reads it from the CLI's configuration (\`bodash login\`), so none sits in ~/.claude.json. */
@@ -118,7 +71,7 @@ export function mcpAddCommand(o: { url: string; token?: string; cliVersion: stri
   return mcpAdd({ url: o.url, token: o.token, pkg: o.cliVersion === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${o.cliVersion}` })
 }
 
-/** What the daily anonymous ping contains, in words — shown by `init` before it asks (docs/TELEMETRY.md). */
+/** What the daily anonymous ping contains, in words — shown by `new` before it asks (docs/TELEMETRY.md). */
 export const TELEMETRY_SUMMARY = [
   "a random instance id (not derived from anything about you)",
   "the BoDash version",
@@ -126,7 +79,29 @@ export const TELEMETRY_SUMMARY = [
   "nothing else: no names, URLs, repository names, credentials or IP addresses are stored",
 ]
 
-/** What `init` does after the instance is up (`initFollowUps`). */
+/**
+ * The anonymous ping: an explicit flag wins; DO_NOT_TRACK turns it off; on a terminal the question defaults
+ * to yes; without one (CI, scripts) or with --yes nobody sees the question, so it stays off.
+ */
+export function telemetryChoice(i: { telemetry?: boolean; noTelemetry?: boolean; doNotTrack?: string; interactive: boolean; yes?: boolean }): boolean | "ask" {
+  if (i.telemetry) return true
+  if (i.noTelemetry) return false
+  if (i.doNotTrack && !/^(0|false)$/i.test(i.doNotTrack.trim())) return false
+  if (!i.interactive || i.yes) return false
+  return "ask"
+}
+
+/**
+ * Where `new` puts the project by default: the current directory only when it is empty and not inside a git
+ * work tree (no nested repository in someone's app or monorepo), else ~/bodash — with the reason.
+ */
+export function defaultLocation(i: { empty: boolean; repo?: string }): { where: "here" | "home"; why?: string } {
+  if (i.repo) return { where: "home", why: `this directory is inside the git repository ${i.repo}` }
+  if (!i.empty) return { where: "home", why: "this directory is not empty" }
+  return { where: "here" }
+}
+
+/** What `new` does after the instance is up (`newFollowUps`). */
 export interface FollowUpInput {
   /** A terminal to ask on. */
   interactive: boolean
@@ -138,7 +113,7 @@ export interface FollowUpInput {
   hasClaude: boolean
   /** Claude Code already has a server named bodash (left alone: it may point at another instance). */
   mcpExists: boolean
-  /** The git repository `init` was run in, if any (not the instance's own directory). */
+  /** The git repository `new` was run in, if any (not the project itself). */
   repo?: string
 }
 
@@ -148,7 +123,7 @@ export interface FollowUps {
 }
 
 /** Connect Claude Code and scan the repository by itself, asking first on a terminal; without one only with --yes. */
-export function initFollowUps(i: FollowUpInput): FollowUps {
+export function newFollowUps(i: FollowUpInput): FollowUps {
   const auto = i.yes ? "yes" : i.interactive ? "ask" : "no"
   const mcp = i.noMcp || !i.hasClaude ? "print" : i.mcpExists ? "exists" : auto === "yes" ? "add" : auto === "ask" ? "ask" : "print"
   const scan = i.noScan || !i.hasClaude || !i.repo ? "skip" : auto === "yes" ? "run" : auto === "ask" ? "ask" : "skip"

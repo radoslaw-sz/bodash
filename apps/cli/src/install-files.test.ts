@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
-import { customImageOrg, initFollowUps, DEFAULT_IMAGE_ORG, generateSecrets, imageTag, mcpAddCommand, parseEnv, renderCompose, renderEnv, renderInstanceGitignore, setEnvVar } from "./install-files"
+import { defaultLocation, generateSecrets, imageTag, mcpAddCommand, newFollowUps, parseEnv, renderEnv, setEnvVar, telemetryChoice } from "./install-files"
 
-describe("init files", () => {
+describe("instance files", () => {
   it("generates distinct, long secrets", () => {
     const a = generateSecrets()
     const b = generateSecrets()
@@ -16,17 +16,32 @@ describe("init files", () => {
     const env = parseEnv(renderEnv({ url: "https://bodash.example.com", version: "1.2.3", telemetry: true }, s))
     expect(env).toMatchObject({ BODASH_VERSION: "1.2.3", BODASH_URL: "https://bodash.example.com", PG_PASSWORD: s.pgPassword, BODASH_ENCRYPTION_KEY: s.encryptionKey, BODASH_TELEMETRY: "1" })
     expect(parseEnv(renderEnv({ url: "x", version: "1", telemetry: false }, s)).BODASH_TELEMETRY).toBe("0")
+    expect(parseEnv(renderEnv({ url: "x", version: "1", telemetry: false, namespace: "calm-otter" }, s)).BODASH_NAMESPACE).toBe("calm-otter")
+    expect(renderEnv({ url: "x", version: "1", telemetry: false }, s)).not.toContain("BODASH_NAMESPACE")
   })
+})
 
-  it("keep the instance's secrets and backups out of git", () => {
-    const lines = renderInstanceGitignore().split("\n")
-    expect(lines).toContain(".env")
-    expect(lines).toContain("backups/")
+describe("telemetry choice", () => {
+  const tty = { interactive: true }
+  it("asks on a terminal (default yes), is off where nobody sees the question", () => {
+    expect(telemetryChoice(tty)).toBe("ask")
+    expect(telemetryChoice({ interactive: false })).toBe(false)
+    expect(telemetryChoice({ ...tty, yes: true })).toBe(false)
   })
+  it("flags win; DO_NOT_TRACK turns it off", () => {
+    expect(telemetryChoice({ interactive: false, telemetry: true })).toBe(true)
+    expect(telemetryChoice({ ...tty, noTelemetry: true })).toBe(false)
+    expect(telemetryChoice({ ...tty, doNotTrack: "1" })).toBe(false)
+    expect(telemetryChoice({ ...tty, doNotTrack: "0" })).toBe("ask")
+    expect(telemetryChoice({ ...tty, doNotTrack: "1", telemetry: true })).toBe(true)
+  })
+})
 
-  it("publish the port on loopback only", () => {
-    expect(renderCompose(3100)).toContain('"127.0.0.1:3100:3000"')
-    expect(renderCompose(3000)).not.toContain("0.0.0.0")
+describe("project location", () => {
+  it("here only when the directory is empty and outside any git repository", () => {
+    expect(defaultLocation({ empty: true })).toEqual({ where: "here" })
+    expect(defaultLocation({ empty: false }).where).toBe("home")
+    expect(defaultLocation({ empty: true, repo: "/work/app" })).toEqual({ where: "home", why: expect.stringContaining("/work/app") })
   })
 })
 
@@ -35,12 +50,6 @@ describe("upgrade edits", () => {
     const before = "# keep me\nBODASH_VERSION=1.0.0\nPG_PASSWORD=x=y/z\n"
     expect(setEnvVar(before, "BODASH_VERSION", "1.1.0")).toBe("# keep me\nBODASH_VERSION=1.1.0\nPG_PASSWORD=x=y/z\n")
     expect(setEnvVar("A=1", "B", "2")).toBe("A=1\nB=2\n")
-  })
-  it("tells your own image from the official one", () => {
-    expect(customImageOrg({})).toBeUndefined()
-    expect(customImageOrg({ BODASH_IMAGE_ORG: "" })).toBeUndefined()
-    expect(customImageOrg({ BODASH_IMAGE_ORG: DEFAULT_IMAGE_ORG })).toBeUndefined()
-    expect(customImageOrg({ BODASH_IMAGE_ORG: " acme " })).toBe("acme")
   })
   it("maps a checkout version to latest", () => {
     expect(imageTag("dev")).toBe("latest")
@@ -57,19 +66,19 @@ describe("mcp command", () => {
   })
 })
 
-describe("after init", () => {
+describe("after new", () => {
   const base = { interactive: true, yes: false, noMcp: false, noScan: false, hasClaude: true, mcpExists: false, repo: "/work/app" }
   it("asks on a terminal, does it with --yes, only prints without either", () => {
-    expect(initFollowUps(base)).toEqual({ mcp: "ask", scan: "ask" })
-    expect(initFollowUps({ ...base, yes: true })).toEqual({ mcp: "add", scan: "run" })
-    expect(initFollowUps({ ...base, interactive: false })).toEqual({ mcp: "print", scan: "skip" })
+    expect(newFollowUps(base)).toEqual({ mcp: "ask", scan: "ask" })
+    expect(newFollowUps({ ...base, yes: true })).toEqual({ mcp: "add", scan: "run" })
+    expect(newFollowUps({ ...base, interactive: false })).toEqual({ mcp: "print", scan: "skip" })
   })
   it("leaves an existing bodash server alone and scans only a repository", () => {
-    expect(initFollowUps({ ...base, mcpExists: true, yes: true })).toEqual({ mcp: "exists", scan: "run" })
-    expect(initFollowUps({ ...base, repo: undefined }).scan).toBe("skip")
+    expect(newFollowUps({ ...base, mcpExists: true, yes: true })).toEqual({ mcp: "exists", scan: "run" })
+    expect(newFollowUps({ ...base, repo: undefined }).scan).toBe("skip")
   })
   it("does nothing with Claude Code when it is missing or told not to", () => {
-    expect(initFollowUps({ ...base, hasClaude: false, yes: true })).toEqual({ mcp: "print", scan: "skip" })
-    expect(initFollowUps({ ...base, noMcp: true, noScan: true, yes: true })).toEqual({ mcp: "print", scan: "skip" })
+    expect(newFollowUps({ ...base, hasClaude: false, yes: true })).toEqual({ mcp: "print", scan: "skip" })
+    expect(newFollowUps({ ...base, noMcp: true, noScan: true, yes: true })).toEqual({ mcp: "print", scan: "skip" })
   })
 })

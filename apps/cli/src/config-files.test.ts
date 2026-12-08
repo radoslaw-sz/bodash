@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { configPath, emptyConfig, normalizeUrl, parseConfig, resolveConnection, withLogin, withoutLogin } from "./config-files"
+import { configPath, emptyConfig, normalizeUrl, parseConfig, resolveConnection, savedProjectDir, withLogin, withoutLogin } from "./config-files"
 
 describe("CLI config", () => {
   it("lives in XDG_CONFIG_HOME, else ~/.config", () => {
@@ -35,5 +35,16 @@ describe("CLI config", () => {
     expect(resolveConnection({ url: "https://other.example.com" }, cfg)).toEqual({ url: "https://other.example.com" })
     expect(resolveConnection({ url: "http://127.0.0.1:3000", token: "bdsh_env" }, cfg)).toEqual({ url: "http://127.0.0.1:3000", token: "bdsh_env" })
     expect(resolveConnection({}, undefined)).toEqual({})
+  })
+
+  it("remembers the project dir of an instance across logins", () => {
+    let cfg = withLogin(emptyConfig(), "http://127.0.0.1:3000", "bdsh_a", { dir: "/home/me/bodash" })
+    expect(savedProjectDir(cfg)).toBe("/home/me/bodash")
+    expect(parseConfig(JSON.stringify(cfg))).toEqual(cfg)
+    // `bodash login` again (a new token) keeps it.
+    cfg = withLogin(cfg, "http://localhost:3000", "bdsh_b")
+    expect(savedProjectDir(cfg, "http://localhost:3000")).toBe("/home/me/bodash")
+    expect(savedProjectDir(cfg, "https://other.example.com")).toBeUndefined()
+    expect(savedProjectDir(undefined)).toBeUndefined()
   })
 })

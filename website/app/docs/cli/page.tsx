@@ -9,23 +9,26 @@ export default function Cli() {
     <>
       <PageTitle eyebrow="Docs">CLI reference</PageTitle>
       <P>
-        The npm package <C>@bodash-app/cli</C> (command <C>bodash</C>) installs and runs an instance, and is the MCP server for
+        The npm package <C>@bodash-app/cli</C> (command <C>bodash</C>) makes and runs your BoDash project, and is the MCP server for
         Claude Code. Use <C>npx @bodash-app/cli@&lt;version&gt; …</C> to pick a version.
+      </P>
+      <P>
+        The project commands (open, dev, deploy, blocks pull, upgrade, backup, restore) work on --dir, else the current
+        directory, else the project new made on this computer; they say which first.
       </P>
       <Table
         head={["Command", "What it does"]}
         rows={[
-          [<C key="i">init [--dir D] [--port N] [--url URL] [--telemetry|--no-telemetry] [--no-mcp] [--no-scan] [--yes] [--dry-run]</C>, "Install an instance in ~/.bodash (BODASH_HOME or --dir to change it): compose file, .env with generated secrets, start on the first free port from 3000, sign this computer in, open a sign-in link. Then, asked first (--yes: without asking): connect Claude Code (claude mcp add -s user, no secret in it) and scan the repository it was run in."],
+          [<C key="n">new [namespace] [--namespace NS] [--dir D] [--port N] [--url URL] [--telemetry|--no-telemetry] [--no-mcp] [--no-scan] [--yes] [--dry-run]</C>, "Make a BoDash project and start it: asks where (this folder, or ~/bodash when this one is not empty or inside a git repository) and a namespace for your own connectors (random by default), writes the compose file, .env with generated secrets and room for connectors and sandbox blocks, starts on the first free port from 3000, signs this computer in, opens a sign-in link. Then, asked first (--yes: without asking): connect Claude Code (claude mcp add -s user, no secret in it) and scan the repository it was run in."],
           [<C key="l">login [url] [--token-stdin] [--no-default]</C>, "Sign this computer's CLI in to a BoDash: opens its /cli/authorize page, one click. The token goes to ~/.config/bodash/config.json (mode 600); bodash mcp, scan, prompt and discovery read it there. --token-stdin: paste a token from API tokens (no browser)."],
           [<C key="lo">logout [url]</C>, "Forget the saved login (revoke the token under API tokens)."],
-          [<C key="o">open</C>, "Open the instance in the browser, signed in: a one-time link valid for 10 minutes."],
-          [<C key="n">new &lt;namespace&gt; [--dir D] [--port N] [--yes] [--dry-run]</C>, "Your own project: a repository for your connectors and sandbox blocks, plus the instance that runs them."],
-          [<C key="d">dev [--port N]</C>, "In a project: a second instance on 127.0.0.1:3100 (no sign-in, own data) that reloads your connectors as you edit."],
-          [<C key="dp">deploy [--skip-tests] [--image TAG]</C>, "In a project: tests, bundle the connectors, restart the instance, report the extension; sync sandbox-blocks/. --image builds the official image plus the bundle instead."],
-          [<C key="bp">blocks pull</C>, "In a project: save the instance's sandbox blocks into sandbox-blocks/."],
-          [<C key="u">upgrade [--to VERSION] [--force]</C>, "Back up, set BODASH_VERSION (default: the CLI's version), pull, restart, wait for health. In a project it first checks that the image runs your connectors."],
+          [<C key="o">open</C>, "Open your BoDash in the browser, signed in: a one-time link valid for 10 minutes."],
+          [<C key="d">dev [--port N]</C>, "A second instance on 127.0.0.1:3100 (no sign-in, own data) that reloads your connectors as you edit."],
+          [<C key="dp">deploy [--skip-tests] [--image TAG]</C>, "Install (first time), tests, bundle the connectors, restart the instance, report the extension; sync sandbox-blocks/. --image builds the official image plus the bundle instead."],
+          [<C key="bp">blocks pull</C>, "Save the instance's sandbox blocks into sandbox-blocks/."],
+          [<C key="u">upgrade [--to VERSION] [--force]</C>, "Check that the image runs your connectors, back up, set BODASH_VERSION (default: the CLI's version), restart, deploy."],
           [<C key="b">backup</C>, "pg_dump and a copy of .env as two files in backups/. Store them apart."],
-          [<C key="r">restore &lt;file.sql&gt; --yes</C>, "Replace the data with a dump (use the .env saved with it)."],
+          [<C key="r">restore &lt;file.sql&gt; [--yes]</C>, "Replace the data with a dump (use the .env saved with it); asks first on a terminal."],
           [<C key="m">mcp</C>, "The MCP server for Claude Code (stdio, a thin client over the Portal API)."],
           [<C key="s">scan &lt;dir&gt;</C>, "Headless discovery via claude -p, read-only; submits the result."],
           [<C key="si">store import</C>, ".bodash/ (a checkout) → Postgres."],

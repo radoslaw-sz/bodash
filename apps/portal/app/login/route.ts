@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   const next = safeNext(params.get("next"))
   const ticket = params.get("ticket")
   if (ticket === null) return page(next)
-  // A one-time link from `bodash init` / `bodash open`: the redirect drops it from the address bar.
+  // A one-time link from `bodash new` / `bodash open`: the redirect drops it from the address bar.
   const limiter = getLoginLimiter()
   const key = clientKey(req.headers)
   const wait = await limiter.retryAfter(key)

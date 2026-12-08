@@ -12,6 +12,8 @@ export interface InstanceLogin {
   /** Absent when the instance runs without auth (`BODASH_AUTH=disabled`, `pnpm dev`). */
   token?: string
   savedAt: string
+  /** The BoDash project of this instance on this computer (`bodash new`): commands run from elsewhere use it. */
+  dir?: string
 }
 
 export interface CliConfig {
@@ -46,14 +48,20 @@ export function parseConfig(text: string): CliConfig {
   const instances: Record<string, InstanceLogin> = {}
   for (const [url, v] of Object.entries(raw.instances ?? {})) {
     if (!v || typeof v !== "object") continue
-    instances[url] = { ...(typeof v.token === "string" && v.token && { token: v.token }), savedAt: String(v.savedAt ?? "") }
+    instances[url] = {
+      ...(typeof v.token === "string" && v.token && { token: v.token }),
+      savedAt: String(v.savedAt ?? ""),
+      ...(typeof v.dir === "string" && v.dir && { dir: v.dir }),
+    }
   }
   return { ...(typeof raw.default === "string" && raw.default && { default: raw.default }), instances }
 }
 
-export function withLogin(cfg: CliConfig, url: string, token: string | undefined, o: { makeDefault?: boolean; now?: Date } = {}): CliConfig {
+/** A new login for `url`; the project dir it had stays unless `o.dir` replaces it (`bodash login` knows none). */
+export function withLogin(cfg: CliConfig, url: string, token: string | undefined, o: { makeDefault?: boolean; now?: Date; dir?: string } = {}): CliConfig {
   const key = normalizeUrl(url)
-  const instances = { ...cfg.instances, [key]: { ...(token && { token }), savedAt: (o.now ?? new Date()).toISOString() } }
+  const dir = o.dir ?? cfg.instances[key]?.dir
+  const instances = { ...cfg.instances, [key]: { ...(token && { token }), savedAt: (o.now ?? new Date()).toISOString(), ...(dir && { dir }) } }
   return { ...cfg, instances, ...((o.makeDefault ?? true) || !cfg.default ? { default: key } : {}) }
 }
 
@@ -88,4 +96,18 @@ export function resolveConnection(o: { url?: string; token?: string }, cfg: CliC
   const def = cfg?.default
   if (!def) return token ? { token } : {}
   return { url: def, ...((token ?? cfg.instances[def]?.token) && { token: token ?? cfg.instances[def]!.token }) }
+}
+
+/** The project dir saved for an instance (`url`), else for the default one. */
+export function savedProjectDir(cfg: CliConfig | undefined, url?: string): string | undefined {
+  if (!cfg) return undefined
+  let key = cfg.default
+  if (url) {
+    try {
+      key = normalizeUrl(url)
+    } catch {
+      return undefined
+    }
+  }
+  return key ? cfg.instances[key]?.dir : undefined
 }

@@ -10,6 +10,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { catalogSummary, createPortalClient, DashboardItemSchema, PortalError, RepoScopeSchema, PROMPTS, ScanProgressEventSchema, ScanResultSchema, type Catalog, type PortalResponse } from "@bodash/core"
 import { z } from "zod"
 import { buildContract, fetchContract } from "./contract"
+import { projectHint } from "./project-hint"
 
 const portal = createPortalClient(process.env.BODASH_URL, { token: process.env.BODASH_TOKEN })
 const PORTAL = portal.baseUrl
@@ -45,7 +46,7 @@ const server = new McpServer(
     instructions:
       `BoDash (${PORTAL}) is a developer dashboard configured by you. It never runs AI itself. ` +
       "Discovery/onboarding: get_prompt('scan-repo') → follow it, calling report_scan_progress after each step → submit_scan_result → request_credentials → get_prompt('suggest-views'). " +
-      "Connectors BoDash does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }): a plain id is built into BoDash (in the bodash repo), '<namespace>.<name>' is the user's own, in their BoDash project (npx @bodash-app/cli new <namespace>). " +
+      "Connectors BoDash does not have yet are 'proposed' (get_discovery); build one with get_prompt('build-connector', { id }): '<namespace>.<name>' is the user's own, in their BoDash project (the folder \`npx @bodash-app/cli new\` made; BoDash shows the namespace), a plain id is built into BoDash (a pull request, from a bodash checkout). " +
       "Each widget reads from its scope, a map of dimensions: source.scope.repo ('*' or ids from list_repositories; view.scope is the default per dimension) — views can mix repositories; once repositories are scanned, leave repo/project params out (BoDash fills them per repository); with none scanned, pass them in params. " +
       "To build a view from a user request: get_prompt('create-view') or list_catalog, then create_view / update_view. " +
       "What no catalog block can show (heatmaps, graphs, joins of sources): a sandbox block — get_prompt('build-sandbox-block') → save_sandbox_block → a widget with block 'sandbox'. " +
@@ -77,7 +78,7 @@ server.registerTool(
   },
   async ({ name, args }) => {
     try {
-      return text(await portal.prompt(name, args))
+      return text((await portal.prompt(name, args)) + (projectHint(name, args, process.env.BODASH_PROJECT_DIR) ?? ""))
     } catch (err) {
       return text((err as Error).message, true)
     }
@@ -341,7 +342,7 @@ for (const p of PROMPTS) {
   server.registerPrompt(p.name, { title: p.name, description: p.description, ...(p.args?.length && { argsSchema }) }, async (args: Record<string, string | undefined>) => {
     let promptText: string
     try {
-      promptText = await portal.prompt(p.name, args)
+      promptText = (await portal.prompt(p.name, args)) + (projectHint(p.name, args, process.env.BODASH_PROJECT_DIR) ?? "")
     } catch (err) {
       promptText = `BoDash error: ${err instanceof PortalError ? err.message : String(err)}`
     }

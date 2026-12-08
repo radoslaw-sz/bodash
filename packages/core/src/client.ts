@@ -37,7 +37,7 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: {
     try {
       res = await fetch(`${base}${path}`, { ...init, headers: { "content-type": "application/json", ...auth, ...init?.headers } })
     } catch {
-      throw new PortalError(`BoDash is not reachable at ${base}. Is it running? (\`docker compose up -d\` in ~/.bodash — or wherever \`bodash init\` put it —, or \`pnpm dev\` in the bodash repo)`, 0, null)
+      throw new PortalError(`BoDash is not reachable at ${base}. Is it running? (\`docker compose up -d\` in your BoDash project, or \`pnpm dev\` in the bodash repo)`, 0, null)
     }
     if (res.status === 401 && !res.redirected) {
       throw new PortalError(

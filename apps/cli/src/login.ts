@@ -6,7 +6,7 @@ import path from "node:path"
 import { createPortalClient, DEFAULT_PORTAL_URL, mcpAddCommand } from "@bodash/core"
 import { normalizeUrl, withLogin, withoutLogin } from "./config-files"
 import { readConfig, writeConfig } from "./config"
-import { instanceDir, openBrowser, type InstallFlags } from "./install"
+import { openBrowser, type InstallFlags } from "./install"
 import { parseEnv } from "./install-files"
 import { CLI_VERSION } from "./version"
 
@@ -25,13 +25,12 @@ export interface LoginFlags extends InstallFlags {
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000
 const cliPkg = () => (CLI_VERSION === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${CLI_VERSION}`)
 
-/** The instance to log in to: the argument, else the default one, else the instance `bodash init` made here. */
+/** The instance to log in to: the argument, else the default one, else the instance of the project here (--dir or the current directory). */
 function targetUrl(f: InstallFlags, arg: string | undefined): string {
   if (arg) return arg
   const def = readConfig(f.log).default
   if (def) return def
-  const dir = instanceDir(f)
-  const envFile = path.join(dir, ".env")
+  const envFile = path.join(path.resolve(f.cwd, f.dir ?? "."), ".env")
   if (existsSync(envFile)) {
     const url = parseEnv(readFileSync(envFile, "utf8")).BODASH_URL
     if (url) return url

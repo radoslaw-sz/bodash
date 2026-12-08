@@ -4,9 +4,9 @@ import { builtWithFits, sdkSatisfies } from "@bodash/core"
 import { DEFAULT_IMAGE_ORG } from "./install-files"
 
 /**
- * A BoDash project (`bodash new <namespace>`): the user's own repository with their connectors
- * (built against @bodash-app/sdk, loaded by the official image at start-up — no image build) and
- * their sandbox blocks in git, next to the instance that runs them. Pure functions: the files the
+ * A BoDash project (`bodash new`): the folder that runs the user's BoDash (docker-compose.yml + .env) and
+ * holds their own connectors (built against @bodash-app/sdk, loaded by the official image at start-up — no
+ * image build) and their sandbox blocks in git. Pure functions: the files the
  * CLI writes and the checks it makes, tested without Docker.
  */
 
@@ -22,10 +22,18 @@ export const SDK_LABEL = "org.bodash.sdk"
 
 const SEGMENT = /^[a-z0-9][a-z0-9-]*$/
 
-export function checkNamespace(ns: string | undefined): string {
-  if (!ns) throw new Error("usage: bodash new <namespace> — your organization's short name, e.g. `bodash new acme` (connectors become acme.<name>)")
+export function checkNamespace(ns: string): string {
   if (!SEGMENT.test(ns)) throw new Error(`"${ns}" is not a namespace: lowercase letters, digits and dashes, e.g. "acme"`)
   return ns
+}
+
+const ADJECTIVES = ["amber", "brave", "bright", "calm", "clever", "cosmic", "crisp", "eager", "fancy", "gentle", "glad", "golden", "happy", "humble", "jolly", "keen", "kind", "lively", "lucky", "mellow", "merry", "mighty", "nimble", "proud", "quick", "quiet", "rapid", "shiny", "silent", "solid", "sunny", "swift", "tidy", "vivid", "warm", "wise"]
+const NOUNS = ["badger", "beacon", "cedar", "comet", "coral", "falcon", "fern", "harbor", "heron", "lantern", "maple", "meadow", "otter", "panda", "pebble", "pine", "quartz", "raven", "river", "robin", "sparrow", "spruce", "summit", "thistle", "tiger", "walrus", "willow", "wren"]
+
+/** A readable default namespace when the user types none, e.g. `calm-otter` (two words, like GitHub's repository names). */
+export function randomNamespace(random: () => number = Math.random): string {
+  const pick = (list: string[]) => list[Math.floor(random() * list.length) % list.length]!
+  return `${pick(ADJECTIVES)}-${pick(NOUNS)}`
 }
 
 export interface Project {
@@ -144,19 +152,13 @@ volumes:
 `
 }
 
-/** No secret in it (it is committed): `bodash mcp` reads BODASH_URL / BODASH_TOKEN from the project's .env. */
-export function renderProjectMcp(cliVersion: string): string {
-  const pkg = cliVersion === "dev" ? "@bodash-app/cli" : `@bodash-app/cli@${cliVersion}`
-  return `${JSON.stringify({ mcpServers: { bodash: { command: "npx", args: ["-y", pkg, "mcp"] } } }, null, 2)}\n`
-}
-
 /** For the user's AI agent: what this repository is and the rules a connector keeps. */
 export function renderProjectAgents(namespace: string): string {
   return `# BoDash project \`${namespace}\`
 
-This repository holds **your own BoDash extension**: connectors under the namespace \`${namespace}\`,
-and sandbox blocks kept in git. The BoDash instance runs from the official image (docker-compose.yml)
-and loads the connectors at start-up — there is no image to build.
+This folder runs **your BoDash** (docker-compose.yml + .env, from the official image) and holds
+**your own extension**: connectors under the namespace \`${namespace}\`, and sandbox blocks kept in git.
+The instance loads the connectors at start-up — there is no image to build.
 
 ## Layout
 - \`bodash.ext.json\` — namespace and the SDK range.
@@ -170,18 +172,22 @@ and loads the connectors at start-up — there is no image to build.
   dependency that uses them: \`bodash deploy\` refuses such a bundle.
 - Ids carry the namespace: connectors \`${namespace}.<name>\`, dimensions \`${namespace}.<name>:<dim>\`, templates \`${namespace}-…\`.
 - Never put credentials in code or files: the user enters them in BoDash (Connections).
-- New connector: \`get_prompt('build-connector', { id: '${namespace}.<name>' })\` from the bodash MCP server.
+- New connector: \`get_prompt('build-connector', { id: '${namespace}.<name>' })\` from the bodash MCP server
+  (BoDash offers it for each connector a scan proposes).
 
 ## Commands
 - \`npm test\` — the connectors' tests (each has \`describeConnectorSources(import.meta.dirname)\`).
 - \`npx bodash dev\` — a second instance on http://127.0.0.1:${DEFAULT_DEV_PORT} that reloads the connectors as you edit.
-- \`npx bodash deploy\` — tests, bundle, restart the instance, report whether the extension is active.
+- \`npx bodash deploy\` — install (first time), tests, bundle, restart the instance, report whether the extension is active.
 - \`npx bodash blocks pull\` — save the instance's sandbox blocks into \`${SANDBOX_DIR}/\`.
 - \`npx bodash upgrade\` — move the instance to the BoDash version of the installed \`@bodash-app/cli\`.
 `
 }
 
-/** Every file `bodash new` writes into a new project (not .env, which holds secrets). */
+/**
+ * Every file `bodash new` writes into a new project (not .env, which holds secrets). No .mcp.json: `new`
+ * registers the MCP server for every repository (user scope), this one included.
+ */
 export function projectSkeleton(namespace: string, o: { sdkVersion: string; cliVersion: string; port: number }): Record<string, string> {
   return {
     [PROJECT_MANIFEST]: renderExtManifest(namespace, o.sdkVersion),
@@ -189,7 +195,6 @@ export function projectSkeleton(namespace: string, o: { sdkVersion: string; cliV
     "tsconfig.json": renderTsconfig(),
     ".gitignore": renderGitignore(),
     "docker-compose.yml": renderProjectCompose(o.port),
-    ".mcp.json": renderProjectMcp(o.cliVersion),
     "AGENTS.md": renderProjectAgents(namespace),
     "CLAUDE.md": "@AGENTS.md\n",
   }

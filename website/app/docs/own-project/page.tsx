@@ -2,23 +2,24 @@ import type { Metadata } from "next"
 
 import { C, Code, H2, P, PageTitle, Table, UL } from "@/components/docs/prose"
 
-export const metadata: Metadata = { title: "Your own project" }
+export const metadata: Metadata = { title: "Your own connectors" }
 
 export default function OwnProject() {
   return (
     <>
-      <PageTitle eyebrow="Docs">Your own project</PageTitle>
+      <PageTitle eyebrow="Docs">Your own connectors</PageTitle>
       <P>
         When BoDash lacks a connector for a service you use, and it would not belong in BoDash itself (an internal API, your own
-        status page), keep it in a repository of yours:
+        status page), it goes into your BoDash project, the folder <C>npx @bodash-app/cli new</C> made. When a scan finds such a
+        service, BoDash offers the command with your namespace; paste it into Claude Code, from any repository (the MCP server
+        tells the agent where the project is):
       </P>
-      <Code>{`npx @bodash-app/cli new acme      # acme-bodash/: the project, and an instance that runs it
-cd acme-bodash && claude          # get_prompt('build-connector', { id: 'acme.jira' })
-npx bodash dev                    # a second instance on 127.0.0.1:3100 that reloads your connectors
-npx bodash deploy                 # tests, bundle, restart the instance`}</Code>
+      <Code>{`/mcp__bodash__build-connector calm-otter.jira   # the agent writes connectors/jira.ts in your project
+npx bodash dev                                  # in the project: a second instance on 127.0.0.1:3100 that reloads your connectors
+npx bodash deploy                               # tests, bundle, restart your instance`}</Code>
       <UL>
         <li>
-          <C>connectors/&lt;name&gt;.ts</C> holds one connector each (<C>acme.&lt;name&gt;</C>), written against{" "}
+          <C>connectors/&lt;name&gt;.ts</C> holds one connector each (<C>&lt;namespace&gt;.&lt;name&gt;</C>), written against{" "}
           <C>@bodash-app/sdk</C> from npm. <C>bodash deploy</C> bundles them into one file, and the official image loads it at
           start-up. There is no image to build, and no BoDash code in your repository.
         </li>
@@ -42,11 +43,11 @@ npx bodash deploy                 # tests, bundle, restart the instance`}</Code>
       <Table
         head={["Path", "What it is"]}
         rows={[
-          [<C key="m">bodash.ext.json</C>, "Your namespace and the SDK range, e.g. { \"namespace\": \"acme\", \"sdk\": \"^1\" }."],
+          [<C key="m">bodash.ext.json</C>, "Your namespace and the SDK range, e.g. { \"namespace\": \"calm-otter\", \"sdk\": \"^1\" }."],
           [<C key="c">connectors/&lt;name&gt;.ts</C>, "One connector: export default defineConnector(...). Its other modules and tests go in connectors/<name>/."],
           [<C key="s">sandbox-blocks/&lt;id&gt;/</C>, "block.tsx and block.json of a sandbox block."],
           [<C key="d">docker-compose.yml</C>, "The instance (official image, ./.bodash/ext mounted read-only) and the dev instance."],
-          [<C key="e">.env</C>, "Secrets, the API token and, optionally, BODASH_DEV_CONNECTIONS for the dev instance; never in git. .mcp.json holds no secret: the MCP server reads .env."],
+          [<C key="e">.env</C>, "Secrets, the API token, BODASH_NAMESPACE and, optionally, BODASH_DEV_CONNECTIONS for the dev instance; never in git."],
           [<C key="a">AGENTS.md</C>, "The rules for your AI agent: only @bodash-app/sdk, only ctx.http, ids with your namespace."],
         ]}
       />

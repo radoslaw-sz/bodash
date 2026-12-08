@@ -1,5 +1,5 @@
 /**
- * The `claude mcp add` command that connects Claude Code to an instance — one source for the CLI (`bodash init`)
+ * The `claude mcp add` command that connects Claude Code to an instance — one source for the CLI (`bodash new`)
  * and the Portal (Tokens, first-run). `-s user`: Claude Code's default scope is the directory the command is
  * typed in, so without it BoDash's tools would be missing in the user's own repositories.
  */

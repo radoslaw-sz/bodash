@@ -9,9 +9,10 @@ dashboards, scans, tokens and encrypted credentials all live in the database.
 ## Quick start
 
 ```bash
-npx @bodash-app/cli init          # writes ~/.bodash/docker-compose.yml + .env (generated secrets), starts it
-                         # on the first free port from 3000, creates a first API token, prints the
-                         # `claude mcp add -s user …` command, opens a sign-in link
+mkdir bodash && cd bodash
+npx @bodash-app/cli new           # a BoDash project here (or ~/bodash): docker-compose.yml + .env (generated
+                                  # secrets), started on the first free port from 3000; a first API token,
+                                  # this computer signed in, Claude Code connected, a sign-in link
 ```
 
 By hand instead: `cp .env.example .env`, fill in the secrets (the commands are in the file),
@@ -19,19 +20,20 @@ By hand instead: `cp .env.example .env`, fill in the secrets (the commands are i
 
 | Command | What it does |
 |---|---|
-| `bodash init [--dir D] [--port N] [--url URL] [--telemetry\|--no-telemetry] [--no-mcp] [--no-scan] [--yes] [--dry-run]` | Install an instance in `~/.bodash` (`BODASH_HOME` or `--dir` to change it; it writes a `.gitignore` for `.env` and `backups/`), sign this computer's CLI in, then — asked first — connect Claude Code and scan the repository it was run in. |
+| `bodash new [namespace] [--namespace NS] [--dir D] [--port N] [--url URL] [--telemetry\|--no-telemetry] [--no-mcp] [--no-scan] [--yes] [--dry-run]` | Make a BoDash project and start it: asks where (this directory when it is empty and outside any git repository, else `~/bodash`) and the namespace of your own connectors (a random two-word default), writes the files and `.env`, installs `@bodash-app/sdk`, signs this computer's CLI in (the login keeps the project's dir), then — asked first — connects Claude Code and scans the repository it was run in. |
 | `bodash open` | Open the instance signed in: a one-time link (10 minutes) signed with `BODASH_AUTH_SECRET`. |
 | `bodash login [url] [--token-stdin] [--no-default]`, `bodash logout [url]` | This computer's CLI gets an API token through the browser (or pasted); kept in `~/.config/bodash/config.json`. |
-| `bodash upgrade [--to VERSION]` | Back up, set `BODASH_VERSION` (default: the CLI's own version), pull, restart, wait for health. Use `npx @bodash-app/cli@<version> upgrade` to pick a version. |
+| `bodash upgrade [--to VERSION] [--force]` | Check that the target image runs the project's connectors, back up, set `BODASH_VERSION` (default: the CLI's own version), restart, deploy. Use `npx @bodash-app/cli@<version> upgrade` to pick a version. |
 | `bodash backup` | `pg_dump` and a copy of `.env` as **two files** in `backups/`; store them apart. |
-| `bodash restore <file.sql> --yes` | Replace the data with a dump (use the `.env` saved with it). |
+| `bodash restore <file.sql> [--yes]` | Replace the data with a dump (use the `.env` saved with it); asks first on a terminal. |
 | `bodash token …`, `bodash secrets rotate`, `bodash migrate` | Run in the container: `docker compose exec app bodash …`. |
 | `bodash mcp` | The MCP server for Claude Code (`npx -y @bodash-app/cli@<version> mcp`). |
 
-`init` opens BoDash signed in; later `bodash open` (or sign in with `BODASH_ADMIN_PASSWORD`).
+`new` opens BoDash signed in; later `bodash open` (or sign in with `BODASH_ADMIN_PASSWORD`).
 Other computers: `npx @bodash-app/cli login <url>`; tokens by hand under **API tokens**.
-`upgrade`, `backup`, `restore` and `open` find the instance in the current directory, else `./bodash`
-(where older versions put it), else `~/.bodash`.
+The project commands (`open`, `dev`, `deploy`, `blocks pull`, `upgrade`, `backup`, `restore`) work on `--dir`,
+else the current directory, else the project `new` made on this computer (saved with its login); they print
+which project first.
 
 `docker-compose.yml` publishes the port on loopback only. Put a TLS reverse
 proxy in front before you change that, and set `BODASH_URL` to the public URL.
@@ -53,7 +55,8 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
 | `BODASH_EXTENSIONS_PATH` | Run time: the directory with a BoDash project's bundle (`bodash.ext.json` + `extension.cjs`, written by `bodash deploy`), loaded at start-up. Default `/app/extensions` when it holds one (a project's compose mounts it there). |
 | `BODASH_EXTENSIONS_DIR` | Build time, from a checkout: a directory with `bodash.ext.json`, `connectors/`, `blocks/` to build into the image (your own catalog blocks need this). |
 | `BODASH_VERSION` | The image tag in compose (`bodash upgrade` edits it); inside the image, its release version. |
-| `BODASH_TELEMETRY` | `1` turns on the anonymous daily usage ping; off otherwise ([TELEMETRY.md](TELEMETRY.md)). |
+| `BODASH_TELEMETRY` | `1` turns on the anonymous daily usage ping; off otherwise. `bodash new` writes it from the answer (default yes on a terminal, off without one or with `DO_NOT_TRACK=1`; [TELEMETRY.md](TELEMETRY.md)). |
+| `BODASH_NAMESPACE` | The project's namespace (`bodash new` writes it): BoDash offers `build-connector <namespace>.<id>` for each connector a scan proposes. |
 
 ## Security model
 
@@ -91,8 +94,9 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
   mount only stops the container from changing it. Keep the directory writable by the deploying user only.
 - **`bodash dev`** runs a second instance with `BODASH_AUTH=disabled` on `127.0.0.1` only (its own data, no
   database). Never publish its port or copy its settings to the instance people use.
-- **A project's `.mcp.json`** holds no token (it is in git): `bodash mcp` reads `BODASH_TOKEN` from the
-  project's `.env`, which is not.
+- **The MCP server** is registered for the user (`claude mcp add -s user`, no token in it): `bodash mcp` reads
+  the token from the CLI's config (`~/.config/bodash/config.json`, mode 600), or, started in a project, from its
+  `.env`; never from a file in git.
 
 ## Outbound requests (SSRF)
 
@@ -129,21 +133,21 @@ There are two ways to run one.
 ### A BoDash project (connectors, no build)
 
 ```bash
-npx @bodash-app/cli new acme      # acme-bodash/: the project + an instance (official image, Postgres)
-cd acme-bodash
+npx @bodash-app/cli new          # the project + its instance (official image, Postgres); namespace e.g. acme
+cd bodash                         # or wherever it was made
 npx bodash dev                    # second instance on 127.0.0.1:3100, reloads connectors/ on every change
 npx bodash deploy                 # tests → bundle → restart → is the extension active?
 ```
 
 ```
-acme-bodash/
+bodash/
   bodash.ext.json        { "namespace": "acme", "sdk": "^1" }
   package.json           "@bodash-app/sdk" (npm), "@bodash-app/cli" (= the BoDash version)
   connectors/jira.ts     export default defineConnector({ manifest: { id: "acme.jira", … } })
   connectors/jira/       its other modules and tests (every .ts directly in connectors/ is a connector)
   sandbox-blocks/<id>/   block.tsx + block.json (bodash blocks pull / deploy)
   docker-compose.yml     app (official image, ./.bodash/ext → /app/extensions:ro), db, dev (profile)
-  .env                   secrets, the token, optional BODASH_DEV_CONNECTIONS (dev); not in git. .mcp.json is, without a secret.
+  .env                   secrets, the token, BODASH_NAMESPACE, optional BODASH_DEV_CONNECTIONS (dev); not in git.
 ```
 
 `bodash deploy` builds `.bodash/ext/` with `@bodash-app/sdk/build` (`buildExtension`):

@@ -81,6 +81,7 @@ import { connectionHttp, newBudget, type Budget } from "./http"
 import { checkSandboxWidget, getSandboxBlockStore, promotedTo, sandboxLookup, type SandboxLookup } from "./sandbox"
 import { fetchCache, invalidate, widgetCache } from "./source-cache"
 import { blockMigrations, blocks, canQuery, connectors, widgetCatalog } from "./plugins"
+import { ownConnectorId, projectNamespace } from "./namespace"
 
 /**
  * Gateway = the Portal's server-side API. Used by pages (directly) and by
@@ -1171,7 +1172,10 @@ export async function submitScan(input: unknown): Promise<SubmitScanResponse> {
   const url = `${portalUrl()}/repositories/add?repo=${encodeURIComponent(scan.repo.id)}`
   const next = [
     summary.available.length && `Enter credentials for ${summary.available.join(", ")} at ${url} (tool request_credentials) — never in the chat.`,
-    summary.proposed.length && `New connectors proposed: ${summary.proposed.join(", ")}. Build one from the bodash repo with the prompt build-connector (arg id).`,
+    summary.proposed.length &&
+      (projectNamespace()
+        ? `New connectors proposed: ${summary.proposed.join(", ")}. Build one in the user's BoDash project with the prompt build-connector (arg id: ${summary.proposed.map((id) => ownConnectorId(id)).join(" / ")}).`
+        : `New connectors proposed: ${summary.proposed.join(", ")}. Build one with the prompt build-connector (arg id: <namespace>.<id> for the user's own, in their BoDash project; a plain id builds it into BoDash, from a bodash checkout).`),
     "Propose views with the prompt suggest-views.",
   ].filter((x): x is string => Boolean(x))
   return { ok: true, summary, warnings, onboardingUrl: url, next }

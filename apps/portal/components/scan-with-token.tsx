@@ -21,7 +21,7 @@ const SCAN_ASK = "Scan this repo for BoDash"
 
 /**
  * How to scan on a deployed BoDash. Once a token has been used (Claude Code or the CLI already talks to BoDash —
- * `bodash init` and `bodash login` do that), it says so and only asks for the scan; until then it shows
+ * `bodash new` and `bodash login` do that), it says so and only asks for the scan; until then it shows
  * `bodash login` (the token comes through the browser, never through the clipboard) and the MCP command, which
  * holds no secret. The first-run screen replaces every page, /tokens included, so a token for a machine without a
  * browser is created here too.

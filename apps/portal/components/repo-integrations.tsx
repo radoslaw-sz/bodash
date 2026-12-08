@@ -12,6 +12,7 @@ import { TemplateActions } from "@/components/template-actions"
 import { RequirementChips } from "@/components/view-requirements"
 import { templateRow } from "@/lib/browse"
 import { findTemplate, getDiscovery, listRepositories, listViews } from "@/lib/gateway"
+import { ownConnectorId, projectNamespace } from "@/lib/namespace"
 
 function Section({ title, hint, count, children }: { title: string; hint?: string; count: number; children: React.ReactNode }) {
   if (!count) return null
@@ -154,7 +155,12 @@ export async function RepoIntegrations({ repoId }: { repoId: string }) {
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Hammer className="size-3.5" /> Build it</div>
-                    <Code>/mcp__bodash__build-connector {c.id}</Code>
+                    <Code>/mcp__bodash__build-connector {ownConnectorId(c.id)}</Code>
+                    <p className="text-xs text-muted-foreground">
+                      {projectNamespace()
+                        ? <>Your own connector, in your BoDash project. Built into BoDash for everyone instead (a pull request, from a bodash checkout): <code>{c.id}</code>.</>
+                        : <>A built-in connector (a pull request, from a bodash checkout). Your own, in your BoDash project: <code>&lt;namespace&gt;.{c.id}</code>.</>}
+                    </p>
                   </div>
                 </CardContent>
               </Card>

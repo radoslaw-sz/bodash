@@ -14,7 +14,7 @@ export const ENV_AUTH_SECRET = "BODASH_AUTH_SECRET"
 
 export const SCOPES = ["read", "views:write", "data:read", "scan:write", "admin"] as const
 export type Scope = (typeof SCOPES)[number]
-/** What `bodash init` hands to the MCP server: everything the AI needs, nothing administrative. */
+/** What `bodash new` hands to the MCP server: everything the AI needs, nothing administrative. */
 export const DEFAULT_TOKEN_SCOPES: Scope[] = ["read", "views:write", "data:read", "scan:write"]
 
 export const TOKEN_PREFIX = "bdsh_"
@@ -32,7 +32,7 @@ export function authConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig {
   const secret = env[ENV_AUTH_SECRET]
   const missing = [!password && ENV_ADMIN_PASSWORD, !secret && ENV_AUTH_SECRET].filter(Boolean)
   if (missing.length)
-    throw new Error(`Auth is required: set ${missing.join(" and ")} (\`bodash init\` generates them), or ${ENV_AUTH}=disabled to run without it on purpose.`)
+    throw new Error(`Auth is required: set ${missing.join(" and ")} (\`bodash new\` generates them), or ${ENV_AUTH}=disabled to run without it on purpose.`)
   if (secret!.length < 32) throw new Error(`${ENV_AUTH_SECRET} must be at least 32 characters (\`openssl rand -base64 32\`).`)
   return { enabled: true, password: password!, secret: secret! }
 }
@@ -67,7 +67,7 @@ export function verifySession(secret: string, cookie: string | undefined, now = 
 }
 
 /**
- * A one-time sign-in link (`/login?ticket=…`) that `bodash init` / `bodash open` opens, so nobody copies the
+ * A one-time sign-in link (`/login?ticket=…`) that `bodash new` / `bodash open` opens, so nobody copies the
  * admin password. Signed with the session secret, but under its own label: a ticket is never a valid session
  * cookie, nor a cookie a valid ticket. Short-lived; the Portal also refuses a `jti` it has seen.
  */

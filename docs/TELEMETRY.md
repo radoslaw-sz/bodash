@@ -1,13 +1,15 @@
 # Usage ping
 
-Opt-in, anonymous, counts only. Public explanation for users:
-`website/app/telemetry/page.tsx` (linked from `bodash init`).
+Anonymous, counts only; on by default when the user answers yes in `bodash new`. Public explanation for users:
+`website/app/telemetry/page.tsx`.
 
 ## Switch
 
-Off unless `BODASH_TELEMETRY=1` (`telemetryEnabled`, `packages/store-postgres/src/usage.ts`). `bodash init`
-asks, shows the contents and writes `BODASH_TELEMETRY=1|0` to `.env`. A bare compose, Terraform or Helm
-deployment never sends. Setup shows the exact payload (`apps/portal/components/telemetry-card.tsx`), also
+The instance sends only when `BODASH_TELEMETRY=1` (`telemetryEnabled`, `packages/store-postgres/src/usage.ts`).
+`bodash new` decides what it writes to `.env` (`telemetryChoice`, `apps/cli/src/install-files.ts`):
+`--telemetry` / `--no-telemetry` win; `DO_NOT_TRACK=1` → off; on a terminal it shows the contents and asks,
+default **yes**; without a terminal (CI, scripts) or with `--yes` nobody sees the question, so it is **off**.
+A bare compose, Terraform or Helm deployment never sends. Setup shows the exact payload (`apps/portal/components/telemetry-card.tsx`), also
 while the ping is off.
 
 ## Payload (`UsagePing`)

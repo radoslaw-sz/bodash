@@ -38,7 +38,7 @@ export async function collectUsage(db: Db, meta: { version: string; apiVersion: 
   }
 }
 
-/** Off unless the variable is exactly "1" (`bodash init` sets it only after a yes). Bare compose or Terraform deployments send nothing. */
+/** Off unless the variable is exactly "1" (`bodash new` sets it after a yes on a terminal, or --telemetry). Bare compose or Terraform deployments send nothing. */
 export const telemetryEnabled = (env: NodeJS.ProcessEnv = process.env) => env.BODASH_TELEMETRY === "1"
 
 export const DEFAULT_TELEMETRY_URL = "https://telemetry.bodash.app/v1/ping"

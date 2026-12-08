@@ -2,11 +2,12 @@ import { SDK_VERSION } from "@bodash/core"
 import { describe, expect, it } from "vitest"
 import {
   checkNamespace,
+  projectSkeleton,
+  randomNamespace,
   renderDeployDockerfile,
   renderExtManifest,
   renderGitignore,
   renderProjectCompose,
-  renderProjectMcp,
   renderProjectPackageJson,
   sameSandboxBlock,
   sandboxBlockFiles,
@@ -25,10 +26,8 @@ describe("project files", () => {
     expect(JSON.stringify(pkg)).not.toMatch(/@bodash\/|workspace:/)
   })
 
-  it(".mcp.json is committed, so it holds no token", () => {
-    const mcp = renderProjectMcp("0.3.0")
-    expect(mcp).not.toMatch(/bdsh_|BODASH_TOKEN|env/)
-    expect(JSON.parse(mcp).mcpServers.bodash.args).toEqual(["-y", "@bodash-app/cli@0.3.0", "mcp"])
+  it("has no .mcp.json: `new` registers the MCP server for every repository", () => {
+    expect(Object.keys(projectSkeleton("acme", { sdkVersion: SDK_VERSION, cliVersion: "0.3.0", port: 3000 }))).not.toContain(".mcp.json")
   })
 
   it("keeps secrets and build output out of git", () => {
@@ -58,7 +57,12 @@ describe("project files", () => {
   it("namespaces are checked", () => {
     expect(checkNamespace("acme")).toBe("acme")
     expect(() => checkNamespace("Acme")).toThrow(/not a namespace/)
-    expect(() => checkNamespace(undefined)).toThrow(/usage/)
+  })
+
+  it("a random namespace is two readable words that pass the check", () => {
+    expect(randomNamespace(() => 0)).toBe("amber-badger")
+    expect(randomNamespace(() => 0.9999)).toBe("wise-wren")
+    for (let i = 0; i < 50; i++) expect(checkNamespace(randomNamespace())).toMatch(/^[a-z]+-[a-z]+$/)
   })
 })
 

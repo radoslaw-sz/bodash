@@ -6,9 +6,9 @@ import { Input } from "@bodash/ui/components/input"
 import { CopyPromptButton } from "@/components/copy-prompt-button"
 
 /** Empty state of Browse integrations: any service can get a connector, built by the user's AI agent. */
-export function BuildAnyConnector() {
+export function BuildAnyConnector({ defaultNamespace }: { defaultNamespace?: string }) {
   const [name, setName] = useState("")
-  const [namespace, setNamespace] = useState("")
+  const [namespace, setNamespace] = useState(defaultNamespace ?? "")
   const slug = (v: string) => v.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
   // With a namespace the agent builds the user's own extension (`acme.jira`), outside BoDash's code.
   const id = slug(name) && (slug(namespace) ? `${slug(namespace)}.${slug(name)}` : slug(name))
@@ -19,12 +19,12 @@ export function BuildAnyConnector() {
         <div className="space-y-1">
           <h2 className="text-sm font-medium">Missing an integration? Build it with your AI agent</h2>
           <p className="text-sm text-muted-foreground">
-            BoDash can read from any service with an API. Type its name, copy the prompt and paste it into your agent (Claude Code, in your BoDash project or the bodash repository):
+            BoDash can read from any service with an API. Type its name, copy the prompt and paste it into your agent (Claude Code):
             it reads the provider&apos;s API docs and scaffolds the connector. Credentials are entered here afterwards, never given to the agent.
           </p>
           <p className="text-sm text-muted-foreground">
-            With your namespace it becomes your own connector, in your BoDash project (<code>npx @bodash-app/cli new &lt;namespace&gt;</code>), deployed with{" "}
-            <code>bodash deploy</code> — no image to build. Without a namespace it becomes a built-in connector (a pull request to BoDash).
+            With your namespace it becomes your own connector, in your BoDash project (the folder <code>npx @bodash-app/cli new</code> made), deployed with{" "}
+            <code>bodash deploy</code> — no image to build. Without a namespace it becomes a built-in connector (a pull request to BoDash, from a bodash checkout).
           </p>
         </div>
       </div>
