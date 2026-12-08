@@ -1,6 +1,6 @@
 {
   "name": "bodash",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Connect any repository to BoDash: discovery scan, connector proposals and AI-built dashboard views. Bundles the BoDash MCP server and a scan skill.",
   "author": {
     "name": "BoDash"

@@ -1,6 +1,6 @@
 {
   "name": "@bodash-app/cli",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": false,
   "type": "module",
   "description": "BoDash CLI: install and upgrade a BoDash instance (docker compose), the MCP server for Claude Code, headless repository scans.",
