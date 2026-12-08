@@ -29,7 +29,7 @@ export const IntegrationCategorySchema = z.enum(INTEGRATION_CATEGORIES)
 
 const connectorId = z
   .string()
-  .regex(/^[a-z0-9][a-z0-9-]*$/, "use a short lowercase id, e.g. 'aws', 'sentry', 'github-actions'")
+  .regex(/^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)?$/, "use a short lowercase id, e.g. 'aws', 'sentry', 'github-actions' (or a catalog id with a namespace, 'acme.jira')")
 
 export const EvidenceSchema = z.object({
   path: z.string().describe("Repo-relative file path, or 'git log' / 'git remote' for git-derived evidence"),

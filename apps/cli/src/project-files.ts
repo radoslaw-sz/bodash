@@ -177,8 +177,10 @@ The instance loads the connectors at start-up — there is no image to build.
 
 ## Commands
 - \`npm test\` — the connectors' tests (each has \`describeConnectorSources(import.meta.dirname)\`).
-- \`npx bodash dev\` — a second instance on http://127.0.0.1:${DEFAULT_DEV_PORT} that reloads the connectors as you edit.
 - \`npx bodash deploy\` — install (first time), tests, bundle, restart the instance, report whether the extension is active.
+  This is how a connector reaches the user's BoDash, with their scanned repositories: run it after every change.
+- \`npx bodash dev\` — optional: a separate scratch instance on http://127.0.0.1:${DEFAULT_DEV_PORT} (its own empty data,
+  no repositories) that reloads the connectors as you edit. Never the place to check a connector for the user.
 - \`npx bodash blocks pull\` — save the instance's sandbox blocks into \`${SANDBOX_DIR}/\`.
 - \`npx bodash upgrade\` — move the instance to the BoDash version of the installed \`@bodash-app/cli\`.
 `

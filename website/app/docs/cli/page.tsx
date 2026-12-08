@@ -23,7 +23,7 @@ export default function Cli() {
           [<C key="l">login [url] [--token-stdin] [--no-default]</C>, "Sign this computer's CLI in to a BoDash: opens its /cli/authorize page, one click. The token goes to ~/.config/bodash/config.json (mode 600); bodash mcp, scan, prompt and discovery read it there. --token-stdin: paste a token from API tokens (no browser)."],
           [<C key="lo">logout [url]</C>, "Forget the saved login (revoke the token under API tokens)."],
           [<C key="o">open</C>, "Open your BoDash in the browser, signed in: a one-time link valid for 10 minutes."],
-          [<C key="d">dev [--port N]</C>, "A second instance on 127.0.0.1:3100 (no sign-in, own data) that reloads your connectors as you edit."],
+          [<C key="d">dev [--port N]</C>, "Optional: a scratch instance on 127.0.0.1:3100 (no sign-in, its own empty data, none of your repositories) that reloads your connectors as you edit. Your connectors reach your BoDash with deploy."],
           [<C key="dp">deploy [--skip-tests] [--image TAG]</C>, "Install (first time), tests, bundle the connectors, restart the instance, report the extension; sync sandbox-blocks/. --image builds the official image plus the bundle instead."],
           [<C key="bp">blocks pull</C>, "Save the instance's sandbox blocks into sandbox-blocks/."],
           [<C key="u">upgrade [--to VERSION] [--force]</C>, "Check that the image runs your connectors, back up, set BODASH_VERSION (default: the CLI's version), restart, deploy."],

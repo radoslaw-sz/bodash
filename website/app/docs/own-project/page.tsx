@@ -15,8 +15,8 @@ export default function OwnProject() {
         tells the agent where the project is):
       </P>
       <Code>{`/mcp__bodash__build-connector calm-otter.jira   # the agent writes connectors/jira.ts in your project
-npx bodash dev                                  # in the project: a second instance on 127.0.0.1:3100 that reloads your connectors
-npx bodash deploy                               # tests, bundle, restart your instance`}</Code>
+npx bodash deploy                               # in the project: tests, bundle, restart your instance (the agent runs it)
+npx bodash dev                                  # optional: a scratch instance on 127.0.0.1:3100, own empty data, reloads your connectors`}</Code>
       <UL>
         <li>
           <C>connectors/&lt;name&gt;.ts</C> holds one connector each (<C>&lt;namespace&gt;.&lt;name&gt;</C>), written against{" "}

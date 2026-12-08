@@ -194,9 +194,11 @@ const scanRepo: PromptDefinition = {
   name: "scan-repo",
   description: "Scan the current repository (discovery): apps, deploy targets and integrations; propose connectors BoDash does not have yet.",
   args: [{ name: "output", description: "'mcp' (default): submit via the submit_scan_result tool; 'stdout': reply with the JSON only (headless CLI)." }],
-  render: ({ catalog, args }) => {
+  render: ({ catalog, discovery, args }) => {
     const stdout = args.output === "stdout"
     const hints = catalog.connectors.map((c) => ({ connector: c.id, name: c.name, detect: c.detect }))
+    // Proposals from other repositories' scans: the same service keeps one id, so one connector built from it serves them all.
+    const proposed = discovery.connectors.filter((c) => c.status === "proposed").map((c) => ({ id: c.id, name: c.name, identifiers: [...new Set(c.usages.flatMap((u) => Object.keys(u.identifiers)))] }))
     return `# Task: discovery scan of this repository for BoDash
 
 BoDash is a developer dashboard configured by AI agents. It does not run AI itself — you do the scan and report a structured result.
@@ -226,7 +228,15 @@ If the tool is not available, skip this section.
 
 ## Connectors BoDash supports (use exactly these ids)
 ${json(hints)}
-
+${
+  proposed.length
+    ? `
+## Already proposed in other repositories
+The same service found here keeps this id (and these identifier keys), so one connector built from the proposal serves every repository:
+${json(proposed)}
+`
+    : ""
+}
 ## Rules
 - NEVER include secrets, tokens, passwords, private keys or full connection strings anywhere — BoDash rejects results that look like secrets.
 - One entry per integration id; merge evidence from multiple apps (list them in \`appPaths\`).

@@ -27,12 +27,14 @@ import {
   SHARED_DIMENSIONS,
   type Repository,
   buildDiscovery,
+  resolveScanConnectors,
   checkProgressEvent,
   checkScan,
   ScanProgressEventSchema,
   ScanResultSchema,
   summarizeScan,
   type SubmitScanResponse,
+  type ScanResult,
   getPrompt,
   PROMPTS,
   ViewSpecSchema,
@@ -103,9 +105,16 @@ export async function getCatalog() {
 
 // ---- repositories -------------------------------------------------------------
 
+/**
+ * The stored scans, their connectors named as this build has them: a proposal the user has built since
+ * ("hetzner" → "acme.hetzner") or a renamed connector (`resolveScanConnectors`).
+ */
+const asBuilt = (scan: ScanResult) => resolveScanConnectors(scan, connectors.list().map((c) => c.manifest.id), connectors.aliases())
+const readScans = async () => (await store.scans.list()).map(asBuilt)
+
 /** Repositories found by discovery, newest scan first. */
 export async function listRepositories(): Promise<Repository[]> {
-  const [scans, connections, { repoConnections }] = await Promise.all([store.scans.list(), store.connections.list(), store.state.get()])
+  const [scans, connections, { repoConnections }] = await Promise.all([readScans(), store.connections.list(), store.state.get()])
   return scans.map((scan) =>
     repositoryFromScan(scan, (connector) => {
       const picked = repoConnections[scan.repo.id]?.[connector]
@@ -1154,7 +1163,7 @@ export async function resolveViewCards(view: ViewSpec, opts: { catalog?: Catalog
 }
 
 export async function getDiscovery() {
-  const [scans, catalog, state] = await Promise.all([store.scans.list(), getCatalog(), store.state.get()])
+  const [scans, catalog, state] = await Promise.all([readScans(), getCatalog(), store.state.get()])
   return { scans, catalog, dismissed: state.dismissed, discovery: buildDiscovery(scans, catalog, state.dismissed.integrations) }
 }
 
@@ -1168,7 +1177,7 @@ export async function submitScan(input: unknown): Promise<SubmitScanResponse> {
   const scan = await store.scans.save({ ...parsed.data, scannedAt: new Date().toISOString() })
   await store.progress.finish(scan.repo.id, scan.repo.name, `${scan.apps.length} apps · ${scan.integrations.length} integrations · ${scan.proposals.length} proposals`)
   const { discovery } = await getDiscovery()
-  const summary = summarizeScan(scan, discovery)
+  const summary = summarizeScan(asBuilt(scan), discovery)
   const url = `${portalUrl()}/repositories/add?repo=${encodeURIComponent(scan.repo.id)}`
   const next = [
     summary.available.length && `Enter credentials for ${summary.available.join(", ")} at ${url} (tool request_credentials) — never in the chat.`,

@@ -70,8 +70,10 @@ describe("build-connector prompt", () => {
     expect(text).toContain("connectors/render/live.ts")
     expect(text).toContain("node_modules/@bodash-app/sdk/dist/index.d.ts")
     expect(text).toContain("https://github.com/radoslaw-sz/bodash/tree/main/packages/connectors/vercel/src")
-    expect(text).toContain("npx bodash dev")
-    expect(text).toContain("npx bodash deploy")
+    // Checked in the user's own instance (their repositories), not in the scratch one of `bodash dev`.
+    expect(text).toContain("Then `npx bodash deploy` in the project: it puts the connector into the user's **own instance**")
+    expect(text).toContain("Do not send the user to `npx bodash dev`")
+    expect(text).toContain('a repository whose scan proposed "render" now reads through `acme.render`')
     expect(text).toContain("**refuses**")
     expect(text).toContain("path.dirname(import.meta.dirname)")
     // A checkout still works, in a note.

@@ -38,6 +38,37 @@ export interface Discovery {
   connectors: DiscoveredConnector[]
 }
 
+/**
+ * A scan names each connector as the agent found it ("hetzner"); BoDash may hold it under another id: one
+ * renamed since (`aliases`, `Registry.aliases()`), or the user's own build of a proposal ("acme.hetzner" — the
+ * only connector `<namespace>.hetzner`). Rewrites the scan's integrations to the ids BoDash has and drops the
+ * proposals that got built, so the repository binds to the new connector and discovery shows it as available.
+ * Done on read, never stored: switch the extension off and the proposal is back.
+ */
+export function resolveScanConnectors(scan: ScanResult, known: Iterable<string>, aliases: Readonly<Record<string, string>> = {}): ScanResult {
+  const ids = new Set(known)
+  const resolve = (id: string): string => {
+    if (ids.has(id)) return id
+    if (aliases[id] && ids.has(aliases[id])) return aliases[id]
+    if (id.includes(".")) return id
+    const own = [...ids].filter((k) => k.endsWith(`.${id}`) && k.indexOf(".") === k.length - id.length - 1)
+    return own.length === 1 ? own[0]! : id
+  }
+  const integrations: ScanResult["integrations"] = []
+  const taken = new Set<string>()
+  let changed = false
+  for (const integ of scan.integrations) {
+    const connector = resolve(integ.connector)
+    if (connector !== integ.connector) changed = true
+    // The agent listed both names: the first one stays.
+    if (taken.has(connector)) continue
+    taken.add(connector)
+    integrations.push(connector === integ.connector ? integ : { ...integ, connector })
+  }
+  if (!changed) return scan
+  return { ...scan, integrations, proposals: scan.proposals.filter((p) => resolve(p.id) === p.id) }
+}
+
 const RANK = { high: 3, medium: 2, low: 1 } as const
 const STATUS_ORDER: Record<DiscoveryStatus, number> = { connected: 0, available: 1, proposed: 2, unsupported: 3 }
 

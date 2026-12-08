@@ -68,8 +68,8 @@ The agent builds the view and gives you its link. Pin its cards to the dashboard
 **Your own connectors.** When a scan finds a service BoDash has no connector for (your Jira, an internal API, your status page), BoDash offers `/mcp__bodash__build-connector calm-otter.jira`. Paste it into Claude Code, from any repository: the agent writes the connector in your project, written against [`@bodash-app/sdk`](packages/sdk), and the official image loads it. There is no image to build.
 
 ```bash
-npx bodash dev       # in the project: a second instance on 127.0.0.1:3100 that reloads your connectors
-npx bodash deploy    # tests, bundle, restart your instance
+npx bodash deploy    # in the project: tests, bundle, restart your instance (the agent runs it)
+npx bodash dev       # optional: a scratch instance on 127.0.0.1:3100, own empty data, reloads your connectors
 ```
 
 Sandbox blocks live in `sandbox-blocks/` in git (`bodash blocks pull`). `npx @bodash-app/cli open` opens BoDash again later, from anywhere. Reference project: [examples/project-acme](examples/project-acme). Upgrades, backups, a BoDash on a server, other MCP clients: [docs/DEPLOY.md](docs/DEPLOY.md) · [Connect Claude Code from another computer](#connect-claude-code-from-another-computer).

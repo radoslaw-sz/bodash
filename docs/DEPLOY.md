@@ -135,8 +135,8 @@ There are two ways to run one.
 ```bash
 npx @bodash-app/cli new          # the project + its instance (official image, Postgres); namespace e.g. acme
 cd bodash                         # or wherever it was made
-npx bodash dev                    # second instance on 127.0.0.1:3100, reloads connectors/ on every change
 npx bodash deploy                 # tests → bundle → restart → is the extension active?
+npx bodash dev                    # optional scratch instance on 127.0.0.1:3100 (own empty data), reloads connectors/ on every change
 ```
 
 ```

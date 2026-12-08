@@ -393,8 +393,8 @@ Back up ${envPath} separately from the database (\`npx @bodash-app/cli backup\`)
   f.log(`
 Your own connectors, in ${dir}:
   BoDash offers \`/mcp__bodash__build-connector ${namespace}.<name>\` for each one a scan proposes
-  npx bodash dev       a second instance on http://127.0.0.1:${DEFAULT_DEV_PORT} that reloads your connectors
-  npx bodash deploy    tests, bundle, restart this instance — no image to build`)
+  npx bodash deploy    tests, bundle, restart this instance — no image to build
+  npx bodash dev       optional: a scratch instance on http://127.0.0.1:${DEFAULT_DEV_PORT} (own empty data) that reloads them as you edit`)
 }
 
 /**
@@ -552,7 +552,8 @@ export async function dev(f: InstallFlags) {
     f.log("  (starting without your connectors until the problems are fixed)")
     rmSync(path.join(p.dir, DEV_EXT_OUT, "bodash.ext.json"), { force: true })
   }
-  f.log(`→ starting the dev instance on ${portal.baseUrl} (no sign-in, loopback only; data in ${DEV_DATA}/)`)
+  f.log(`→ starting a scratch instance on ${portal.baseUrl} (no sign-in, loopback only; its own empty data in ${DEV_DATA}/)`)
+  f.log(`  Your BoDash, with your repositories, stays on http://127.0.0.1:${portOf(p.dir)}: \`npx bodash deploy\` puts the connectors there.`)
   compose(["up", "-d", "dev"])
   await waitHealthy(portal.baseUrl, p.dir)
   await reportExtension(portal, p, bundleHash(path.join(p.dir, DEV_EXT_OUT)), f.log).catch((e: Error) => f.log(`! ${e.message}`))
