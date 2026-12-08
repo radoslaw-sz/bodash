@@ -1,5 +1,13 @@
 # @bodash-app/cli
 
+## 0.3.1
+
+### Patch Changes
+
+- 1ed3333: A connector built from a scan's proposal shows up where the scan found it: once `bodash deploy` loads `acme.hetzner`, the repository whose scan proposed `hetzner` reads through it and BoDash lists it as available, with no new scan (also for renamed connectors). A scan may name a namespaced connector, and sees what other repositories proposed, so the same service keeps one id and its identifier keys; `build-connector` names the identifier keys in `detect` for the next scans. `build-connector` has the agent deploy to the user's own instance and check it there; `bodash dev` is described as what it is: an optional scratch instance with its own empty data.
+- b7ca300: `bodash new` no longer keeps a stale `bodash` MCP server silently: when Claude Code has one for another BoDash or another CLI version (e.g. from `init`), it offers to replace it (`--yes` replaces it). It also says which Claude Code configuration it wrote to (`~/.claude.json` or `$CLAUDE_CONFIG_DIR`) and how to add the server to another one.
+- f5933ab: `bodash new` finds older `bodash` MCP servers in other repositories (local scope in Claude Code's configuration: another URL, an older CLI, a token written into the entry), which win over the new one there, and removes them after a yes. The MCP server says where a rejected token came from: one written into its Claude Code entry is to be removed, not replaced with a new token.
+
 ## 0.3.0
 
 ### Minor Changes
