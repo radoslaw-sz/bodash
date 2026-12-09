@@ -1,6 +1,7 @@
 import { ENTITY_KINDS } from "../entities"
 import { TIME_FIELD } from "../fields"
 import { ID_SEGMENT as SEGMENT } from "../registry"
+import type { CatalogConnector } from "../catalog"
 import type { PromptDefinition } from "./index"
 
 /**
@@ -77,15 +78,53 @@ const declareKind = (namespace: string) => `When none fits, **declare a kind** i
 
 const RECORDINGS = `A recording: \`{ params, credentials /* fake */, responses: [{ method?, url, match?: { headers?, body? }, status?, headers?, body }] }\` — \`body\` the raw response, from the provider's docs or a real call **anonymised** (emails @example.com, fake ids and names, no tokens). Requests match on method + URL (query order does not matter); \`match\` tells apart calls the URL does not (AWS \`X-Amz-Target\`, GraphQL: a subset of the JSON body); several matches are used in order (pages).`
 
+
+/** The connector exists already: add to it what a view needs — never a second connector for the same service. */
+function extendConnector(c: CatalogConnector, id: string, namespace: string | undefined, name: string, need: string): string {
+  const layout = namespace ? project(namespace, name) : builtIn(id)
+  const resources = c.resources.map((r) => ({ id: r.id, entity: r.entity, params: r.params?.map((p) => p.key) ?? [] }))
+  const credentials = (c.credentials ?? []).map((f) => ({ key: f.key, secret: !!f.secret }))
+  return `# Task: extend the "${c.name}" connector (\`${id}\`) with what a view needs
+
+${layout.where}
+
+The connector already exists: **add to it** — do not build a second connector for the same service. A second one gets no repository bindings from scans (they map the service id to this connector), makes the user enter the same token again, counts the API's cache and rate limit apart and lists the service twice.
+
+## What is missing
+${need ? need : "Not given: name it from the view the user asked for (the resource, fields or filters no current resource provides), and ask the user when unsure."}
+
+## What it has now
+${json({ resources, declaredKinds: c.entities ?? [], credentials })}
+
+## Rules
+- **Only add.** Saved widgets are recipes over these resources: never rename or remove a resource, change its \`entity\`, a param's meaning or the fields of a declared kind. Allowed: a new resource, an optional param, a new declared kind, a new template, a new \`enriched\` field.
+- **Same API, same token → extend. Another product** (even with a shared login, like Jira and Confluence) **→ a new connector**: \`get_prompt('build-connector', { id: '<namespace>.<name>' })\`.
+- **Credentials**: a new field must be optional — saved connections do not have it. If the new resource needs wider token scopes, tell the user which: existing connections get a 403 on it until the token is updated.
+- \`detect\` and \`bind.repo\` stay as they are, unless the new resource reads another identifier; then add the \`detect\` pattern for it and tell the user it reaches only repositories scanned afterwards.
+- **Entity**: prefer a built-in kind (${ENTITY_KINDS.join(", ")}). ${namespace ? declareKind(namespace) : "When none fits, ask the user, then add the kind to `packages/core/src/entities.ts` as CLAUDE.md says."}
+- New resources follow the same contract as the existing ones: \`ctx.http\` only, pages inside \`ctx.range\` up to \`MAX_PAGES\` with \`truncated\`, \`ctx.order\`, N+1 in \`enrich\`, errors without the token, \`refs\`.
+
+## Steps
+1. Read the connector's files in \`${layout.src}\` and its tests first (\`index.ts\`, \`live.ts\`, \`mock.ts\`, \`recordings/\`); follow their style.
+2. Add the resource to the manifest, \`fetch\` (live and mock), and — when it fits — a template.
+3. Tests for each new resource: \`recordings/<resource>.json\` for \`describeConnectorData\` (${RECORDINGS}) and cases in \`live.test.ts\` (mapping, paging / \`truncated\`, range bounds, an error without the token). The existing tests stay green unchanged.
+4. **Check**: ${layout.check}
+5. **Tell the user**: ${layout.ship} Name the token scopes the new resource needs, and what you left out.`
+}
+
 export const buildConnector: PromptDefinition = {
   name: "build-connector",
   description:
-    "Scaffold a new connector — from a proposal found during discovery, or for any service the user names. A plain id ('jira') is built into BoDash (run in the bodash repository); a namespaced one ('acme.jira') is the user's own, in their BoDash project.",
+    "Scaffold a new connector — from a proposal found during discovery, or for any service the user names — or, when the id already exists, extend that connector with what a view needs (never build a second connector for the same service). A plain id ('jira') is built into BoDash (run in the bodash repository); a namespaced one ('acme.jira') is the user's own, in their BoDash project.",
   args: [
     {
       name: "id",
       description: "Connector id — a proposed one, or any service to build for, e.g. 'jira'. With a namespace ('acme.jira') it becomes the user's own extension instead of a built-in connector.",
       required: true,
+    },
+    {
+      name: "need",
+      description: "For an existing connector: what the view needs that it lacks (e.g. 'sprints with start and end dates'). The prompt then extends the connector instead of building a new one.",
     },
   ],
   render: ({ discovery, catalog, args }) => {
@@ -94,10 +133,12 @@ export const buildConnector: PromptDefinition = {
     const [namespace, name] = id.includes(".") ? [id.slice(0, id.indexOf(".")), id.slice(id.indexOf(".") + 1)] : [undefined, id]
     if (!SEGMENT.test(name) || (namespace !== undefined && !SEGMENT.test(namespace)))
       return `"${id}" is not a connector id: lowercase letters, digits and dashes — "jira", or "<namespace>.<name>" ("acme.jira") for your own extension.`
-    if (catalog.connectors.some((c) => c.id === id)) return `Connector "${id}" already exists in BoDash — nothing to build.`
+    const existing = catalog.connectors.find((c) => c.id === id)
+    if (existing) return extendConnector(existing, id, namespace, name, args.need?.trim() ?? "")
     if (namespace && catalog.connectors.some((c) => c.id === name))
       return `BoDash already has a built-in "${name}" connector. Build "${id}" only for what it does not cover — say so to the user first; otherwise use "${name}".`
     const layout = namespace ? project(namespace, name) : builtIn(id)
+    const own = namespace ? catalog.connectors.filter((c) => c.id.startsWith(`${namespace}.`)) : []
     // Discovery proposes services by their plain name: a namespaced build still uses its evidence.
     const entry = discovery.connectors.find((c) => c.id === id) ?? discovery.connectors.find((c) => c.id === name && !!c.proposal)
     // No proposal from a scan: the user asked for this service directly — the agent works out the proposal itself.
@@ -108,7 +149,9 @@ export const buildConnector: PromptDefinition = {
 ${layout.where}
 
 ${layout.intro}
-
+${own.length ? `
+The user already has own connectors in this namespace: ${own.map((c) => `\`${c.id}\` (${c.name})`).join(", ")}. If one of them already reads this service, **do not build another**: extend it with \`get_prompt('build-connector', { id: '<its id>', need: '<what is missing>' })\`. Build a new one only for a different service.
+` : ""}
 A connector maps a provider's API onto BoDash's entities. It only **reads**; it never stores data and never sees a secret except through \`ctx.credentials\`. Widgets store a recipe (resource + params + range + transform); BoDash fetches through the connector, filters by the range, transforms and caches. The connector's job: the right requests, complete pages, correct fields.
 
 ## Proposal ${entry?.proposal ? "(from discovery)" : "(requested directly — not found in a scan)"}

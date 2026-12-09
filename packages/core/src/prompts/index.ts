@@ -375,7 +375,7 @@ const createView: PromptDefinition = {
       : `# Task: build a BoDash view from the user's request
 
 1. Decide which repositories each widget reads (list below): one, several or all (\`"*"\`). Ask if unclear.
-2. Pick connector resources that provide the needed entities (catalog below).
+2. Pick connector resources that provide the needed entities (catalog below). If none provides the data, tell the user: a connector they already have for that service is extended — \`get_prompt('build-connector', { id: '<its id>', need: '<what is missing>' })\` — never a second connector for the same service; a service only a built-in connector reads gets an own connector (\`<namespace>.<name>\`) only for what it does not cover.
 3. Shape the data with \`range\` / \`transform\` when the request needs filtering, grouping or counting, and pick blocks that accept the resulting entities and shape (rules below). If no block fits, say so — do not invent block ids. Then get the props of the picked blocks: ${blockDetailsCall("<id>,<id>")}.
 4. Design the view's \`cards\` (rules below): the first card is the main one; add more only when they answer a different question.
 5. Build the full ViewSpec (widgets + cards) and call \`create_view\` (or \`get_view\` → \`update_view\` to change an existing one — send the full spec, cards included). Fix any errors it returns and call it again.

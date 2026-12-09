@@ -101,6 +101,41 @@ describe("build-connector prompt", () => {
     expect(render(c)).toMatch(/already has a built-in "github" connector/)
   })
 
+  const withConnectors = (args: Record<string, string>, connectors: unknown[]) => {
+    const c = ctx(args)
+    c.catalog = { ...c.catalog, connectors: connectors as CatalogConnector[] }
+    return c
+  }
+  const jira = { id: "acme.jira", name: "Jira", status: "connected", resources: [{ id: "issues", entity: "issue", params: [{ key: "project" }] }], credentials: [{ key: "token", secret: true }], capabilities: [], templates: [] }
+
+  it("an existing own connector is extended, additively, in the project", () => {
+    const text = render(withConnectors({ id: "acme.jira", need: "sprints with start and end dates" }, [jira]))
+    expect(new TextEncoder().encode(text).length).toBeLessThan(16_000)
+    expect(text).toContain("extend the \"Jira\" connector")
+    expect(text).toContain("sprints with start and end dates")
+    expect(text).toContain('"id": "issues"')
+    expect(text).toContain("never rename or remove")
+    expect(text).toContain("a new field must be optional")
+    expect(text).toContain("**BoDash project**")
+    expect(text).toContain("npx bodash deploy")
+    expect(text).toContain("**declare a kind**")
+    expect(text).not.toContain("nothing to build")
+  })
+
+  it("an existing built-in connector is extended in the checkout", () => {
+    const text = render(withConnectors({ id: "vercel" }, [{ ...jira, id: "vercel", name: "Vercel" }]))
+    expect(text).toContain("You must be in a bodash checkout")
+    expect(text).toContain("pnpm --filter @bodash/connector-vercel test")
+    expect(text).toContain("Not given")
+  })
+
+  it("a new connector points at the user's own ones in the namespace", () => {
+    const text = render(withConnectors({ id: "acme.jira-sprints" }, [jira]))
+    expect(text).toContain("`acme.jira` (Jira)")
+    expect(text).toContain("do not build another")
+    expect(render(ctx({ id: "acme.render" }))).not.toContain("do not build another")
+  })
+
   it("carries the proposal and usages from discovery", () => {
     const discovery = {
       connectors: [{
