@@ -1,0 +1,78 @@
+{
+  "params": { "project": "storefront-web", "environment": "production" },
+  "credentials": { "token": "test-token", "organization": "acme", "host": "https://de.sentry.io" },
+  "hint": { "pages": "all" },
+  "responses": [
+    {
+      "url": "https://de.sentry.io/api/0/organizations/acme/issues/?query=is:unresolved&sort=date&limit=100&project=storefront-web&environment=production",
+      "headers": {
+        "link": "<https://de.sentry.io/api/0/organizations/acme/issues/?cursor=0:0:1>; rel=\"previous\"; results=\"false\"; cursor=\"0:0:1\", <https://de.sentry.io/api/0/organizations/acme/issues/?cursor=0:100:0>; rel=\"next\"; results=\"true\"; cursor=\"0:100:0\""
+      },
+      "body": [
+        {
+          "id": "4504123987",
+          "shortId": "STOREFRONT-WEB-1A2",
+          "title": "TypeError: Cannot read properties of undefined (reading 'total')",
+          "culprit": "app/checkout/summary.tsx in CartSummary",
+          "permalink": "https://acme.sentry.io/issues/4504123987/",
+          "logger": null,
+          "level": "error",
+          "status": "unresolved",
+          "substatus": "regressed",
+          "isPublic": false,
+          "platform": "javascript",
+          "project": { "id": "4501", "name": "storefront-web", "slug": "storefront-web", "platform": "javascript-nextjs" },
+          "type": "error",
+          "metadata": { "type": "TypeError", "value": "Cannot read properties of undefined (reading 'total')" },
+          "numComments": 0,
+          "assignedTo": { "type": "user", "id": "77", "name": "Anna K", "email": "anna@example.com" },
+          "isBookmarked": false,
+          "hasSeen": true,
+          "count": "1532",
+          "userCount": 412,
+          "firstSeen": "2026-11-28T08:12:44.301000Z",
+          "lastSeen": "2026-12-09T09:58:02Z"
+        },
+        {
+          "id": "4504120001",
+          "shortId": "STOREFRONT-WEB-19Z",
+          "title": "ChunkLoadError: Loading chunk 412 failed.",
+          "culprit": "",
+          "permalink": "https://acme.sentry.io/issues/4504120001/",
+          "level": "warning",
+          "status": "unresolved",
+          "substatus": "ongoing",
+          "project": { "id": "4501", "name": "storefront-web", "slug": "storefront-web" },
+          "assignedTo": null,
+          "count": "87",
+          "userCount": 80,
+          "firstSeen": "2026-12-02T17:40:00Z",
+          "lastSeen": "2026-12-08T22:01:13.5Z"
+        }
+      ]
+    },
+    {
+      "url": "https://de.sentry.io/api/0/organizations/acme/issues/?query=is:unresolved&sort=date&limit=100&project=storefront-web&environment=production&cursor=0:100:0",
+      "headers": {
+        "link": "<https://de.sentry.io/api/0/organizations/acme/issues/?cursor=0:0:1>; rel=\"previous\"; results=\"true\"; cursor=\"0:0:1\", <https://de.sentry.io/api/0/organizations/acme/issues/?cursor=0:200:0>; rel=\"next\"; results=\"false\"; cursor=\"0:200:0\""
+      },
+      "body": [
+        {
+          "id": "4503999123",
+          "shortId": "STOREFRONT-WEB-12",
+          "title": "Error: Payment provider timeout",
+          "culprit": "lib/payments.ts in charge",
+          "permalink": "https://acme.sentry.io/issues/4503999123/",
+          "level": "fatal",
+          "status": "ignored",
+          "project": { "id": "4501", "name": "storefront-web", "slug": "storefront-web" },
+          "assignedTo": { "type": "team", "id": "3", "name": "payments" },
+          "count": "4",
+          "userCount": 3,
+          "firstSeen": "2026-10-01T12:00:00Z",
+          "lastSeen": "2026-12-01T03:15:09Z"
+        }
+      ]
+    }
+  ]
+}

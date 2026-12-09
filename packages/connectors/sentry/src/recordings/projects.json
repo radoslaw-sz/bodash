@@ -1,0 +1,27 @@
+{
+  "credentials": { "token": "test-token", "organization": "acme" },
+  "responses": [
+    {
+      "url": "https://sentry.io/api/0/organizations/acme/projects/?per_page=100",
+      "headers": {
+        "link": "<https://sentry.io/api/0/organizations/acme/projects/?cursor=0:0:1>; rel=\"previous\"; results=\"false\"; cursor=\"0:0:1\", <https://sentry.io/api/0/organizations/acme/projects/?cursor=0:100:0>; rel=\"next\"; results=\"false\"; cursor=\"0:100:0\""
+      },
+      "body": [
+        {
+          "id": "4501",
+          "slug": "storefront-web",
+          "name": "storefront-web",
+          "platform": "javascript-nextjs",
+          "dateCreated": "2025-03-14T10:22:31.412829Z",
+          "isBookmarked": false,
+          "isMember": true,
+          "features": ["minidump"],
+          "firstEvent": "2025-03-14T11:00:02Z",
+          "hasAccess": true,
+          "status": "active"
+        },
+        { "id": "4502", "slug": "api", "name": "API", "platform": null, "dateCreated": "2025-05-02T08:00:00Z", "status": "active" }
+      ]
+    }
+  ]
+}
