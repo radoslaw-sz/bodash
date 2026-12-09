@@ -1,0 +1,54 @@
+{
+  "credentials": { "accessKeyId": "test-access-key", "secretAccessKey": "test-secret", "region": "eu-west-1" },
+  "hint": { "pages": "all" },
+  "responses": [
+    {
+      "method": "POST",
+      "url": "https://codepipeline.eu-west-1.amazonaws.com/",
+      "match": { "headers": { "x-amz-target": "CodePipeline_20150709.ListPipelines" } },
+      "body": {
+        "pipelines": [
+          { "name": "storefront-web-release", "version": 7, "pipelineType": "V2", "executionMode": "QUEUED", "created": 1735689600.123, "updated": 1764000000.0 },
+          { "name": "api-release", "version": 3, "pipelineType": "V1", "created": 1740000000.5, "updated": 1760000000.25 }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://codepipeline.eu-west-1.amazonaws.com/",
+      "match": { "headers": { "x-amz-target": "CodePipeline_20150709.ListPipelineExecutions" }, "body": { "pipelineName": "storefront-web-release" } },
+      "body": {
+        "pipelineExecutionSummaries": [
+          {
+            "pipelineExecutionId": "5b1c9f2e-8a7d-4c3b-9e1f-0a2b3c4d5e6f",
+            "status": "Succeeded",
+            "startTime": 1764583230.512,
+            "lastUpdateTime": 1764583712.901,
+            "sourceRevisions": [{ "actionName": "Source", "revisionId": "a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1", "revisionSummary": "{\"ProviderType\":\"GitHub\",\"CommitMessage\":\"SHOP-142 Add Apple Pay to checkout\"}", "revisionUrl": "https://github.com/acme/storefront/commit/a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1" }],
+            "trigger": { "triggerType": "Webhook", "triggerDetail": "arn:aws:codeconnections:eu-west-1:123456789012:connection/example" },
+            "executionMode": "QUEUED",
+            "executionType": "STANDARD"
+          },
+          { "pipelineExecutionId": "7d2e9a1b-3c4d-4e5f-8a9b-0c1d2e3f4a5b", "status": "InProgress", "startTime": 1764586800.0, "lastUpdateTime": 1764586900.0, "trigger": { "triggerType": "StartPipelineExecution" } }
+        ],
+        "nextToken": "page-2-token"
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://codepipeline.eu-west-1.amazonaws.com/",
+      "match": { "headers": { "x-amz-target": "CodePipeline_20150709.ListPipelineExecutions" }, "body": { "pipelineName": "storefront-web-release", "nextToken": "page-2-token" } },
+      "body": {
+        "pipelineExecutionSummaries": [
+          { "pipelineExecutionId": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", "status": "Failed", "startTime": 1764400000.25, "lastUpdateTime": 1764400300.75, "sourceRevisions": [{ "actionName": "Source", "revisionId": "9be27d1c3a5f7e9b1d3f5a7c9e1b3d5f7a9c1e3b" }], "trigger": { "triggerType": "Webhook" } }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://codepipeline.eu-west-1.amazonaws.com/",
+      "match": { "headers": { "x-amz-target": "CodePipeline_20150709.ListPipelineExecutions" }, "body": { "pipelineName": "api-release" } },
+      "body": { "pipelineExecutionSummaries": [{ "pipelineExecutionId": "0f9e8d7c-6b5a-4f3e-2d1c-0b9a8f7e6d5c", "status": "Superseded", "startTime": 1764300000, "lastUpdateTime": 1764300100 }] }
+    }
+  ]
+}
