@@ -5,7 +5,7 @@
  * (`"sdk": "^1"`); the Portal compares it with this at start-up and switches
  * an extension off, with a message, when it does not fit.
  */
-export const SDK_VERSION = "1.2.0"
+export const SDK_VERSION = "1.3.0"
 
 const PART = /^(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?$/
 

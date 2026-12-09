@@ -9,7 +9,7 @@
     "deploy": "bodash deploy"
   },
   "dependencies": {
-    "@bodash-app/sdk": "^1.2.0"
+    "@bodash-app/sdk": "^1.3.0"
   },
   "devDependencies": {
     "@bodash-app/cli": "*",
