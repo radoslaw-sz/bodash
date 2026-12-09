@@ -1,0 +1,36 @@
+{
+  "credentials": { "token": "test-token" },
+  "responses": [
+    {
+      "url": "https://api.vercel.com/v9/projects?limit=100",
+      "body": {
+        "projects": [
+          {
+            "id": "prj_2Wk8a1Qx7nBf3sLm",
+            "name": "storefront-web",
+            "accountId": "acct_example",
+            "framework": "nextjs",
+            "createdAt": 1756800000000,
+            "updatedAt": 1764583200000,
+            "nodeVersion": "22.x",
+            "link": { "type": "github", "org": "acme", "repo": "storefront", "repoId": 101, "productionBranch": "main" },
+            "targets": { "production": { "alias": ["shop.example.com", "storefront-web.vercel.app"] } }
+          },
+          {
+            "id": "prj_9Tt4c2Rz5pYd8kWe",
+            "name": "docs",
+            "accountId": "acct_example",
+            "framework": null,
+            "createdAt": 1759400000000,
+            "alias": [{ "domain": "docs-acme.vercel.app" }]
+          }
+        ],
+        "pagination": { "count": 2, "next": null, "prev": null }
+      }
+    },
+    {
+      "url": "https://api.vercel.com/v2/user",
+      "body": { "user": { "id": "user_example", "email": "owner@example.com", "username": "acme", "name": "Acme" } }
+    }
+  ]
+}

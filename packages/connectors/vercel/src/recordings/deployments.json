@@ -1,0 +1,72 @@
+{
+  "params": { "project": "storefront-web" },
+  "credentials": { "token": "test-token" },
+  "hint": { "pages": "all" },
+  "responses": [
+    {
+      "url": "https://api.vercel.com/v6/deployments?projectId=storefront-web&limit=100",
+      "body": {
+        "deployments": [
+          {
+            "uid": "dpl_8xQk2LmN4bVc7Hs1",
+            "name": "storefront-web",
+            "url": "storefront-web-8xqk2lmn4-acme.vercel.app",
+            "created": 1764583200000,
+            "source": "git",
+            "state": "READY",
+            "readyState": "READY",
+            "type": "LAMBDAS",
+            "creator": { "uid": "user_example", "username": "anna-k" },
+            "inspectorUrl": "https://vercel.com/acme/storefront-web/8xQk2LmN4bVc7Hs1",
+            "meta": {
+              "githubCommitSha": "a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1",
+              "githubCommitMessage": "SHOP-142 Add Apple Pay to checkout\n\nCo-authored-by: someone",
+              "githubCommitRef": "main",
+              "githubCommitAuthorLogin": "anna-k",
+              "githubOrg": "acme",
+              "githubRepo": "storefront"
+            },
+            "target": "production",
+            "buildingAt": 1764583203000,
+            "ready": 1764583291000
+          },
+          {
+            "uid": "dpl_3Fd9pRt6yUw2Zx5a",
+            "name": "storefront-web",
+            "url": "storefront-web-3fd9prt6y-acme.vercel.app",
+            "created": 1764579600000,
+            "source": "git",
+            "state": "ERROR",
+            "readyState": "ERROR",
+            "type": "LAMBDAS",
+            "creator": { "uid": "user_example2", "username": "marek-p" },
+            "inspectorUrl": null,
+            "meta": { "githubCommitSha": "9be27d1c3a5f7e9b1d3f5a7c9e1b3d5f7a9c1e3b", "githubCommitMessage": "Bump checkout SDK", "githubCommitRef": "feat/apple-pay" },
+            "target": null,
+            "buildingAt": 1764579602000
+          }
+        ],
+        "pagination": { "count": 2, "next": 1764579600000, "prev": null }
+      }
+    },
+    {
+      "url": "https://api.vercel.com/v6/deployments?projectId=storefront-web&limit=100&until=1764579600000",
+      "body": {
+        "deployments": [
+          {
+            "uid": "dpl_7Gh1jKl3mNo5pQr8",
+            "name": "storefront-web",
+            "url": "storefront-web-7gh1jkl3m-acme.vercel.app",
+            "created": 1764493200000,
+            "state": "BUILDING",
+            "creator": { "uid": "user_example", "username": "anna-k" },
+            "meta": {},
+            "target": "production",
+            "buildingAt": 1764493201000
+          }
+        ],
+        "pagination": { "count": 1, "next": null, "prev": 1764493200000 }
+      }
+    }
+  ]
+}
