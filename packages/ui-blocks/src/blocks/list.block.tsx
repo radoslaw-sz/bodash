@@ -33,12 +33,12 @@ export default defineBlock({
     ],
     defaultWidth: 6,
   },
-  Component: ({ rows, props: { limit, emptyState, ...item } }) => {
+  Component: ({ rows, fields, props: { limit, emptyState, ...item } }) => {
     if (!rows.length) return <Empty>{emptyState ?? "No data"}</Empty>
     return (
       <ul className="divide-y">
         {rows.slice(0, limit).map((row, i) => (
-          <ListItemRow key={String(row.id ?? i)} row={row} item={item} />
+          <ListItemRow key={String(row.id ?? i)} row={row} item={item} fields={fields} />
         ))}
       </ul>
     )

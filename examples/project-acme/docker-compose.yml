@@ -38,6 +38,8 @@ services:
       BODASH_CONNECTIONS: ${BODASH_DEV_CONNECTIONS:-}
       BODASH_DATA_DIR: /data
       BODASH_TELEMETRY: "0"
+      # The first live fetch of each resource is also checked strictly: get_resource_data names every record that does not fit its kind.
+      BODASH_DATA_CHECK: strict
     volumes: ["./.bodash/dev-ext:/app/extensions:ro", "./.bodash-dev:/data"]
     ports: ["127.0.0.1:${BODASH_DEV_PORT:-3100}:3000"]
 

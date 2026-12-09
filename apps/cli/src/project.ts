@@ -125,7 +125,7 @@ function ensureInstalled(p: Project, log: (m: string) => void) {
 // ---- building: the project's own SDK ------------------------------------------------------------
 
 interface SdkBuild {
-  buildExtension(projectDir: string, outDir?: string): Promise<{ connectors: string[]; bytes: number; manifest: { builtWith: string } }>
+  buildExtension(projectDir: string, outDir?: string): Promise<{ connectors: string[]; bytes: number; manifest: { builtWith: string }; warnings?: string[] }>
   ExtensionBuildError: new (...a: never[]) => Error & { problems: string[] }
 }
 
@@ -154,6 +154,8 @@ async function buildInto(p: Project, out: string, log: (m: string) => void): Pro
   try {
     const r = await sdk.buildExtension(p.dir, path.join(p.dir, out))
     log(`✓ built ${r.connectors.join(", ")} (${Math.round(r.bytes / 1024)} KB, SDK ${r.manifest.builtWith})`)
+    // An older SDK has no warnings; recordings that look like real emails or tokens are committed with the project.
+    for (const w of r.warnings ?? []) log(`! ${w}`)
     return true
   } catch (e) {
     if (e instanceof sdk.ExtensionBuildError) {

@@ -9,7 +9,7 @@
  *
  *   import { defineConnector, perValue } from "@bodash-app/sdk"
  *   import { defineBlock } from "@bodash-app/sdk"
- *   import { describeConnectorSources } from "@bodash-app/sdk/testing"
+ *   import { describeConnectorSources, describeConnectorData } from "@bodash-app/sdk/testing"
  */
 
 // ---- connectors
@@ -37,6 +37,8 @@ export type {
 // ---- what connectors return
 export { ENTITY_KINDS } from "@bodash/core"
 export type { Commit, Deployment, Entity, EntityKind, ErrorEntity, Issue, Monitor, PipelineRun, Project, PullRequest } from "@bodash/core"
+// A kind of the connector's own (`manifest.entities`), for data no built-in kind describes: records are `CustomEntity`.
+export type { AnyEntity, CustomEntity, EntityKindDeclaration, FieldMeta, FieldType } from "@bodash/core"
 
 // ---- blocks
 export { defineBlock } from "./block"

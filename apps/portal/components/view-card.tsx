@@ -92,7 +92,7 @@ export function ViewCard({
       </div>
       <div className="@container min-h-0 flex-1 overflow-auto p-3">
         <div className="grid grid-cols-12 gap-3">
-          {shown.map(({ widget, data, shape, rows, error, needsUpdate, truncated, inputs }) => (
+          {shown.map(({ widget, data, shape, rows, error, needsUpdate, truncated, invalid, fields, inputs }) => (
             <WidgetFrame
               key={widget.id}
               widget={widget}
@@ -103,6 +103,8 @@ export function ViewCard({
               error={error}
               needsUpdate={needsUpdate}
               truncated={truncated}
+              invalid={invalid}
+              fields={fields}
               inputs={inputs}
               env={{ viewId: mode === "preview" ? undefined : view.id, sandbox: sandboxEnv() }}
               variant="compact"

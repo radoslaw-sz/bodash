@@ -1,5 +1,5 @@
 import "server-only"
-import { checkTemplate, disabledExtensionNote, Registry, registerExtensions, SANDBOX_BLOCK, SDK_VERSION, strictAccepts, type BlockMigrations, type Connector, type LoadedExtension, type WidgetCatalog } from "@bodash/core"
+import { checkTemplate, disabledExtensionNote, entityKinds, Registry, registerExtensions, SANDBOX_BLOCK, SDK_VERSION, strictAccepts, type BlockMigrations, type Connector, type LoadedExtension, type WidgetCatalog } from "@bodash/core"
 import { builtinBlocks, type BlockDefinition } from "@bodash/ui-blocks"
 import { githubConnector } from "@bodash/connector-github"
 import { vercelConnector } from "@bodash/connector-vercel"
@@ -26,9 +26,11 @@ export const blocks = new Registry<BlockDefinition>("block").register(...builtin
 function checkRuntimeTemplates(ext: LoadedExtension): string | undefined {
   if (ext.source !== "runtime") return undefined
   const own = new Map(ext.connectors.map((c) => [c.manifest.id, c]))
+  const withExt = entityKinds([...connectors.list(), ...ext.connectors])
   const catalog = {
     connector: (id: string) => own.get(id) ?? connectors.get(id),
     block: (id: string) => blocks.get(id),
+    entity: (kind: string) => withExt.get(kind),
     connectors: [...connectors.list(), ...ext.connectors],
   }
   const migrations: BlockMigrations = { connectorAliases: connectors.aliases(), promotions: [], known: (id) => blocks.get(id) !== undefined }
@@ -51,10 +53,14 @@ export const extensionReport = registerExtensions(connectors, blocks, [...loaded
 for (const r of extensionReport)
   if (r.status === "disabled") console.error(`[bodash] extension "${r.namespace}" is switched off: ${r.reason}`)
 
+/** Entity kinds: the built-in ones and those the registered connectors declare (`manifest.entities`). */
+export const kinds = entityKinds(connectors.list())
+
 /** What widgets are checked against (`checkCatalogWidget`); notes when an id belongs to a switched-off extension. */
 export const widgetCatalog: WidgetCatalog = {
   connector: (id) => connectors.get(id),
   block: (id) => blocks.get(id),
+  entity: (kind) => kinds.get(kind),
   note: (id) => {
     const note = disabledExtensionNote(id, extensionReport)
     return note ? ` (${note})` : ""

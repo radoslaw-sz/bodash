@@ -9,7 +9,8 @@
  * A manifest may list `renamedFrom` ids: the old ids still resolve (`get`),
  * and `aliases()` is what stored data is migrated with.
  */
-const SEGMENT = /^[a-z0-9][a-z0-9-]*$/
+/** One part of an id: a namespace, a name after it (`acme.jira`), a declared entity kind's name (`acme.email`). */
+export const ID_SEGMENT = /^[a-z0-9][a-z0-9-]*$/
 
 export class Registry<T extends { manifest: { id: string; renamedFrom?: readonly string[] } }> {
   private items = new Map<string, T>()
@@ -29,11 +30,11 @@ export class Registry<T extends { manifest: { id: string; renamedFrom?: readonly
 
   /** A customer's own plugins: every id must be `<namespace>.<name>`. */
   registerExternal(namespace: string, ...items: T[]): this {
-    if (!SEGMENT.test(namespace)) throw new Error(`Invalid namespace "${namespace}" (lowercase letters, digits and dashes)`)
+    if (!ID_SEGMENT.test(namespace)) throw new Error(`Invalid namespace "${namespace}" (lowercase letters, digits and dashes)`)
     for (const item of items) {
       const id = item.manifest.id
       const name = id.slice(namespace.length + 1)
-      if (!id.startsWith(`${namespace}.`) || !SEGMENT.test(name)) throw new Error(`${this.kind} "${id}" must be named "${namespace}.<name>" (the namespace of this extension)`)
+      if (!id.startsWith(`${namespace}.`) || !ID_SEGMENT.test(name)) throw new Error(`${this.kind} "${id}" must be named "${namespace}.<name>" (the namespace of this extension)`)
       this.add(item)
     }
     return this

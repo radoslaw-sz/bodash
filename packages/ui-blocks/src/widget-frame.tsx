@@ -1,4 +1,4 @@
-import { blockShapes, type Entity, type Shape, type Widget } from "@bodash/core"
+import { blockShapes, describeInvalid, type Entity, type FieldMeta, type InvalidData, type Shape, type Widget } from "@bodash/core"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { cn } from "@bodash/ui/lib/utils"
 import type { BlockDefinition, BlockEnv, BlockInput } from "./define"
@@ -15,6 +15,10 @@ export interface WidgetFrameProps {
   needsUpdate?: string[]
   /** The source had more than one page — passed to the block (stat cards show "30+"). */
   truncated?: boolean
+  /** Some records or values did not match the entity kind and were dropped — shown under the block. */
+  invalid?: InvalidData
+  /** Fields of `rows` (entity kind + transform), for the block's formatters. */
+  fields?: FieldMeta[]
   /** e.g. "mock" badge, connector name */
   meta?: React.ReactNode
   /** "compact": no card chrome — inside a dashboard card, which has its own frame. */
@@ -42,7 +46,7 @@ function Problem({ children }: { children: React.ReactNode }) {
 }
 
 /** Renders one ViewSpec widget: card chrome + block, with validation of props and data. */
-export function WidgetFrame({ widget, block, data, shape = "list", rows, error, needsUpdate, truncated, meta, variant = "full", inputs, env }: WidgetFrameProps) {
+export function WidgetFrame({ widget, block, data, shape = "list", rows, error, needsUpdate, truncated, invalid, fields, meta, variant = "full", inputs, env }: WidgetFrameProps) {
   const w = widget.layout?.w ?? block?.manifest.defaultWidth ?? 6
   let body: React.ReactNode
 
@@ -81,6 +85,7 @@ export function WidgetFrame({ widget, block, data, shape = "list", rows, error, 
             data={data}
             shape={shape}
             rows={(rows ?? data) as Record<string, unknown>[]}
+            fields={fields}
             props={parsed.data}
             truncated={truncated}
             inputs={inputs}
@@ -88,6 +93,11 @@ export function WidgetFrame({ widget, block, data, shape = "list", rows, error, 
           />
           {partial && (
             <p className="mt-2 text-xs text-muted-foreground">Filtered from the newest items only — there are more. Add a time range to the source for complete results.</p>
+          )}
+          {invalid && (
+            <p className="mt-2 text-xs text-muted-foreground" title={describeInvalid(invalid)}>
+              Some data does not match the schema — part of it is not shown.
+            </p>
           )}
         </>
       )

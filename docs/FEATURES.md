@@ -12,6 +12,7 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | AWS: CodePipeline runs, ECS deployments, CloudWatch alarms (own SigV4; one account + region per connection) | beta (not run against a live AWS account; CloudWatch's Query protocol is not in AWS's docs as read) | `packages/connectors/aws` |
 | GCP, Azure, Snyk, Dependabot, Jira | planned | none |
 | Entity kinds: commit, pull-request, pipeline-run, deployment, project; `error` (Sentry) and `monitor` (AWS alarms) have a built-in connector; `issue` has none yet | stable (schemas) | `core/entities.ts` |
+| Entity kinds a customer's connector declares (`manifest.entities`, `<namespace>.<name>`); data checked against its kind (strict on build over recorded API responses, per field while serving) | beta | `core/fields.ts`, `core/entity-check.ts`, `core/server/connector-data.ts` |
 | ViewSpec, range, transform, derived shape, `checkWidget` | stable | `core/view.ts`, `transform.ts` |
 | Blocks: table, list, grouped-list, timeline, stat, stat-row, chart, note, commit-heatmap, ref-graph, sandbox | stable | `packages/ui-blocks` |
 | Sandbox blocks (iframe, CSP, versioned, `portal.query` for own inputs) | stable | `packages/sandbox` |

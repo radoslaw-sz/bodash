@@ -15,7 +15,7 @@ describe("catalogSummary (list_catalog)", () => {
     for (const b of summary.blocks) expect(b).not.toHaveProperty("propsSchema")
     expect(summary.blocks.map((b) => b.id)).toEqual(catalog.blocks.map((b) => b.id))
     for (const b of summary.blocks) expect(b).toMatchObject({ description: expect.any(String), shapes: expect.any(Array) })
-    expect(summary.fields.commit.length).toBeGreaterThan(0)
+    expect(summary.fields.commit!.length).toBeGreaterThan(0)
     expect(summary).toMatchObject({ version: "0.1.0", prompts: [{ name: "create-view" }] })
     expect(summary.details).toContain("get_prompt('create-view', { blocks:")
     expect(summary.details).toContain("create_view")

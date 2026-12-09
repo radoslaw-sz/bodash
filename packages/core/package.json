@@ -10,7 +10,8 @@
     "./sandbox": "./src/sandbox.ts",
     "./sandbox-limits": "./src/sandbox-limits.ts",
     "./testing": "./src/server/testing.ts",
-    "./connector-scan": "./src/server/connector-scan.ts"
+    "./connector-scan": "./src/server/connector-scan.ts",
+    "./connector-data": "./src/server/connector-data.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

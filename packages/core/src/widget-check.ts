@@ -1,5 +1,6 @@
 import { blockFieldRefs, blockShapes, type BlockManifest } from "./block"
-import { connectorCapabilities, type Connector, type NativeDimension } from "./connector"
+import { connectorCapabilities, type Connector, type ConnectorResource, type NativeDimension } from "./connector"
+import { entityKinds, type EntityKindInfo } from "./fields"
 import { MAIN_INPUT, SANDBOX_BLOCK } from "./sandbox-limits"
 import { widgetSources } from "./sandbox"
 import { SHARED_DIMENSIONS } from "./scope"
@@ -16,8 +17,18 @@ import { migrateViewInput, ViewSpecSchema, type BlockMigrations, type Widget } f
 export interface WidgetCatalog {
   connector(id: string): Pick<Connector, "manifest"> | undefined
   block(id: string): { manifest: BlockManifest } | undefined
+  /** Entity kinds, built-in and declared by connectors; default: the built-in ones. */
+  entity?(kind: string): EntityKindInfo | undefined
   /** Appended to "unknown connector / block" errors, e.g. ` (extension "acme" is switched off: …)`. */
   note?(id: string): string
+}
+
+const builtinKinds = entityKinds()
+
+/** The entity kind a resource maps to, or why it is unknown. */
+function kindOf(catalog: Pick<WidgetCatalog, "entity" | "note">, r: ConnectorResource): EntityKindInfo | string {
+  const kind = catalog.entity ? catalog.entity(r.entity) : builtinKinds.get(r.entity)
+  return kind ?? `resource "${r.id}" maps to unknown entity kind "${r.entity}"${catalog.note?.(r.entity) ?? ""}`
 }
 
 /**
@@ -32,7 +43,7 @@ export function checkInputs(
   blockId: string,
   inputs: Record<string, { shapes: readonly string[] }>,
   refs: Map<string, string[]>,
-  catalog: Pick<WidgetCatalog, "connector">,
+  catalog: Pick<WidgetCatalog, "connector" | "entity" | "note">,
 ): string[] {
   const errors: string[] = []
   const sources = new Map(widgetSources(w))
@@ -55,12 +66,17 @@ export function checkInputs(
       errors.push(`${at}: connector "${c.manifest.id}" has no resource "${source.resource}"`)
       continue
     }
-    const sourceErrors = validateSource(r.entity, source)
+    const kind = kindOf(catalog, r)
+    if (typeof kind === "string") {
+      errors.push(`${at}: ${kind}`)
+      continue
+    }
+    const sourceErrors = validateSource(kind, source)
     errors.push(...sourceErrors.map((e) => `${at}.${e}`))
     const shape = shapeOf(source.transform)
     if (!input.shapes.includes(shape)) errors.push(`${at}: input "${name}" of "${blockId}" takes ${input.shapes.join(" / ")} data, the transform produces ${shape}`)
     else if (!sourceErrors.length) {
-      const fields = outputFields(r.entity, source.transform).map((f) => f.name)
+      const fields = outputFields(kind, source.transform).map((f) => f.name)
       for (const ref of new Set(refs.get(name) ?? []))
         if (!fields.includes(ref)) errors.push(`props refer to field "${ref}" of input "${name}", which the data does not have (fields: ${fields.join(", ")})`)
     }
@@ -92,7 +108,9 @@ export function checkCatalogWidget(w: Widget, catalog: WidgetCatalog): string[] 
   const r = c?.manifest.resources.find((r) => r.id === w.source!.resource)
   if (!c) return [...errors, `unknown connector "${w.source.connector}"${note(w.source.connector)}`]
   if (!r) return [...errors, `connector "${c.manifest.id}" has no resource "${w.source.resource}"`]
-  const sourceErrors = validateSource(r.entity, w.source)
+  const kind = kindOf(catalog, r)
+  if (typeof kind === "string") return [...errors, `source: ${kind}`]
+  const sourceErrors = validateSource(kind, w.source)
   errors.push(...sourceErrors.map((e) => `source.${e}`))
   if (!block) return errors
   const shape = shapeOf(w.source.transform)
@@ -101,7 +119,7 @@ export function checkCatalogWidget(w: Widget, catalog: WidgetCatalog): string[] 
   else if (shape !== "series" && block.manifest.accepts !== "any" && !block.manifest.accepts.includes(r.entity))
     errors.push(`block "${w.block}" does not accept "${r.entity}"`)
   else if (block.manifest.fieldRefs && props?.success && !sourceErrors.length) {
-    const fields = outputFields(r.entity, w.source.transform).map((f) => f.name)
+    const fields = outputFields(kind, w.source.transform).map((f) => f.name)
     for (const ref of blockFieldRefs(block.manifest.fieldRefs(props.data)).get(MAIN_INPUT) ?? [])
       if (!fields.includes(ref)) errors.push(`props refer to field "${ref}", which the data does not have (fields: ${fields.join(", ")})`)
   }

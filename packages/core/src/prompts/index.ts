@@ -3,8 +3,8 @@ import { buildSandboxBlock, sandboxBlockList } from "./build-sandbox-block"
 import { buildBlock } from "./build-block"
 import { buildConnector } from "./build-connector"
 import type { Discovery } from "../discovery"
-import { ENTITY_KINDS, type EntityKind } from "../entities"
-import { TIME_FIELD, type FieldMeta } from "../fields"
+import { ENTITY_KINDS } from "../entities"
+import { isBuiltinKind, TIME_FIELD, type FieldMeta } from "../fields"
 import type { Repository } from "../repository"
 import { INTEGRATION_CATEGORIES, type ScanResult } from "../scan"
 
@@ -43,15 +43,42 @@ const json = (v: unknown) => "```json\n" + JSON.stringify(v, null, 2) + "\n```"
 /** Fields every entity kind has (listed once in the prompts). */
 const COMMON_FIELDS = new Set(["id", "provider", "url"])
 
-/** Fields per entity kind, one line each (`name: type — description`); the common ones once. Compact: create-view has a size budget. */
+const fieldLine = (f: FieldMeta) => `${f.name}${f.optional ? "?" : ""}: ${f.type === "enum" && f.values ? `enum(${f.values.join("|")})` : f.type}${f.description ? ` — ${f.description}` : ""}`
+const timeFieldOf = (catalog: Catalog, kind: string) => catalog.entityKinds?.[kind]?.timeField ?? (isBuiltinKind(kind) ? TIME_FIELD[kind] : "?")
+const kindFields = (catalog: Catalog, kind: string, fields: FieldMeta[]) =>
+  `\n**${kind}** (range default: \`${timeFieldOf(catalog, kind)}\`)\n${fields.filter((f) => !COMMON_FIELDS.has(f.name)).map((f) => `- ${fieldLine(f)}`).join("\n")}`
+const list = (csv: string) => csv.split(",").map((id) => id.trim()).filter(Boolean)
+const kindsCall = (example: string) => `get_prompt('create-view', { kinds: '${example}' })`
+
+/**
+ * Fields per entity kind, one line each (`name: type — description`); the common ones once. Compact: create-view has a size budget,
+ * so kinds a connector declares get one line each here — their fields come in step two (`kindDetails`).
+ */
 const fieldList = (catalog: Catalog) => {
-  const line = (f: FieldMeta) => `${f.name}${f.optional ? "?" : ""}: ${f.type === "enum" && f.values ? `enum(${f.values.join("|")})` : f.type}${f.description ? ` — ${f.description}` : ""}`
-  const kinds = Object.entries(catalog.fields)
-  const common = kinds[0]?.[1].filter((f) => COMMON_FIELDS.has(f.name)) ?? []
+  const declared = Object.entries(catalog.entityKinds ?? {}).filter(([, k]) => k.declaredBy)
+  const builtin = Object.entries(catalog.fields).filter(([kind]) => !declared.some(([k]) => k === kind))
+  const common = builtin[0]?.[1].filter((f) => COMMON_FIELDS.has(f.name)) ?? []
   return [
     `Every kind has ${common.map((f) => `\`${f.name}${f.optional ? "?" : ""}\``).join(", ")} (link to the item at the provider).`,
-    ...kinds.map(([kind, fields]) => `\n**${kind}** (range default: \`${TIME_FIELD[kind as EntityKind]}\`)\n${fields.filter((f) => !COMMON_FIELDS.has(f.name)).map((f) => `- ${line(f)}`).join("\n")}`),
+    ...builtin.map(([kind, fields]) => kindFields(catalog, kind, fields)),
+    ...(declared.length
+      ? [
+          `\nKinds connectors declare — **get their fields before using them**: ${kindsCall(declared[0]![0])}.`,
+          ...declared.map(([kind, k]) => `- **${kind}** (${k.declaredBy}; range default: \`${k.timeField}\`) — ${k.description ?? k.title ?? ""}`),
+        ]
+      : []),
   ].join("\n")
+}
+
+/** Step two for declared kinds: their fields. */
+function kindDetails(catalog: Catalog, kinds: string[]): string {
+  const unknown = kinds.filter((k) => !catalog.fields[k])
+  return [
+    `# Entity kinds: ${kinds.filter((k) => catalog.fields[k]).join(", ") || "none"}`,
+    "Fields widgets may reference (where, groupBy, aggregate, sort, block props).",
+    ...(unknown.length ? [`Unknown kinds: ${unknown.join(", ")}. Kinds: ${Object.keys(catalog.fields).join(", ")}.`] : []),
+    ...kinds.filter((k) => catalog.fields[k]).map((k) => `${catalog.entityKinds?.[k]?.description ? `${catalog.entityKinds[k]!.description}\n` : ""}${kindFields(catalog, k, catalog.fields[k]!)}`),
+  ].join("\n\n")
 }
 
 type JsonSchema = {
@@ -216,7 +243,7 @@ Scan the repository in your current working directory **locally and read-only**.
 4. **Integrations** by category — check each:
 ${INTEGRATION_CATEGORIES.map((c) => `   - \`${c}\`: ${CATEGORY_GUIDE[c]}`).join("\n")}
 5. For each integration collect concrete \`evidence\` (path + what you found) and public \`identifiers\` that help configure it later (project ids from .vercel/project.json, org/owner, AWS region / stack names, Jira project keys, Sentry org/project slugs). Confidence: high = explicit config; medium = indirect (dependency, CI step); low = heuristic (commit message patterns).
-6. **Proposals**: for every integration whose id is NOT in the list of supported connectors below, add a \`proposals\` entry describing the connector BoDash should get: credentials the user would need (field descriptions only), resources with the entity kind they map to (existing kinds: ${ENTITY_KINDS.join(", ")}), official docs URL. Do not add proposals for supported connectors.
+6. **Proposals**: for every integration whose id is NOT in the list of supported connectors below, add a \`proposals\` entry describing the connector BoDash should get: credentials the user would need (field descriptions only), resources with the entity kind they map to (existing kinds: ${ENTITY_KINDS.join(", ")}; when none describes the data truthfully, name a new kind and describe its fields in \`suggestedEntity\` — the connector will declare it), official docs URL. Do not add proposals for supported connectors.
 
 ## Progress reporting (live)
 The user watches the scan live in BoDash. If the tool \`report_scan_progress\` is available:
@@ -335,8 +362,17 @@ ${DATA_RULES}
 const createView: PromptDefinition = {
   name: "create-view",
   description: "Rules for turning a user request (e.g. 'show JIRA tasks linked to commits') into a ViewSpec.",
-  args: [{ name: "blocks", description: "Block ids, comma-separated (e.g. 'table,chart'): returns only their props and examples — the second step, once you picked blocks" }],
-  render: ({ catalog, portalUrl, repositories, args }) => args.blocks ? blockDetails(catalog, args.blocks.split(",").map((id) => id.trim()).filter(Boolean)) : `# Task: build a BoDash view from the user's request
+  args: [
+    { name: "blocks", description: "Block ids, comma-separated (e.g. 'table,chart'): returns only their props and examples — the second step, once you picked blocks" },
+    { name: "kinds", description: "Entity kinds a connector declares, comma-separated (e.g. 'acme.email'): returns their fields" },
+  ],
+  render: ({ catalog, portalUrl, repositories, args }) =>
+    args.blocks || args.kinds
+      ? [
+          ...(args.kinds ? [kindDetails(catalog, list(args.kinds))] : []),
+          ...(args.blocks ? [blockDetails(catalog, list(args.blocks))] : []),
+        ].join("\n\n")
+      : `# Task: build a BoDash view from the user's request
 
 1. Decide which repositories each widget reads (list below): one, several or all (\`"*"\`). Ask if unclear.
 2. Pick connector resources that provide the needed entities (catalog below).

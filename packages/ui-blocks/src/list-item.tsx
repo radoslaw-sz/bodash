@@ -1,3 +1,4 @@
+import type { FieldMeta } from "@bodash/core"
 import { z } from "zod"
 import { Ref } from "./format"
 import { defaultFormat, FormatSchema, FormattedValue, ToneSchema, type Format } from "./formatters"
@@ -41,9 +42,9 @@ export const listItemFields = (item: ListItem) => [
   ...item.aside.map(refField),
 ]
 
-function Value({ row, fieldRef, fallback }: { row: Record<string, unknown>; fieldRef: FieldRef; fallback?: Format }) {
+function Value({ row, fieldRef, fallback, fields }: { row: Record<string, unknown>; fieldRef: FieldRef; fallback?: Format; fields?: readonly FieldMeta[] }) {
   const { field, format, tones } = norm(fieldRef)
-  return <FormattedValue row={row} field={field} options={{ format: format ?? fallback ?? defaultFormat(row, field), tones }} />
+  return <FormattedValue row={row} field={field} options={{ format: format ?? fallback ?? defaultFormat(row, field, fields), tones }} />
 }
 
 const present = (row: Record<string, unknown>, ref: FieldRef) => {
@@ -51,7 +52,7 @@ const present = (row: Record<string, unknown>, ref: FieldRef) => {
   return v !== undefined && v !== null && v !== ""
 }
 
-export function ListItemRow({ row, item }: { row: Record<string, unknown>; item: ListItem }) {
+export function ListItemRow({ row, item, fields }: { row: Record<string, unknown>; item: ListItem; fields?: readonly FieldMeta[] }) {
   const href = row[item.title.href]
   const title = String(row[item.title.field] ?? "—")
   const subtitle = item.subtitle.filter((r) => present(row, r))
@@ -60,7 +61,7 @@ export function ListItemRow({ row, item }: { row: Record<string, unknown>; item:
     <li className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
       <div className="min-w-0 space-y-1">
         <div className="flex min-w-0 items-center gap-2">
-          {item.status && present(row, item.status) && <Value row={row} fieldRef={item.status} fallback="badge" />}
+          {item.status && present(row, item.status) && <Value row={row} fieldRef={item.status} fallback="badge" fields={fields} />}
           {typeof href === "string" && /^https?:\/\//.test(href) ? (
             <a href={href} target="_blank" rel="noreferrer" className="block truncate text-sm font-medium hover:underline">
               {title}
@@ -74,7 +75,7 @@ export function ListItemRow({ row, item }: { row: Record<string, unknown>; item:
             {subtitle.map((r, i) => (
               <span key={refField(r)} className="inline-flex items-center gap-1.5">
                 {i > 0 && <span aria-hidden>·</span>}
-                <Value row={row} fieldRef={r} fallback={typeof r === "string" ? "text" : undefined} />
+                <Value row={row} fieldRef={r} fallback={typeof r === "string" ? "text" : undefined} fields={fields} />
               </span>
             ))}
             {refs.map((r) => (
@@ -87,7 +88,7 @@ export function ListItemRow({ row, item }: { row: Record<string, unknown>; item:
         <div className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted-foreground">
           {item.aside.map((r) => (
             <span key={refField(r)}>
-              <Value row={row} fieldRef={r} />
+              <Value row={row} fieldRef={r} fields={fields} />
             </span>
           ))}
         </div>

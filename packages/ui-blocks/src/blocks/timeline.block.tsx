@@ -45,7 +45,7 @@ export default defineBlock({
     ],
     defaultWidth: 6,
   },
-  Component: ({ rows, props: p }) => {
+  Component: ({ rows, fields, props: p }) => {
     if (!rows.length) return <Empty>{p.emptyState ?? "No data"}</Empty>
     return (
       <ol className="relative space-y-4 border-l pl-5">
@@ -77,7 +77,7 @@ export default defineBlock({
                       <FormattedValue
                         row={row}
                         field={refField(r)}
-                        options={typeof r === "string" ? { format: "text" } : { format: r.format ?? defaultFormat(row, r.field), tones: r.tones }}
+                        options={typeof r === "string" ? { format: "text" } : { format: r.format ?? defaultFormat(row, r.field, fields), tones: r.tones }}
                       />
                     </span>
                   ))}

@@ -1,5 +1,4 @@
 import type { z } from "zod"
-import type { EntityKind } from "./entities"
 import type { Shape } from "./transform"
 import { MAIN_INPUT } from "./sandbox-limits"
 
@@ -13,8 +12,8 @@ export interface BlockManifest<P extends z.ZodType = z.ZodType> {
   title: string
   /** Written for the AI: when to use this block. */
   description: string
-  /** Entity kinds the block can render. Empty = block needs no data source. */
-  accepts: EntityKind[] | "any"
+  /** Entity kinds the block can render (built-in or declared). Empty = block needs no data source. */
+  accepts: readonly string[] | "any"
   /** Data shapes the block renders (derived from the source's transform). Default ["list"]. */
   shapes?: Shape[]
   props: P

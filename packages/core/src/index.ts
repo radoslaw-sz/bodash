@@ -1,5 +1,6 @@
 export * from "./entities"
 export * from "./fields"
+export * from "./entity-check"
 export * from "./transform"
 export * from "./cache-policy"
 export * from "./swr-cache"

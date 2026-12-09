@@ -11,12 +11,18 @@
  * Refused before anything is written: a source that uses the network directly or imports BoDash's
  * internals, and a bundle that (through any dependency) reaches Node's network modules, the global
  * fetch, XMLHttpRequest or WebSocket. A connector reaches the network only through `ctx.http`.
+ * Also refused: entity kinds the connectors declare that do not fit (`checkConnectorEntities`), and
+ * data that does not match its kind — each resource's live fetch over its recording
+ * (`connectors/<name>/recordings/<resource>.json`, replayed through `ctx.http`) and its mocks, checked
+ * strictly. Recordings that look like they hold real emails or tokens are warnings.
  * Lives in the SDK so the bundle matches the SDK the project is written against; the CLI
  * (`bodash deploy`, `bodash dev`) calls it from the project's own node_modules.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import path from "node:path"
+import { checkConnectorEntities, entityKinds, type Connector } from "@bodash/core"
+import { checkConnectorData, scanRecordingSecrets } from "@bodash/core/connector-data"
 import { NETWORK_MODULES, connectorInternalImports, connectorNetworkBypasses, sourceFiles, usesNetworkDirectly } from "@bodash/core/connector-scan"
 import { SDK_VERSION } from "./version"
 
@@ -37,6 +43,8 @@ export interface BuildExtensionResult {
   /** The connector ids the bundle exports (it is loaded once to check). */
   connectors: string[]
   bytes: number
+  /** Worth a look, not blocking: recordings that seem to hold real emails or tokens, responses never requested. */
+  warnings: string[]
 }
 
 /** What is wrong with a project, all at once (a list the user and their AI can fix in one go). */
@@ -130,8 +138,11 @@ export async function buildExtension(projectDir: string, outDir: string = path.j
   const tmp = path.join(outDir, `.${EXT_BUNDLE}.${process.pid}.tmp.cjs`)
   writeFileSync(tmp, code)
   let ids: string[]
+  const warnings: string[] = []
   try {
-    ids = loadedConnectorIds(tmp, manifest.namespace)
+    const loaded = loadedConnectors(tmp, manifest.namespace)
+    ids = loaded.map((c) => c.manifest.id)
+    warnings.push(...(await checkData(loaded, entries, connectorsDir, manifest.namespace)))
   } catch (e) {
     rmSync(tmp, { force: true })
     throw e
@@ -139,11 +150,32 @@ export async function buildExtension(projectDir: string, outDir: string = path.j
   const out = { namespace: manifest.namespace, sdk: manifest.sdk, builtWith: SDK_VERSION }
   renameSync(tmp, path.join(outDir, EXT_BUNDLE))
   writeFileSync(path.join(outDir, EXT_MANIFEST), `${JSON.stringify(out, null, 2)}\n`)
-  return { outDir, manifest: out, connectors: ids, bytes: Buffer.byteLength(code) }
+  return { outDir, manifest: out, connectors: ids, bytes: Buffer.byteLength(code), warnings }
+}
+
+/**
+ * The connectors' entity kinds and data, as the instance will see them: declarations (names, fields, limits), then
+ * every resource's live fetch over its recording and its mocks, strictly. `entries[i]` is the file of connector i
+ * (`resend.ts` → recordings in `connectors/resend/recordings/`). Returns the warnings; throws with every problem.
+ */
+async function checkData(connectors: Connector[], entries: string[], connectorsDir: string, namespace: string): Promise<string[]> {
+  const kindErrors = checkConnectorEntities(connectors, namespace)
+  if (kindErrors.length) throw new ExtensionBuildError(kindErrors)
+  const kinds = entityKinds(connectors)
+  const problems: string[] = []
+  const warnings: string[] = []
+  for (const [i, c] of connectors.entries()) {
+    const dir = path.join(connectorsDir, entries[i]!.replace(/\.ts$/, ""))
+    const report = await checkConnectorData(c, dir, { kinds })
+    problems.push(...report.errors)
+    warnings.push(...report.warnings, ...scanRecordingSecrets(dir).map((w) => `connectors/${path.relative(connectorsDir, dir)}/${w}`))
+  }
+  if (problems.length) throw new ExtensionBuildError(problems)
+  return warnings
 }
 
 /** Loads the bundle once, as the instance will, and checks what it exports. */
-function loadedConnectorIds(file: string, namespace: string): string[] {
+function loadedConnectors(file: string, namespace: string): Connector[] {
   const req = createRequire(file)
   let mod: { connectors?: unknown }
   try {
@@ -155,15 +187,14 @@ function loadedConnectorIds(file: string, namespace: string): string[] {
   }
   const list = Array.isArray(mod.connectors) ? mod.connectors : []
   const problems: string[] = []
-  const ids = list.map((c, i) => {
+  list.forEach((c, i) => {
     const id = (c as { manifest?: { id?: unknown } })?.manifest?.id
     if (typeof id !== "string" || typeof (c as { fetch?: unknown }).fetch !== "function") {
       problems.push(`connector #${i + 1} is not a connector: its file must \`export default defineConnector({ manifest, fetch })\``)
-      return ""
+      return
     }
     if (!id.startsWith(`${namespace}.`)) problems.push(`connector "${id}" must be named "${namespace}.<name>" (the namespace in ${EXT_MANIFEST})`)
-    return id
   })
   if (problems.length) throw new ExtensionBuildError(problems)
-  return ids
+  return list as Connector[]
 }

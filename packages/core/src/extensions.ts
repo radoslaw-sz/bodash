@@ -1,6 +1,7 @@
 import type { BlockDefinitionLike } from "./extensions-types"
 import type { Connector } from "./connector"
 import { Registry } from "./registry"
+import { checkEntityDeclaration, isBuiltinKind } from "./fields"
 import { builtWithFits, sdkSatisfies } from "./sdk-version"
 
 /**
@@ -100,6 +101,8 @@ export function registerExtensions<B extends BlockDefinitionLike>(
         for (const item of items)
           for (const id of [item.manifest.id, ...(item.manifest.renamedFrom ?? [])])
             if ((registry as Registry<BlockDefinitionLike>).get(id)) throw new Error(`${kind} "${id}" is already registered`)
+      const kindErrors = checkConnectorEntities(ext.connectors, namespace, connectors.list())
+      if (kindErrors.length) return disabled(kindErrors.join("; "))
       const reason = options.check?.(ext)
       if (reason) return disabled(reason)
       connectors.registerExternal(namespace, ...ext.connectors)
@@ -109,6 +112,40 @@ export function registerExtensions<B extends BlockDefinitionLike>(
     }
     return { ...base, status: "active" }
   })
+}
+
+/**
+ * The entity kinds connectors declare and use: each declaration valid
+ * (`checkEntityDeclaration`) and named in `namespace`, declared once (here
+ * and among `registered`), and every resource on a built-in kind or one
+ * declared in the same namespace. Built-in connectors (`namespace`
+ * undefined) declare none: built-in kinds live in `entities.ts`.
+ */
+export function checkConnectorEntities(
+  connectors: readonly Pick<Connector, "manifest">[],
+  namespace: string | undefined,
+  registered: readonly Pick<Connector, "manifest">[] = [],
+): string[] {
+  const errors: string[] = []
+  const taken = new Set(registered.flatMap((c) => (c.manifest.entities ?? []).map((d) => d.kind)))
+  const declared = new Set<string>()
+  for (const c of connectors) {
+    const at = `connector "${c.manifest.id}"`
+    for (const d of c.manifest.entities ?? []) {
+      if (namespace === undefined) {
+        errors.push(`${at}: built-in connectors declare no entity kinds — add "${d.kind}" to entities.ts`)
+        continue
+      }
+      errors.push(...checkEntityDeclaration(d, namespace).map((e) => `${at}: ${e}`))
+      if (declared.has(d.kind) || taken.has(d.kind)) errors.push(`${at}: entity "${d.kind}" is already declared`)
+      declared.add(d.kind)
+    }
+  }
+  for (const c of connectors)
+    for (const r of c.manifest.resources)
+      if (!isBuiltinKind(r.entity) && !declared.has(r.entity))
+        errors.push(`connector "${c.manifest.id}" resource "${r.id}": unknown entity kind "${r.entity}" — use a built-in one or declare it in \`entities\``)
+  return errors
 }
 
 /** Survives a JSON round trip unchanged: plain objects, arrays, strings, finite numbers, booleans, null. */

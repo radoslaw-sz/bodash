@@ -66,11 +66,11 @@ export const ProposedResourceSchema = z.object({
   description: z.string(),
   entity: z
     .string()
-    .describe(`Entity kind this resource maps to. Prefer an existing one: ${ENTITY_KINDS.join(", ")}. Otherwise propose a new kind name.`),
+    .describe(`Entity kind this resource maps to. Prefer an existing one: ${ENTITY_KINDS.join(", ")}. Otherwise propose a new kind name — a connector in the user's BoDash project declares it as <namespace>.<name>.`),
   suggestedEntity: z
     .string()
     .optional()
-    .describe("Only when `entity` is not an existing kind: short description of the fields the new entity needs"),
+    .describe("Only when `entity` is not an existing kind: the fields the new entity needs (name, type, unit for numbers) — the starting point of its declaration"),
   apiHint: z.string().optional().describe("API endpoint / SDK call that provides the data"),
 })
 

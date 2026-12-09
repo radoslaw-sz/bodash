@@ -91,7 +91,7 @@ server.registerTool(
   {
     title: "List connectors, blocks and entity fields",
     description:
-      "Overview of what BoDash has: connectors (status, resources, credential fields), UI blocks (id, shapes, accepted entities, description — props come from get_prompt('create-view', { blocks })), saved sandbox blocks and the fields of each entity kind. Without JSON schemas (those are in the create_view / update_view tool schemas).",
+      "Overview of what BoDash has: connectors (status, resources, credential fields), UI blocks (id, shapes, accepted entities, description — props come from get_prompt('create-view', { blocks })), saved sandbox blocks and the fields of each entity kind (kinds a connector declares are listed in entityKinds; their fields come from get_prompt('create-view', { kinds })). Without JSON schemas (those are in the create_view / update_view tool schemas).",
     inputSchema: {},
   },
   async () => {

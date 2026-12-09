@@ -1,4 +1,4 @@
-import { checkTemplate } from "@bodash/core"
+import { checkConnectorEntities, checkTemplate } from "@bodash/core"
 import { describe, expect, it } from "vitest"
 import { blockMigrations, connectors, widgetCatalog } from "./plugins"
 
@@ -22,5 +22,12 @@ describe("connector templates", () => {
 
   it.each(all.map((t) => [`${t.connector} › ${t.id}`, t.template] as const))("%s fits the catalog", (_, template) => {
     expect(checkTemplate(template, catalog, blockMigrations)).toEqual([])
+  })
+})
+
+describe("built-in connectors", () => {
+  // Built-in kinds live in entities.ts; only a customer's extension declares its own (`manifest.entities`).
+  it("map their resources onto built-in entity kinds and declare none", () => {
+    expect(checkConnectorEntities(connectors.list().filter((c) => !c.manifest.id.includes(".")), undefined)).toEqual([])
   })
 })

@@ -54,6 +54,8 @@ describe("build-connector prompt", () => {
     expect(text).toContain("apps/portal/lib/plugins.ts")
     expect(text).toContain("<namespace>.render")
     expect(text).not.toContain("extensions/")
+    expect(text).toContain("add the kind to `packages/core/src/entities.ts`")
+    expect(text).not.toContain("**declare a kind**")
   })
 
   it("builds the user's own connector in their BoDash project for a namespaced id, within 16 KB", () => {
@@ -68,6 +70,15 @@ describe("build-connector prompt", () => {
     expect(text).toContain('id: "acme.render"')
     expect(text).toContain("`connectors/render.ts`: the connector, `export default defineConnector(...)`")
     expect(text).toContain("connectors/render/live.ts")
+    // a kind of its own when none fits, data checked over recordings
+    expect(text).toContain("**declare a kind** in `manifest.entities`")
+    expect(text).toContain('kind: "acme.<name>"')
+    expect(text).toContain("ISO 8601 **with a zone**")
+    expect(text).toContain("joined with \", \"")
+    expect(text).toContain("describeConnectorData(connector, import.meta.dirname)")
+    expect(text).toContain("connectors/render/recordings/<resource>.json")
+    expect(text).toContain("`bodash deploy` runs the same check")
+    expect(text).not.toContain("**stop** and propose")
     expect(text).toContain("node_modules/@bodash-app/sdk/dist/index.d.ts")
     expect(text).toContain("https://github.com/radoslaw-sz/bodash/tree/main/packages/connectors/vercel/src")
     // Checked in the user's own instance (their repositories), not in the scratch one of `bodash dev`.

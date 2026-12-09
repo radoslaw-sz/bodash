@@ -144,6 +144,8 @@ services:
       BODASH_CONNECTIONS: \${BODASH_DEV_CONNECTIONS:-}
       BODASH_DATA_DIR: /data
       BODASH_TELEMETRY: "0"
+      # The first live fetch of each resource is also checked strictly: get_resource_data names every record that does not fit its kind.
+      BODASH_DATA_CHECK: strict
     volumes: ["./${DEV_EXT_OUT}:/app/extensions:ro", "./${DEV_DATA}:/data"]
     ports: ["127.0.0.1:\${BODASH_DEV_PORT:-${DEFAULT_DEV_PORT}}:3000"]
 
@@ -164,19 +166,24 @@ The instance loads the connectors at start-up — there is no image to build.
 - \`bodash.ext.json\` — namespace and the SDK range.
 - \`connectors/<name>.ts\` — \`export default defineConnector({ manifest: { id: "${namespace}.<name>", … }, fetch })\`,
   one file per connector; its other modules and tests go in \`connectors/<name>/\`.
+- \`connectors/<name>/recordings/<resource>.json\` — raw API responses (anonymised) each resource's live fetch is checked against.
 - \`${SANDBOX_DIR}/<id>/block.tsx\` + \`block.json\` — sandbox blocks (\`bodash blocks pull\` writes them from the instance).
 
 ## Rules
 - Import BoDash only from \`@bodash-app/sdk\` (and \`@bodash-app/sdk/testing\` in tests) — never \`@bodash/*\`.
 - Reach the network only through \`ctx.http\` — not \`fetch\`, \`node:http(s)\`, \`net\`, \`tls\`, \`WebSocket\`, nor a
   dependency that uses them: \`bodash deploy\` refuses such a bundle.
-- Ids carry the namespace: connectors \`${namespace}.<name>\`, dimensions \`${namespace}.<name>:<dim>\`, templates \`${namespace}-…\`.
+- Ids carry the namespace: connectors \`${namespace}.<name>\`, dimensions \`${namespace}.<name>:<dim>\`, templates \`${namespace}-…\`,
+  entity kinds a connector declares (\`manifest.entities\`) \`${namespace}.<name>\`.
+- Records match their entity kind exactly (declared fields only, dates ISO 8601 with a zone): \`bodash deploy\` replays each
+  resource's recording through its live fetch and refuses the bundle when a record does not fit.
 - Never put credentials in code or files: the user enters them in BoDash (Connections).
 - New connector: \`get_prompt('build-connector', { id: '${namespace}.<name>' })\` from the bodash MCP server
   (BoDash offers it for each connector a scan proposes).
 
 ## Commands
-- \`npm test\` — the connectors' tests (each has \`describeConnectorSources(import.meta.dirname)\`).
+- \`npm test\` — the connectors' tests (each has \`describeConnectorSources(import.meta.dirname)\` and
+  \`describeConnectorData(connector, import.meta.dirname)\`).
 - \`npx bodash deploy\` — install (first time), tests, bundle, restart the instance, report whether the extension is active.
   This is how a connector reaches the user's BoDash, with their scanned repositories: run it after every change.
 - \`npx bodash dev\` — optional: a separate scratch instance on http://127.0.0.1:${DEFAULT_DEV_PORT} (its own empty data,

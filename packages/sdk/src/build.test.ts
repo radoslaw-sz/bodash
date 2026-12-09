@@ -86,4 +86,53 @@ describe("buildExtension", () => {
     expect(await problems(project({}, { namespace: "Acme" }))).toHaveLength(2)
     expect(existsSync(path.join(dir, ".bodash/ext", ".extension.cjs.tmp"))).toBe(false)
   })
+
+  describe("entity kinds and data", () => {
+    const EMAIL = `import { defineConnector, type CustomEntity } from "@bodash-app/sdk"
+type Raw = { id: string; to: string[]; subject: string; last_event: string; created_at: string }
+const toEmail = (e: Raw): CustomEntity => ({ kind: "acme.email", id: e.id, provider: "resend", to: MAP_TO, subject: e.subject, status: e.last_event, sentAt: new Date(e.created_at.replace(" ", "T") + "Z").toISOString() })
+export default defineConnector({
+  manifest: {
+    id: "acme.resend", name: "Resend", description: "d", credentials: [], detect: {},
+    entities: [{ kind: "acme.email", title: "Email", description: "One sent email", timeField: "sentAt", fields: [
+      { name: "to", type: "string", description: "Recipients, comma-separated" },
+      { name: "subject", type: "string" },
+      { name: "status", type: "enum", values: ["sent", "delivered", "bounced"] },
+      { name: "sentAt", type: "date" },
+    ] }],
+    resources: [{ id: "emails", title: "Emails", description: "d", entity: "acme.email" }],
+  },
+  fetch: async (_r, _p, ctx) => {
+    if (ctx.mode === "mock") return [{ kind: "acme.email", id: "m1", provider: "resend", to: "a@example.com", subject: "Hi", status: "sent", sentAt: "2026-12-01T10:00:00Z" }]
+    const res = await ctx.http!("https://api.resend.com/emails?limit=100")
+    const body = (await res.json()) as { data: Raw[] }
+    return body.data.map(toEmail)
+  },
+})
+`
+    const RECORDING = (email = "a@example.com") =>
+      JSON.stringify({ responses: [{ url: "https://api.resend.com/emails?limit=100", body: { data: [{ id: "e1", to: [email, "b@example.com"], subject: "Welcome", last_event: "delivered", created_at: "2026-12-01 10:00:00.123" }] } }] })
+
+    it("builds a connector that declares a kind and maps a recorded response onto it", async () => {
+      const dir = project({ "connectors/resend.ts": EMAIL.replace("MAP_TO", `e.to.join(", ")`), "connectors/resend/recordings/emails.json": RECORDING() })
+      const r = await buildExtension(dir)
+      expect(r.connectors).toEqual(["acme.resend"])
+      expect(r.warnings).toEqual([])
+    })
+
+    it("refuses a mapping that does not fit the kind, a missing recording and a bad declaration", async () => {
+      const list = project({ "connectors/resend.ts": EMAIL.replace("MAP_TO", "e.to"), "connectors/resend/recordings/emails.json": RECORDING() })
+      expect(await problems(list)).toEqual([expect.stringMatching(/resource "emails" \(recording\): record 0 \(id "e1"\): field "to" must be a string, got \["a@example.com","b@example.com"\]/)])
+      const none = project({ "connectors/resend.ts": EMAIL.replace("MAP_TO", `e.to.join(", ")`) })
+      expect(await problems(none)).toEqual([expect.stringMatching(/resource "emails": no recording: add recordings\/emails\.json/)])
+      const outside = project({ "connectors/resend.ts": EMAIL.replace("MAP_TO", `e.to.join(", ")`).replaceAll("acme.email", "other.email"), "connectors/resend/recordings/emails.json": RECORDING() })
+      expect(await problems(outside)).toContainEqual(expect.stringMatching(/entity "other\.email": must be named "acme\.<name>"/))
+    })
+
+    it("warns about real-looking emails in recordings", async () => {
+      const dir = project({ "connectors/resend.ts": EMAIL.replace("MAP_TO", `e.to.join(", ")`), "connectors/resend/recordings/emails.json": RECORDING("jan@firma.pl") })
+      const r = await buildExtension(dir)
+      expect(r.warnings).toEqual([expect.stringMatching(/connectors\/resend\/recordings\/emails\.json: responses\[0\]\.body\.data\[0\]\.to\[0\] — looks like a real email address \(jan@firma\.pl\)/)])
+    })
+  })
 })

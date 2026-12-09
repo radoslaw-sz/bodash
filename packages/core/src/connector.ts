@@ -1,4 +1,5 @@
-import type { Entity, EntityKind } from "./entities"
+import type { Entity } from "./entities"
+import type { EntityKindDeclaration } from "./fields"
 import type { ViewSpecInput } from "./view"
 
 /**
@@ -28,7 +29,8 @@ export interface ConnectorResource {
   id: string
   title: string
   description: string
-  entity: EntityKind
+  /** A built-in entity kind (`deployment`, …) or one a connector of the same extension declares in `entities` (`acme.email`). */
+  entity: string
   params?: ResourceParam[]
   /** Fields only `Connector.enrich` fills (one request per item, e.g. CI checks) — the Portal asks for them for the rows a widget shows. */
   enriched?: string[]
@@ -61,6 +63,13 @@ export interface ConnectorManifest {
     patterns?: string[]
   }
   resources: ConnectorResource[]
+  /**
+   * Entity kinds this connector declares, for data no built-in kind describes
+   * truthfully — only in a customer's extension, named `<namespace>.<name>`.
+   * Plain data: fields as `FieldMeta`, a date `timeField`. Any resource of the
+   * same extension may use them.
+   */
+  entities?: EntityKindDeclaration[]
   /**
    * Capabilities beyond reading resources (every resource already provides
    * `<entity>:read`), e.g. `pipeline-run:write` once the connector has actions.
@@ -196,7 +205,7 @@ export const isQueryBudgetError = (err: unknown): err is QueryBudgetError => err
  * Connectors may also return a bare array (= complete).
  */
 export interface FetchResult {
-  data: Entity[]
+  data: AnyEntity[]
   truncated?: boolean
 }
 
@@ -208,7 +217,7 @@ export interface Connector {
   bind?: ConnectorBinding
   /** Loaders for native dimensions whose values come from the provider (by dimension name). */
   dimensionValues?: Record<string, DimensionValuesLoader>
-  fetch(resource: string, params: Record<string, string>, ctx: FetchContext): Promise<Entity[] | FetchResult>
+  fetch(resource: string, params: Record<string, string>, ctx: FetchContext): Promise<AnyEntity[] | FetchResult>
   /**
    * Fills the resource's `enriched` fields for these items (all read through
    * `ctx.connection`), after the Portal filtered and sorted them — so per-item
@@ -218,7 +227,16 @@ export interface Connector {
   enrich?(resource: string, items: Entity[], ctx: FetchContext): Promise<Entity[]>
 }
 
-export const toFetchResult = (r: Entity[] | FetchResult): FetchResult => (Array.isArray(r) ? { data: r } : r)
+export const toFetchResult = (r: AnyEntity[] | FetchResult): FetchResult => (Array.isArray(r) ? { data: r } : r)
+
+/**
+ * A record of a declared entity kind: the common fields plus the declared ones
+ * (flat values — strings, numbers; dates as ISO 8601 with a zone). No `origin`:
+ * BoDash sets it after fetching.
+ */
+export type CustomEntity = { kind: string; id: string; provider: string; url?: string; refs?: string[] } & { [field: string]: unknown }
+/** What a connector returns: built-in entities or records of a declared kind. */
+export type AnyEntity = Entity | CustomEntity
 
 /**
  * Something the user should know about a widget's data — one shape for every
@@ -226,10 +244,11 @@ export const toFetchResult = (r: Entity[] | FetchResult): FetchResult => (Array.
  * - truncated: the provider has more than one page; counts are lower bounds
  * - unbound: a repository in scope has no identifiers for the connector
  * - fetch-failed: one target failed; the rest of the data is still shown
+ * - invalid-data: records or values did not match the entity kind (wrong type → value dropped, no id / time → record dropped, unknown enum value → kept)
  * Reserved for scope dimensions: dimension-ignored, stale-value, query-limit.
  */
 export interface DataWarning {
-  kind: "truncated" | "unbound" | "fetch-failed" | "dimension-ignored" | "stale-value" | "query-limit"
+  kind: "truncated" | "unbound" | "fetch-failed" | "dimension-ignored" | "stale-value" | "query-limit" | "invalid-data"
   message: string
   connector?: string
   connection?: string

@@ -50,7 +50,7 @@ export default defineBlock({
     ],
     defaultWidth: 6,
   },
-  Component: ({ rows, props: { group, item, itemsPerGroup, limit, emptyState } }) => {
+  Component: ({ rows, fields, props: { group, item, itemsPerGroup, limit, emptyState } }) => {
     if (!rows.length) return <Empty>{emptyState ?? "No data"}</Empty>
     return (
       <div className="space-y-4">
@@ -65,7 +65,7 @@ export default defineBlock({
               </h3>
               <ul className="divide-y">
                 {items.slice(0, itemsPerGroup).map((row, i) => (
-                  <ListItemRow key={String(row.id ?? i)} row={row} item={item} />
+                  <ListItemRow key={String(row.id ?? i)} row={row} item={item} fields={fields} />
                 ))}
               </ul>
             </section>

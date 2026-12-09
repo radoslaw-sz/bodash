@@ -1,5 +1,6 @@
 import { ENTITY_KINDS } from "../entities"
 import { TIME_FIELD } from "../fields"
+import { ID_SEGMENT as SEGMENT } from "../registry"
 import type { PromptDefinition } from "./index"
 
 /**
@@ -18,7 +19,6 @@ import type { PromptDefinition } from "./index"
  */
 
 const json = (v: unknown) => "```json\n" + JSON.stringify(v, null, 2) + "\n```"
-const SEGMENT = /^[a-z0-9][a-z0-9-]*$/
 /** The public repository: reference connectors for a project that has no checkout. */
 const REPO = "https://github.com/radoslaw-sz/bodash/tree/main"
 
@@ -68,6 +68,15 @@ function project(namespace: string, name: string): Layout {
     ship: `the connector runs in their instance since \`npx bodash deploy\`; a repository whose scan proposed "${name}" now reads through \`${namespace}.${name}\` — it shows as "available" (Integrations, and the repository on Repositories), with no new scan. Each change: \`npx bodash deploy\` again. Upgrades of BoDash: \`npx bodash upgrade\` checks the new image runs the project's connectors first.`,
   }
 }
+/** How a user's connector declares an entity kind — the rules `checkEntityDeclaration` and `checkRows` enforce. */
+const declareKind = (namespace: string) => `When none fits, **declare a kind** in \`manifest.entities\` (plain data) and use it as the resource's \`entity\`; start from \`suggestedEntity\` in the proposal:
+     \`{ kind: "${namespace}.<name>", title, description /* what one record is */, fields: [{ name, type, description?, values?, optional? }], timeField }\`
+     - Types: \`string\`; \`number\` (finite; its description names the unit — "Cost, USD", "Input tokens", "Uptime, % (0–100)"); \`duration\` (seconds); \`date\` (ISO 8601 **with a zone**, \`2026-12-09T10:00:00Z\`, or a day \`2026-12-09\` — APIs often send times without a zone (\`2026-12-09 10:00:00\`): convert them to UTC from what the docs say they are; epoch seconds / ms with \`new Date(…).toISOString()\`); \`enum\` (with \`values\`, ≤ 20); \`user\` (login or name); \`url\`. \`timeField\`: a required date field — ranges and the default order use it.
+     - Flat records, one record = one thing, at most 30 fields. No lists or objects: a list to show (\`to: string[]\`) → one string joined with ", "; when one element matters → that element; how many → a \`number\` field (\`recipients\`); ids of other systems → \`refs\`.
+     - Every kind has \`id\`, \`provider\`, \`url?\`, \`refs\` already — do not declare them. Records (\`CustomEntity\` from \`@bodash-app/sdk\`) carry \`kind: "${namespace}.<name>"\` and only declared fields — never \`origin\` (BoDash sets it after the fetch).`
+
+const RECORDINGS = `A recording: \`{ params, credentials /* fake */, responses: [{ method?, url, match?: { headers?, body? }, status?, headers?, body }] }\` — \`body\` the raw response, from the provider's docs or a real call **anonymised** (emails @example.com, fake ids and names, no tokens). Requests match on method + URL (query order does not matter); \`match\` tells apart calls the URL does not (AWS \`X-Amz-Target\`, GraphQL: a subset of the JSON body); several matches are used in order (pages).`
+
 export const buildConnector: PromptDefinition = {
   name: "build-connector",
   description:
@@ -119,7 +128,7 @@ ${layout.readFirst}
 2. **Manifest** (\`defineConnector({ manifest, bind, fetch, enrich?, dimensionValues? })\`):
    - \`id: "${id}"\`, \`name\`, \`description\` (one line, for people and the AI), lucide \`icon\`, \`credentialsUrl\`, \`credentials\` (\`secret: true\` for tokens; least privilege, read-only scopes — say which in \`help\`; \`kind: "url"\` on a field that says where requests go, such as a host or base URL, so changing it requires the secrets again). Never a repository / project id in credentials: those come from scope.
    - \`detect\`: files / dependencies / patterns from the evidence above, so future scans recognise it — and one pattern per identifier \`bind.repo\` reads, naming its key, like the built-in connectors: \`"the project name from … — report it as identifiers.project (BoDash binds a repository by it)"\`. The next repositories are scanned with these hints: a key they report differently leaves that repository unbound.
-   - \`resources\`: each maps onto one existing entity kind (${ENTITY_KINDS.join(", ")}); return the entity types from \`@bodash-app/sdk\` (\`Deployment\`, \`PullRequest\`, …) so field names and types match \`entities.ts\` — widgets, transforms and formatters only know those fields. If a resource needs a new kind, **stop** and propose the entity schema to the user first. \`params\`: only what a widget may set; ones filled from scope say so in their label.
+   - \`resources\`: each maps onto one entity kind (\`entity\`). Prefer a built-in one (${ENTITY_KINDS.join(", ")}) when its fields tell the truth about the data; return its type from \`@bodash-app/sdk\` (\`Deployment\`, \`PullRequest\`, …) — widgets, transforms and formatters only know a kind's fields. ${namespace ? declareKind(namespace) : "When none fits, ask the user, then add the kind to `packages/core/src/entities.ts` as CLAUDE.md says (schema with `x-field`, `fields.ts` `SCHEMAS` / `TIME_FIELD`, SDK type export, tones in `ui-blocks` `format.tsx`)."} \`params\`: only what a widget may set; ones filled from scope say so in their label.
    - Fill \`refs\` with cross-system ids (commit SHAs, issue keys, PR numbers) — that is what joins this provider with the others.
    - \`cache.ttl\` only when the default (5m) does not fit, e.g. \`"1m"\` for live status, \`"1h"\` for slow-changing lists.
    - Native dimensions (optional): things only this provider has that users filter by (projects, environments, queues). \`manifest.dimensions\` (name, label, allLabel, description, fixed \`values\` or a \`dimensionValues[name]\` loader through \`ctx.http\`; \`dependsOn: ["repo"]\` when values depend on the picked repositories) + \`bind[name]\` mapping a value onto a resource param. Pick a dimension whose \`"*"\` means "no filter".
@@ -127,17 +136,18 @@ ${layout.readFirst}
 4. **\`fetch(resource, params, ctx)\`** — live from \`${layout.src}/live.ts\` when \`ctx.mode === "live"\` (credentials saved), mocks otherwise:
    - **HTTP only through \`ctx.http\`** (per-connection cache with ETag, rate limit, the widget's request budget, no private addresses) — never the global \`fetch\`, never another HTTP client. \`ctx.http\` throws \`QueryBudgetError\` when the budget is used up: never swallow it (\`isQueryBudgetError\`) — at most stop paging, return what you have with \`truncated: true\`.
    - **Pages.** \`ctx.hint.pages === "all"\`: the widget aggregates or filters, so follow pagination up to \`MAX_PAGES\`; otherwise one page. Return \`{ data, truncated }\`: \`truncated: true\` whenever the provider has more than you returned (next link / cursor / page cap), so counts show "30+" instead of a wrong number.
-   - **Range.** \`ctx.range\` (\`since\` / \`until\`, ISO) is on \`ctx.range.field\`, default the entity's time field (${Object.entries(TIME_FIELD).map(([k, f]) => `${k}: \`${f}\``).join(", ")}). When the API can filter by that date, pass the bounds; when results come newest-first, stop paging once past \`since\`. Bounds on another field: ignore them (BoDash filters after fetching — ignoring is never wrong, only wasteful).
+   - **Range.** \`ctx.range\` (\`since\` / \`until\`, ISO) is on \`ctx.range.field\`, default the entity's time field (${Object.entries(TIME_FIELD).map(([k, f]) => `${k}: \`${f}\``).join(", ")}; a declared kind: its \`timeField\`). When the API can filter by that date, pass the bounds; when results come newest-first, stop paging once past \`since\`. Bounds on another field: ignore them (BoDash filters after fetching — ignoring is never wrong, only wasteful).
    - **Order.** \`ctx.order === "asc"\`: page oldest-first if the API can sort, so a page cap drops the rows the widget needs least.
    - **Per-item requests (N+1)** — details the list endpoint lacks (checks, reviewers, …): never in \`fetch\`. Declare them in \`resource.enriched\` and fill them in \`enrich(resource, items, ctx)\`; BoDash calls it only for the rows a widget shows.
    - **Errors**: on a non-OK response throw an \`Error\` with the message \`${proposal.name} <status> on <path>: <provider message>\` — never include the token, headers or the full URL with credentials. One failing repository does not need special handling: BoDash shows the rest with a warning.
-   - Mocks (\`${layout.src}/mock.ts\`): realistic, built from the identifiers above, filtered by \`params\` like the live path, with \`refs\`; they are what a user sees before connecting.
+   - Mocks (\`${layout.src}/mock.ts\`): realistic, built from the identifiers above, filtered by \`params\` like the live path, with \`refs\`; they are what a user sees before connecting, and pass the same strict check as live data (step 6).
 5. **Templates** (\`manifest.templates\`): one or two views with existing blocks only — copy the shape of vercel's (\`createdBy: "template"\`, \`cards\` with a \`summary\` card, no scope, no repo params). Use \`source.range\` + \`transform\` for counts instead of fetching everything. Every field a widget names must exist on the entity, and the props must fit the block (\`list_catalog\`). The Portal's tests check every template (\`checkTemplate\`, step 8).
 6. **Tests** (both required):
    - \`${layout.src}/network.test.ts\`: \`describeConnectorSources(import.meta.dirname)\`${namespace ? ` and \`describeConnectorSources(path.dirname(import.meta.dirname))\` (the entry file \`connectors/${name}.ts\`)` : ""} from \`@bodash-app/sdk/testing\` — fails on the global \`fetch\`, \`node:http(s)\` or an import from \`@bodash/*\` other than the SDK. Do not add an HTTP library either: the check cannot see it, but it would bypass \`ctx.http\` just the same.
+   - \`${layout.src}/data.test.ts\`: \`describeConnectorData(connector, import.meta.dirname)\` from \`@bodash-app/sdk/testing\` — runs each resource's **live** \`fetch\` against recorded raw API responses (\`${layout.src}/recordings/<resource>.json\`, one per resource) and checks the records **strictly** against the entity kind, mocks too. ${RECORDINGS}${namespace ? " `bodash deploy` runs the same check and refuses a bundle that fails it." : ""}
    - \`${layout.src}/live.test.ts\`: a fake \`ctx.http\` that answers from fixtures and records the requested paths (see vercel / supabase). Cover: mapping of one item (every required field, \`refs\`); one page vs \`pages: "all"\` up to \`MAX_PAGES\` with \`truncated\`; range bounds passed to the API and paging stopped past \`since\`; \`QueryBudgetError\` propagates or ends paging with \`truncated\`; an error response throws without the token in the message.
 7. ${layout.register}
-8. **Check**: ${layout.check}
+8. **Check**: ${layout.check} Once the user has added a connection, read each resource live with \`get_resource_data\`: warnings of kind \`invalid-data\` say where the real API and your mapping differ — fix the mapping and add the case to the recordings.
 9. **Tell the user**: ${layout.ship} They enter credentials in BoDash — never paste them to you. Name the token scopes it needs and anything you left out (resources, write actions, entity kinds you would have needed).`
   },
 }

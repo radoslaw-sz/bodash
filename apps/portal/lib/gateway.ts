@@ -56,12 +56,17 @@ import {
   type Widget,
   type DataSource,
   type Shape,
-  type EntityKind,
+  type EntityKindInfo,
+  type FieldMeta,
+  type InvalidData,
+  checkRows,
+  describeInvalid,
+  mergeInvalid,
+  outputFields,
   applyTransform,
   exampleInputs,
   filterRange,
   resolveRange,
-  TIME_FIELD,
   fetchPlan,
   rangeField,
   cachePolicy,
@@ -82,7 +87,7 @@ import { createHash } from "node:crypto"
 import { connectionHttp, newBudget, type Budget } from "./http"
 import { checkSandboxWidget, getSandboxBlockStore, promotedTo, sandboxLookup, type SandboxLookup } from "./sandbox"
 import { fetchCache, invalidate, widgetCache } from "./source-cache"
-import { blockMigrations, blocks, canQuery, connectors, widgetCatalog } from "./plugins"
+import { blockMigrations, blocks, canQuery, connectors, kinds, widgetCatalog } from "./plugins"
 import { ownConnectorId, projectNamespace } from "./namespace"
 
 /**
@@ -552,19 +557,53 @@ export async function fetchResource(
   const credentials = opts.sample ? undefined : (await store.connections.get(connection))?.credentials
   const mode: "mock" | "live" = credentials ? "live" : "mock"
   const http = connectionHttp(connection, credentials, opts.budget ?? newBudget())
-  const { data, truncated = false } = toFetchResult(await connector.fetch(resource, params, { credentials, mode, connection, http, hint: opts.hint, range: opts.range, order: opts.order }))
-  return { data, truncated, mode, connection, connected: !!credentials }
+  const { data: raw, truncated = false } = toFetchResult(await connector.fetch(resource, params, { credentials, mode, connection, http, hint: opts.hint, range: opts.range, order: opts.order }))
+  // Every record against its entity kind: wrong values dropped, records without id / time dropped (counted), unknown enum values kept.
+  const kind = resourceKind(connectorId, resource)
+  if (!kind) return { data: raw as Entity[], truncated, mode, connection, connected: !!credentials, unknownEnum: {}, sampleErrors: [] as string[] }
+  const sampleErrors = mode === "live" && firstLiveSample(connectorId, resource, connection, kind) ? checkRows(raw.slice(0, STRICT_SAMPLE), kind, "strict").errors : []
+  const checked = checkRows(raw, kind, "lenient")
+  return { data: checked.rows as unknown as Entity[], truncated, mode, connection, connected: !!credentials, invalid: checked.invalid, unknownEnum: checked.unknownEnum, sampleErrors }
+}
+
+/** The entity kind a connector's resource maps to (built-in or declared). */
+export function resourceKind(connectorId: string, resource: string): EntityKindInfo | undefined {
+  const entity = connectors.get(connectorId)?.manifest.resources.find((r) => r.id === resource)?.entity
+  return entity ? kinds.get(entity) : undefined
+}
+
+/**
+ * `BODASH_DATA_CHECK=strict` (the `bodash dev` profile): the first live fetch of each resource through a connection
+ * (and declaration) also checks a sample strictly, so the AI building a connector sees where its mapping and the real API differ.
+ */
+const STRICT_SAMPLE = 20
+const sampled = new Set<string>()
+function firstLiveSample(connectorId: string, resource: string, connection: string, kind: EntityKindInfo): boolean {
+  if (process.env.BODASH_DATA_CHECK !== "strict") return false
+  const key = `${connectorId}/${resource}/${connection}/${kind.hash}`
+  if (sampled.has(key)) return false
+  sampled.add(key)
+  return true
+}
+
+/** Warnings about records that did not match their kind. */
+function invalidDataWarnings(connector: string, connection: string | undefined, r: { invalid?: InvalidData; unknownEnum: Record<string, string[]>; sampleErrors: string[] }): DataWarning[] {
+  const out: DataWarning[] = []
+  const message = describeInvalid(r.invalid, r.unknownEnum)
+  if (message) out.push({ kind: "invalid-data", connector, ...(connection && { connection }), message })
+  if (r.sampleErrors.length)
+    out.push({
+      kind: "invalid-data",
+      connector,
+      ...(connection && { connection }),
+      message: `Live sample does not match the entity kind (strict check, BODASH_DATA_CHECK=strict): ${r.sampleErrors.slice(0, 10).join("; ")}${r.sampleErrors.length > 10 ? `; … ${r.sampleErrors.length - 10} more` : ""}`,
+    })
+  return out
 }
 
 type FetchHint = { limit?: number; pages?: "first" | "all" }
 type FetchRange = { field?: string; since?: string; until?: string }
 
-const TIME_FIELDS = ["timestamp", "createdAt", "startedAt", "updatedAt"] as const
-const timeOf = (e: Entity) => {
-  const rec = e as unknown as Record<string, unknown>
-  for (const f of TIME_FIELDS) if (typeof rec[f] === "string") return rec[f] as string
-  return ""
-}
 
 export interface ScopedFetch {
   data: Entity[]
@@ -575,6 +614,8 @@ export interface ScopedFetch {
   truncated: boolean
   /** Truncated pages, per-repository failures, repos that cannot be bound; the rest of the data is still shown. */
   warnings: DataWarning[]
+  /** What did not match the entity kind and was dropped (values per field, records without id / time). */
+  invalid?: InvalidData
 }
 
 const truncatedWarning = (connector: string, name: string, repo?: Repository): DataWarning => ({
@@ -635,9 +676,10 @@ export async function fetchScoped(
         warnings.push({ kind: "unbound", connector: source.connector, connection: t.query.connection, dimension: "repo", value: r.id, message: `${r.name}: no ${name} identifiers from the scan` })
   if (!bindable.length) {
     if (!live) {
-      const { data, mode, truncated } = await fetchResource(source.connector, source.resource, params, { ...opts, budget })
-      if (truncated) warnings.push(truncatedWarning(source.connector, name))
-      return { data, mode, repos: [], truncated, warnings }
+      const r = await fetchResource(source.connector, source.resource, params, { ...opts, budget })
+      if (r.truncated) warnings.push(truncatedWarning(source.connector, name))
+      warnings.push(...invalidDataWarnings(source.connector, undefined, r))
+      return { data: r.data, mode: r.mode, repos: [], truncated: r.truncated, warnings, ...(r.invalid && { invalid: r.invalid }) }
     }
     // Nothing repository-bound (e.g. Vercel deployments without a project): one account-wide request per connection in scope.
     const inScope = connections.filter((c) => connScope === "*" || connScope.includes(c.id))
@@ -675,12 +717,15 @@ export async function fetchScoped(
   const ok: Repository[] = []
   let succeeded = 0
   let truncated = false
+  let invalid: InvalidData | undefined
   results.forEach((r, i) => {
     const t = bindable[i]!
     if (r.status === "fulfilled") {
       data.push(...withOrigin(r.value.data, t.query.connection, t.query.tags))
       ok.push(...t.repos)
       succeeded++
+      invalid = mergeInvalid(invalid, r.value.invalid)
+      warnings.push(...invalidDataWarnings(source.connector, t.query.connection, r.value))
       if (r.value.truncated) {
         truncated = true
         warnings.push({ ...truncatedWarning(source.connector, name, t.repos[0]), connection: t.query.connection })
@@ -695,8 +740,11 @@ export async function fetchScoped(
       })
   })
   if (!succeeded) throw new Error(warnings.map((w) => w.message).join("\n"))
-  if (results.length > 1) data.sort((a, b) => timeOf(b).localeCompare(timeOf(a)))
-  return { data, mode: "live", repos: ok, truncated, warnings }
+  // Newest first across queries, on the kind's time field (records without a valid one were dropped by the check).
+  const timeField = resourceKind(source.connector, source.resource)?.timeField
+  const timeOf = (e: Entity) => (timeField ? Date.parse(String((e as unknown as Record<string, unknown>)[timeField])) || 0 : 0)
+  if (results.length > 1 && timeField) data.sort((a, b) => timeOf(b) - timeOf(a))
+  return { data, mode: "live", repos: ok, truncated, warnings, ...(invalid && { invalid }) }
 }
 
 /** A source's data after range and transform: `data` = the list (shape list), `rows` = the transform's output for any shape. */
@@ -734,6 +782,8 @@ export async function readSource(
     sample: !!opts.sample,
     repos: repos.map((r) => [r.id, r.bindings]),
     connections: connections.map((c) => [c.id, credentialsHash(c.credentials)]),
+    // Rows are checked against the entity kind before they are cached: a changed declaration must not get rows checked against the old one.
+    kind: resourceKind(source.connector, source.resource)?.hash ?? null,
   }
   const caching: SourceCaching = { base, policy: cachePolicy(refresh?.ttl ?? connector.manifest.cache?.ttl), tags: opts.tags ?? [], force: opts.force }
   const hit = await widgetCache.cached(stableKey({ ...base, recipe, limit: opts.limit }), caching.policy, () => computeSource(source, scope, repos, opts, caching), {
@@ -836,7 +886,8 @@ async function computeSource(
   caching: SourceCaching,
 ): Promise<Omit<SourceData, "fetchedAt" | "stale">> {
   const now = Date.now()
-  const kind = connectors.require(source.connector).manifest.resources.find((r) => r.id === source.resource)?.entity
+  connectors.require(source.connector)
+  const kind = resourceKind(source.connector, source.resource)
   if (!kind) {
     const fetched = await fetchShared(source, scope, repos, { sample: opts.sample }, caching)
     return { ...fetched, shape: "list", rows: fetched.data, recordCount: fetched.data.length }
@@ -882,7 +933,7 @@ async function computeSource(
     const data = await showEnriched(inRange)
     return { ...fetched, warnings, data, shape: "list", rows: data, recordCount }
   }
-  const out = applyTransform(inRange as unknown as Record<string, unknown>[], source.transform, { kind: kind as EntityKind, now, range, defaultSort: `-${TIME_FIELD[kind]}` })
+  const out = applyTransform(inRange as unknown as Record<string, unknown>[], source.transform, { kind, now, range, defaultSort: `-${kind.timeField}` })
   if (out.shape !== "list") return { ...fetched, warnings, data: [], shape: out.shape, rows: out.rows, recordCount }
   const data = await showEnriched(out.rows as unknown as Entity[])
   return { ...fetched, warnings, data, shape: "list", rows: data, recordCount }
@@ -906,6 +957,10 @@ export interface ResolvedWidget {
   /** Counts over `data` are lower bounds (a source had more than one page). */
   truncated?: boolean
   warnings?: DataWarning[]
+  /** Some records or values did not match the entity kind and were dropped. */
+  invalid?: InvalidData
+  /** Fields of the rows the block gets (the source's output) — formatters pick defaults from their types. */
+  fields?: FieldMeta[]
   /** The saved widget no longer fits the catalog (a field, resource or block changed) — nothing was fetched. */
   needsUpdate?: string[]
   /** Capabilities the widget requires that nothing connected provides — the widget is hidden. */
@@ -955,11 +1010,19 @@ async function resolveInputsWidget(
       stale: read.some(([, d]) => d.stale),
       truncated: read.some(([, d]) => d.truncated),
       warnings: read.flatMap(([, d]) => d.warnings ?? []),
+      invalid: read.reduce<InvalidData | undefined>((acc, [, d]) => mergeInvalid(acc, d.invalid), undefined),
+      ...(!sandboxed && widget.source && { fields: sourceFields(widget.source) }),
       recordCount: main?.recordCount,
     }
   } catch (err) {
     return { widget, scope, data: [], error: (err as Error).message }
   }
+}
+
+/** Fields of a source's output (its kind's fields for a list, bucket + metrics for a series…). */
+function sourceFields(source: DataSource): FieldMeta[] | undefined {
+  const kind = resourceKind(source.connector, source.resource)
+  return kind ? outputFields(kind, source.transform) : undefined
 }
 
 /** `sample: true` renders every widget with mock data and no repositories (previews of templates not on the dashboard). */
@@ -986,7 +1049,7 @@ export async function resolveWidgets(
         const parsed = blocks.get(widget.block)?.manifest.props.safeParse(widget.props ?? {})
         const p = (parsed?.success ? parsed.data : widget.props ?? {}) as Record<string, unknown>
         const limit = typeof p.limit === "number" ? p.limit : typeof p.pageSize === "number" ? p.pageSize : undefined
-        return { widget, scope, ...(await readSource(widget.source, scope, repos, { sample: opts.sample, limit, tags: view.id ? [`view:${view.id}`] : [] })) }
+        return { widget, scope, fields: sourceFields(widget.source), ...(await readSource(widget.source, scope, repos, { sample: opts.sample, limit, tags: view.id ? [`view:${view.id}`] : [] })) }
       } catch (err) {
         return { widget, scope, data: [], error: (err as Error).message }
       }

@@ -1,6 +1,7 @@
 import { z } from "zod"
-import type { EntityKind } from "./entities"
-import { fieldOf, fieldsOf, TIME_FIELD, type FieldMeta } from "./fields"
+import { kindInfo, type EntityKindInfo, type FieldMeta, type KindLike } from "./fields"
+
+const fieldIn = (k: EntityKindInfo, name: string) => k.fields.find((f) => f.name === name)
 
 /**
  * Transforms: a closed set of operations the Portal runs on a source's data
@@ -162,20 +163,21 @@ export function shapeOf(transform: Transform | undefined): Exclude<Shape, "table
 }
 
 /** Fields of the transform's output that props may reference — entity fields for list, key + item fields for grouped, bucket + metrics for series. */
-export function outputFields(kind: EntityKind, transform: Transform | undefined): FieldMeta[] {
+export function outputFields(kindLike: KindLike, transform: Transform | undefined): FieldMeta[] {
+  const kind = kindInfo(kindLike)
   const shape = shapeOf(transform)
-  if (shape === "list") return fieldsOf(kind)
+  if (shape === "list") return kind.fields
   const t = transform!
-  const key = t.groupBy ? fieldOf(kind, t.groupBy.field) : undefined
+  const key = t.groupBy ? fieldIn(kind, t.groupBy.field) : undefined
   const keyType: FieldMeta["type"] = t.groupBy?.bucket ? "date" : (key?.type ?? "string")
-  if (shape === "grouped") return [{ name: "key", type: keyType, description: `Group key (${t.groupBy!.field})`, values: key?.values }, ...fieldsOf(kind)]
+  if (shape === "grouped") return [{ name: "key", type: keyType, description: `Group key (${t.groupBy!.field})`, values: key?.values }, ...kind.fields]
   const bucket: FieldMeta = t.groupBy
     ? { name: "bucket", type: keyType, description: `Group key (${t.groupBy.field})`, values: key?.values }
     : { name: "bucket", type: "string", description: "Always 'all' (no groupBy: one row of totals)" }
   return [
     bucket,
     ...t.aggregate!.map((a): FieldMeta => {
-      const src = a.field ? fieldOf(kind, a.field) : undefined
+      const src = a.field ? fieldIn(kind, a.field) : undefined
       return { name: a.as, type: a.op !== "count" && src?.type === "duration" ? "duration" : "number", description: `${a.op}${a.field ? ` of ${a.field}` : ""}` }
     }),
   ]
@@ -187,13 +189,14 @@ const ORDERED: FieldMeta["type"][] = ["number", "duration", "date"]
 const NUMERIC: FieldMeta["type"][] = ["number", "duration"]
 
 /** Human-readable problems with a source's range/transform for an entity kind; empty = valid. */
-export function validateTransform(kind: EntityKind, transform: Transform | undefined): string[] {
+export function validateTransform(kindLike: KindLike, transform: Transform | undefined): string[] {
   if (!transform) return []
+  const kind = kindInfo(kindLike)
   const errors: string[] = []
-  const names = () => fieldsOf(kind).map((f) => f.name).join(", ")
+  const names = () => kind.fields.map((f) => f.name).join(", ")
   const field = (name: string, where: string) => {
-    const f = fieldOf(kind, name)
-    if (!f) errors.push(`${where}: unknown field '${name}' on ${kind} (fields: ${names()})`)
+    const f = fieldIn(kind, name)
+    if (!f) errors.push(`${where}: unknown field '${name}' on ${kind.kind} (fields: ${names()})`)
     return f
   }
   const checkWhere = (list: Where[] | undefined, where: string) => {
@@ -241,18 +244,19 @@ export function validateTransform(kind: EntityKind, transform: Transform | undef
 }
 
 /** Problems with a source's range and transform; empty = valid. */
-export function validateSource(kind: EntityKind, source: { range?: Range; transform?: Transform }): string[] {
+export function validateSource(kindLike: KindLike, source: { range?: Range; transform?: Transform }): string[] {
+  const kind = kindInfo(kindLike)
   const errors: string[] = []
   if (source.range?.field) {
-    const f = fieldOf(kind, source.range.field)
-    if (!f) errors.push(`range.field: unknown field '${source.range.field}' on ${kind}`)
+    const f = fieldIn(kind, source.range.field)
+    if (!f) errors.push(`range.field: unknown field '${source.range.field}' on ${kind.kind}`)
     else if (f.type !== "date") errors.push(`range.field: '${f.name}' is ${f.type}, not a date`)
   }
   return [...errors, ...validateTransform(kind, source.transform)]
 }
 
 /** The date field a source's range (and fetch plan) applies to. */
-export const rangeField = (kind: EntityKind, range: Range | undefined) => range?.field ?? TIME_FIELD[kind]
+export const rangeField = (kind: KindLike, range: Range | undefined) => range?.field ?? kindInfo(kind).timeField
 
 /**
  * What a connector should fetch for a source: the time window — the range
@@ -268,7 +272,7 @@ export interface FetchPlan {
   order: "asc" | "desc"
 }
 
-export function fetchPlan(kind: EntityKind, source: { range?: Range; transform?: Transform }, now: number): FetchPlan {
+export function fetchPlan(kind: KindLike, source: { range?: Range; transform?: Transform }, now: number): FetchPlan {
   const field = rangeField(kind, source.range)
   const resolved = resolveRange(source.range, now)
   let since = resolved?.since ? Date.parse(resolved.since) : undefined
@@ -341,8 +345,8 @@ const bucketLabel = (t: number, bucket: (typeof BUCKETS)[number]) => {
   return bucket === "hour" ? `${iso.slice(0, 13)}:00:00Z` : iso.slice(0, 10)
 }
 
-function aggregate(rows: Row[], a: z.infer<typeof AggregateSchema>, kind: EntityKind, now: number): number {
-  const picked = a.where?.length ? rows.filter((r) => a.where!.every((w) => matches(r, w, fieldOf(kind, w.field), now))) : rows
+function aggregate(rows: Row[], a: z.infer<typeof AggregateSchema>, kind: EntityKindInfo, now: number): number {
+  const picked = a.where?.length ? rows.filter((r) => a.where!.every((w) => matches(r, w, fieldIn(kind, w.field), now))) : rows
   if (a.op === "count") return picked.length
   const values = picked.map((r) => Number(r[a.field!])).filter(Number.isFinite)
   if (!values.length) return 0
@@ -383,7 +387,7 @@ export type TransformOutput =
   | { shape: "series"; rows: SeriesRow[] }
 
 export interface TransformContext {
-  kind: EntityKind
+  kind: KindLike
   now: number
   /** Resolved range of the source — time buckets are filled across it. */
   range?: ResolvedRange
@@ -393,9 +397,10 @@ export interface TransformContext {
 
 /** Runs a (validated) transform over a source's records. */
 export function applyTransform(data: Row[], transform: Transform | undefined, ctx: TransformContext): TransformOutput {
-  const { kind, now } = ctx
+  const { now } = ctx
+  const kind = kindInfo(ctx.kind)
   let rows = data
-  if (transform?.where?.length) rows = rows.filter((r) => transform.where!.every((w) => matches(r, w, fieldOf(kind, w.field), now)))
+  if (transform?.where?.length) rows = rows.filter((r) => transform.where!.every((w) => matches(r, w, fieldIn(kind, w.field), now)))
   const shape = shapeOf(transform)
 
   if (shape === "series" && !transform?.groupBy) {

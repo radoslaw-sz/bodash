@@ -2,7 +2,7 @@
  * Blocks: the contract a catalog block is written against. Identity at run time, all types — so it lives in the
  * SDK and the built-in blocks (`@bodash/ui-blocks`) import it from here, like a customer's block does.
  */
-import type { BlockManifest, Entity, EntityKind, Shape, Widget } from "@bodash/core"
+import type { BlockManifest, Entity, EntityKind, FieldMeta, Shape, Widget } from "@bodash/core"
 import type { ReactNode } from "react"
 import type { z } from "zod"
 
@@ -14,6 +14,8 @@ export interface BlockRenderProps<P, E extends Entity = Entity> {
   shape: Shape
   /** The transform's output: entities for list, `{ bucket, [metric] }` for series, `{ key, items }` for grouped. */
   rows: Record<string, unknown>[]
+  /** Fields of `rows` (types, enum values) — from the entity kind and the transform; formatters pick defaults from them. Absent in previews of built-in kinds. */
+  fields?: FieldMeta[]
   props: P
   /** The source had more than was fetched: `data` is incomplete, counts over it are lower bounds. */
   truncated?: boolean

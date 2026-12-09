@@ -61,10 +61,10 @@ export default defineBlock({
     fieldRefs: (p) => [...p.columns.flatMap((c) => [c.field, ...(c.href ? [c.href] : [])]), ...(p.sort ? [p.sort.replace(/^-/, "")] : [])],
     defaultWidth: 12,
   },
-  Component: ({ rows, props: { columns, sort, pageSize, emptyState } }) => {
+  Component: ({ rows, fields, props: { columns, sort, pageSize, emptyState } }) => {
     if (!rows.length) return <Empty>{emptyState ?? "No data"}</Empty>
     const shown = (sort ? sortRows(rows, sort) : rows).slice(0, pageSize)
-    const formats = columns.map((c) => c.format ?? defaultFormat(shown[0]!, c.field))
+    const formats = columns.map((c) => c.format ?? defaultFormat(shown[0]!, c.field, fields))
     return (
       <Table>
         <TableHeader>

@@ -1,4 +1,4 @@
-import { fieldOf, type EntityKind, type FieldMeta } from "@bodash/core"
+import { fieldOf, isBuiltinKind, type FieldMeta } from "@bodash/core"
 import { Avatar, AvatarFallback, AvatarImage } from "@bodash/ui/components/avatar"
 import { cn } from "@bodash/ui/lib/utils"
 import type { ReactNode } from "react"
@@ -32,10 +32,10 @@ const DEFAULT_FORMAT: Record<FieldMeta["type"], Format> = {
   duration: "duration",
 }
 
-/** The format a value gets when the spec names none: from the entity field's type, else from the JS value. */
-export function defaultFormat(row: Record<string, unknown>, field: string): Format {
-  const kind = row.kind as EntityKind | undefined
-  const meta = kind ? fieldOf(kind, field) : undefined
+/** The format a value gets when the spec names none: from the field's type (the rows' `fields`, else a built-in kind's), else from the JS value. */
+export function defaultFormat(row: Record<string, unknown>, field: string, fields?: readonly FieldMeta[]): Format {
+  const kind = row.kind
+  const meta = fields?.find((f) => f.name === field) ?? (typeof kind === "string" && isBuiltinKind(kind) ? fieldOf(kind, field) : undefined)
   if (meta) return DEFAULT_FORMAT[meta.type]
   return typeof row[field] === "number" ? "number" : "text"
 }
