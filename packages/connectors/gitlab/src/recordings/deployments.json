@@ -1,0 +1,43 @@
+{
+  "params": { "project": "acme/storefront" },
+  "credentials": { "token": "test-token" },
+  "hint": { "pages": "all" },
+  "responses": [
+    {
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fstorefront/deployments?order_by=updated_at&sort=desc&per_page=100",
+      "headers": { "link": "<https://gitlab.com/api/v4/projects/acme%2Fstorefront/deployments?order_by=updated_at&page=2&per_page=100&sort=desc>; rel=\"next\", <https://gitlab.com/api/v4/projects/acme%2Fstorefront/deployments?order_by=updated_at&page=1&per_page=100&sort=desc>; rel=\"first\"" },
+      "body": [
+        {
+          "id": 90211,
+          "iid": 301,
+          "ref": "main",
+          "sha": "a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1",
+          "created_at": "2026-12-09T09:20:00.000Z",
+          "updated_at": "2026-12-09T09:24:10.000Z",
+          "status": "success",
+          "user": { "id": 12, "username": "anna-k", "name": "Anna K" },
+          "environment": { "id": 31, "name": "production", "external_url": "https://shop.example.com" },
+          "deployable": { "id": 777001, "status": "success", "stage": "deploy", "name": "deploy-prod", "started_at": "2026-12-09T09:20:05.000Z", "finished_at": "2026-12-09T09:24:08.000Z", "commit": { "id": "a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1", "title": "SHOP-142 Add Apple Pay to checkout" } }
+        }
+      ]
+    },
+    {
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fstorefront/deployments?order_by=updated_at&page=2&per_page=100&sort=desc",
+      "body": [
+        {
+          "id": 90150,
+          "iid": 300,
+          "ref": "feat/apple-pay",
+          "sha": "9be27d1c3a5f7e9b1d3f5a7c9e1b3d5f7a9c1e3b",
+          "created_at": "2026-12-08T15:00:00.000Z",
+          "updated_at": "2026-12-08T15:01:00.000Z",
+          "status": "failed",
+          "user": null,
+          "environment": { "id": 44, "name": "review/feat-apple-pay" },
+          "deployable": { "started_at": null, "finished_at": null, "commit": null }
+        },
+        { "id": 90100, "iid": 299, "ref": "main", "sha": "0f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6", "created_at": "2026-12-07T10:00:00Z", "updated_at": "2026-12-07T10:00:00Z", "status": "blocked", "environment": null, "deployable": null }
+      ]
+    }
+  ]
+}

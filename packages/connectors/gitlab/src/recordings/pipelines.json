@@ -1,0 +1,14 @@
+{
+  "params": { "project": "acme/storefront" },
+  "credentials": { "token": "test-token" },
+  "responses": [
+    {
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fstorefront/pipelines?order_by=id&sort=desc&per_page=30",
+      "body": [
+        { "id": 1530221, "iid": 412, "project_id": 4211, "name": null, "sha": "a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1", "ref": "main", "status": "running", "source": "push", "created_at": "2026-12-09T09:16:00.512Z", "updated_at": "2026-12-09T09:18:30.100Z", "web_url": "https://gitlab.com/acme/storefront/-/pipelines/1530221" },
+        { "id": 1530100, "iid": 411, "name": "Nightly SHOP-139", "sha": "9be27d1c3a5f7e9b1d3f5a7c9e1b3d5f7a9c1e3b", "ref": "feat/apple-pay", "status": "failed", "source": "schedule", "created_at": "2026-12-08T23:00:00Z", "updated_at": "2026-12-08T23:12:41Z", "web_url": "https://gitlab.com/acme/storefront/-/pipelines/1530100" },
+        { "id": 1529990, "iid": 410, "sha": "0f1e2d3c4b5a69788796a5b4c3d2e1f0a9b8c7d6", "ref": "main", "status": "manual", "source": "web", "created_at": "2026-12-08T12:00:00Z", "updated_at": "2026-12-08T12:00:05Z", "web_url": "https://gitlab.com/acme/storefront/-/pipelines/1529990" }
+      ]
+    }
+  ]
+}
