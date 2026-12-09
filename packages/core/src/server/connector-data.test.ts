@@ -73,9 +73,8 @@ describe("checkConnectorData", () => {
     expect(bad.errors).toEqual([expect.stringMatching(/^connector "x" resource "deploys" \(recording\): record 0 \(id "d1"\): field "createdAt" must be an ISO 8601 date/)])
   })
 
-  it("needs a recording per resource unless told otherwise", async () => {
+  it("needs a recording per resource", async () => {
     expect((await checkConnectorData(connector(good), dirWith({}))).errors).toEqual([expect.stringMatching(/no recording: add recordings\/deploys\.json/)])
-    expect(await checkConnectorData(connector(good), dirWith({}), { recordings: false })).toEqual({ errors: [], warnings: [] })
     expect((await checkConnectorData(connector(good), dirWith({ "deploys.json": "{" }))).errors).toEqual([expect.stringMatching(/not valid JSON/)])
   })
 })

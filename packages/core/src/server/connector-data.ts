@@ -117,8 +117,6 @@ export interface ConnectorDataReport {
 export interface ConnectorDataOptions {
   /** Entity kinds to check against; default: built-in + the ones this connector declares. */
   kinds?: EntityKinds
-  /** `false`: check mocks only (built-in connectors whose recordings are still to come). Default: a recording per resource is required. */
-  recordings?: boolean
   /** Errors kept per resource and source (the rest are counted). */
   maxErrors?: number
 }
@@ -140,8 +138,8 @@ export function readRecording(dir: string, resource: string): Recording | string
 }
 
 /**
- * Every resource of `connector`: its mocks and (unless `recordings: false`)
- * its live fetch over the recording, each record checked strictly against the
+ * Every resource of `connector`: its mocks and its live fetch over the
+ * recording (one per resource, required), each record checked strictly against the
  * resource's entity kind. `dir` holds `recordings/`.
  */
 export async function checkConnectorData(connector: Connector, dir: string, opts: ConnectorDataOptions = {}): Promise<ConnectorDataReport> {
@@ -168,7 +166,6 @@ export async function checkConnectorData(connector: Connector, dir: string, opts
     } catch (e) {
       errors.push(`${at} (mock): fetch failed — ${(e as Error).message}`)
     }
-    if (opts.recordings === false) continue
     const rec = readRecording(dir, r.id)
     if (typeof rec === "string") {
       errors.push(`${at}: ${rec}`)
