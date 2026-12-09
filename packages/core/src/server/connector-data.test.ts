@@ -79,6 +79,21 @@ describe("checkConnectorData", () => {
   })
 })
 
+describe("checkConnectorData: a kind another connector of the extension declares", () => {
+  const email = { kind: "acme.email", title: "Email", description: "One email", timeField: "sentAt", fields: [{ name: "sentAt", type: "date" as const }] }
+  const owner = defineConnector({ manifest: { id: "acme.resend", name: "R", description: "", credentials: [], detect: {}, entities: [email], resources: [] }, fetch: async () => [] })
+  const user = defineConnector({
+    manifest: { id: "acme.probe", name: "P", description: "", credentials: [], detect: {}, resources: [{ id: "emails", title: "", description: "", entity: "acme.email" }] },
+    fetch: async (_r, _p, ctx) => (ctx.mode === "mock" ? [] : ((await (await ctx.http!("https://x.dev/e")).json()) as never)),
+  })
+  const rec = { "emails.json": { responses: [{ url: "https://x.dev/e", body: [{ kind: "acme.email", id: "1", provider: "p", sentAt: "2026-12-01T00:00:00Z" }] }] } }
+
+  it("sees it with `alongside`, not without", async () => {
+    expect((await checkConnectorData(user, dirWith(rec))).errors).toEqual([expect.stringMatching(/unknown entity kind "acme\.email"/)])
+    expect(await checkConnectorData(user, dirWith(rec), { alongside: [owner] })).toEqual({ errors: [], warnings: [] })
+  })
+})
+
 describe("scanRecordingSecrets", () => {
   it("warns about real-looking emails and tokens, not placeholders", () => {
     const dir = dirWith({

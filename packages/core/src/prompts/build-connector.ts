@@ -69,7 +69,7 @@ function project(namespace: string, name: string): Layout {
   }
 }
 /** How a user's connector declares an entity kind — the rules `checkEntityDeclaration` and `checkRows` enforce. */
-const declareKind = (namespace: string) => `When none fits, **declare a kind** in \`manifest.entities\` (plain data) and use it as the resource's \`entity\`; start from \`suggestedEntity\` in the proposal:
+const declareKind = (namespace: string) => `When none fits, **declare a kind** in \`manifest.entities\` (plain data) and use it as the resource's \`entity\` (a connector of the same extension may use a kind another one declares: pass that connector as \`{ alongside: [other] }\` to \`describeConnectorData\`); start from \`suggestedEntity\` in the proposal:
      \`{ kind: "${namespace}.<name>", title, description /* what one record is */, fields: [{ name, type, description?, values?, optional? }], timeField }\`
      - Types: \`string\`; \`number\` (finite; its description names the unit — "Cost, USD", "Input tokens", "Uptime, % (0–100)"); \`duration\` (seconds); \`date\` (ISO 8601 **with a zone**, \`2026-12-09T10:00:00Z\`, or a day \`2026-12-09\` — APIs often send times without a zone (\`2026-12-09 10:00:00\`): convert them to UTC from what the docs say they are; epoch seconds / ms with \`new Date(…).toISOString()\`); \`enum\` (with \`values\`, ≤ 20); \`user\` (login or name); \`url\`. \`timeField\`: a required date field — ranges and the default order use it.
      - Flat records, one record = one thing, at most 30 fields. No lists or objects: a list to show (\`to: string[]\`) → one string joined with ", "; when one element matters → that element; how many → a \`number\` field (\`recipients\`); ids of other systems → \`refs\`.

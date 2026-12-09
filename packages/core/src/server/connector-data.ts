@@ -115,8 +115,10 @@ export interface ConnectorDataReport {
 }
 
 export interface ConnectorDataOptions {
-  /** Entity kinds to check against; default: built-in + the ones this connector declares. */
+  /** Entity kinds to check against; default: built-in + the ones this connector (and `alongside`) declare. */
   kinds?: EntityKinds
+  /** Other connectors of the same extension: a resource may use a kind one of them declares (`buildExtension` checks all connectors together). */
+  alongside?: readonly Connector[]
   /** Errors kept per resource and source (the rest are counted). */
   maxErrors?: number
 }
@@ -143,7 +145,7 @@ export function readRecording(dir: string, resource: string): Recording | string
  * resource's entity kind. `dir` holds `recordings/`.
  */
 export async function checkConnectorData(connector: Connector, dir: string, opts: ConnectorDataOptions = {}): Promise<ConnectorDataReport> {
-  const kinds = opts.kinds ?? entityKinds([connector])
+  const kinds = opts.kinds ?? entityKinds([connector, ...(opts.alongside ?? [])])
   const max = opts.maxErrors ?? 10
   const errors: string[] = []
   const warnings: string[] = []
