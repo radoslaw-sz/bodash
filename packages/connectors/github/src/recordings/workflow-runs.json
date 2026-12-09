@@ -1,0 +1,59 @@
+{
+  "params": { "repo": "acme/storefront", "workflow": "ci.yml" },
+  "credentials": { "token": "test-token" },
+  "range": { "field": "startedAt", "since": "2026-12-01T00:00:00.000Z", "until": "2026-12-09T23:59:59.000Z" },
+  "responses": [
+    {
+      "url": "https://api.github.com/repos/acme/storefront/actions/workflows/ci.yml/runs?created=2026-12-01..2026-12-09&per_page=30",
+      "body": {
+        "total_count": 3,
+        "workflow_runs": [
+          {
+            "id": 12345678901,
+            "name": "CI",
+            "display_title": "SHOP-142 Add Apple Pay to checkout",
+            "head_branch": "main",
+            "head_sha": "a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1",
+            "run_number": 912,
+            "event": "push",
+            "status": "completed",
+            "conclusion": "success",
+            "workflow_id": 4001,
+            "html_url": "https://github.com/acme/storefront/actions/runs/12345678901",
+            "created_at": "2026-12-09T09:15:40Z",
+            "updated_at": "2026-12-09T09:21:02Z",
+            "run_attempt": 1,
+            "run_started_at": "2026-12-09T09:15:40Z",
+            "actor": { "login": "anna-k", "id": 1001 }
+          },
+          {
+            "id": 12345670000,
+            "name": "CI",
+            "display_title": "Bump checkout SDK",
+            "head_branch": "dependabot/npm_and_yarn/checkout-sdk-4.2.0",
+            "head_sha": "9be27d1c3a5f7e9b1d3f5a7c9e1b3d5f7a9c1e3b",
+            "event": "pull_request",
+            "status": "completed",
+            "conclusion": "failure",
+            "html_url": "https://github.com/acme/storefront/actions/runs/12345670000",
+            "created_at": "2026-12-08T14:01:00Z",
+            "updated_at": "2026-12-08T14:09:30Z",
+            "run_started_at": "2026-12-08T14:01:05Z"
+          },
+          {
+            "id": 12345679999,
+            "name": null,
+            "head_branch": null,
+            "head_sha": "c4b6d8e0f1a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2",
+            "event": "workflow_dispatch",
+            "status": "in_progress",
+            "conclusion": null,
+            "html_url": "https://github.com/acme/storefront/actions/runs/12345679999",
+            "created_at": "2026-12-09T09:30:00Z",
+            "updated_at": "2026-12-09T09:31:00Z"
+          }
+        ]
+      }
+    }
+  ]
+}

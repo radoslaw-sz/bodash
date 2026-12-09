@@ -1,0 +1,36 @@
+{
+  "params": { "repo": "acme/storefront", "branch": "main" },
+  "credentials": { "token": "test-token" },
+  "responses": [
+    {
+      "url": "https://api.github.com/repos/acme/storefront/commits?sha=main&per_page=30",
+      "headers": { "link": "<https://api.github.com/repos/acme/storefront/commits?sha=main&per_page=30&page=2>; rel=\"next\", <https://api.github.com/repos/acme/storefront/commits?sha=main&per_page=30&page=14>; rel=\"last\"" },
+      "body": [
+        {
+          "sha": "a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1",
+          "node_id": "C_kwDOExample",
+          "commit": {
+            "author": { "name": "Anna K", "email": "anna@example.com", "date": "2026-12-09T09:15:24Z" },
+            "committer": { "name": "GitHub", "email": "noreply@example.com", "date": "2026-12-09T09:15:24Z" },
+            "message": "SHOP-142 Add Apple Pay to checkout\n\nAlso fixes SHOP-139.",
+            "tree": { "sha": "1111111111111111111111111111111111111111", "url": "https://api.github.com/repos/acme/storefront/git/trees/1111111111111111111111111111111111111111" },
+            "comment_count": 0,
+            "verification": { "verified": true, "reason": "valid" }
+          },
+          "url": "https://api.github.com/repos/acme/storefront/commits/a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1",
+          "html_url": "https://github.com/acme/storefront/commit/a1f3c9e4b7d2e8f0a6c5b3d1e9f7a2c4b6d8e0f1",
+          "author": { "login": "anna-k", "id": 1001, "type": "User" },
+          "committer": { "login": "web-flow", "id": 19864447, "type": "User" },
+          "parents": [{ "sha": "9be27d1c3a5f7e9b1d3f5a7c9e1b3d5f7a9c1e3b" }]
+        },
+        {
+          "sha": "9be27d1c3a5f7e9b1d3f5a7c9e1b3d5f7a9c1e3b",
+          "commit": { "author": { "name": "Marek P", "email": "marek@example.com", "date": "2026-12-08T16:02:11Z" }, "message": "Bump checkout SDK" },
+          "html_url": "https://github.com/acme/storefront/commit/9be27d1c3a5f7e9b1d3f5a7c9e1b3d5f7a9c1e3b",
+          "author": null,
+          "parents": []
+        }
+      ]
+    }
+  ]
+}
