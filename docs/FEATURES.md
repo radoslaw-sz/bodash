@@ -20,18 +20,20 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | Cards + pinned dashboard | stable | `/`, `/api/dashboard` |
 | SWR cache, ETag, per-widget budget, "updated X ago" | stable | `core` `createSwrCache`, `lib/http.ts` |
 | MCP (stdio, local process) with tools: `create_view`, `update_view`, `delete_view`, `list_views`, `get_view`, `get_resource_data`, `list_catalog`, `list_repositories`, `get_discovery`, `list_scans`, `get_dashboard`, `update_dashboard`, `get_prompt`, `request_credentials`, `report_scan_progress`, `submit_scan_result`, sandbox block tools | stable | `apps/mcp` |
-| CLI `bodash`: `new`, `open`, `login`, `dev`, `deploy`, `upgrade`, `backup`, `restore`, `mcp`, `scan`, `store import`, `migrate`, `token`, `secrets rotate` | stable | `apps/cli` |
+| CLI `bodash`: `new`, `open`, `login`, `dev`, `deploy`, `upgrade`, `backup`, `restore`, `mcp`, `scan`, `store import`, `migrate`, `token`, `user`, `secrets rotate` | stable | `apps/cli` |
 | Docker image + Postgres, encrypted credentials, API tokens with scopes, multi-replica | stable | `Dockerfile`, `store-postgres`, docs/DEPLOY.md |
 | SSRF guard for connectors | stable | `core/server/safe-fetch.ts` |
 | `@bodash-app/sdk` 1.2 (own semver, extensions, namespaces, `renamedFrom`; 1.1 adds the `error` and `monitor` kinds; 1.2 adds `./build`) | beta | `packages/sdk`, on npm from the next release |
 | BoDash project (`bodash new` / `dev` / `deploy` / `blocks pull`): your own connectors loaded by the official image at start-up, sandbox blocks in git | beta | `apps/cli/src/project.ts`, `apps/portal/lib/extensions-runtime.ts`, `examples/project-acme` |
 | Claude Code plugin + marketplace | stable | `plugins/bodash` |
 | Optional anonymous usage ping (off by default) | stable | docs/TELEMETRY.md |
-| Proactive mode / Slack, state history, users and roles, SSO | planned | none |
+| Users and roles: accounts (Postgres), viewer / editor / admin / owner, invitation links, tokens of people limited by role, view authors, audit log (recorded, no screen) | beta | docs/USERS.md, `store-postgres/src/users.ts`, `apps/portal/lib/auth.ts` |
+| Sign in with GitHub, OIDC (SSO), audit screen | planned | docs/USERS.md |
+| Proactive mode / Slack, state history | planned | none |
 | Delivery state (matrix, env diff, CVE × env, recommendation, `get_state`) | planned | none |
 | Chat with data in the Portal | planned (conversation happens in the agent) | none |
 | Remote HTTP MCP endpoint (`/mcp`) | planned | MCP is stdio |
-| View revisions, rollback, scratch views, per-view sharing, SSE live update, audit log | planned | none |
+| View revisions, rollback, scratch views, private views and personal dashboards, per-view sharing, SSE live update | planned | none |
 | Root `LICENSE` | Apache 2.0 | repo root |
 
 ## Name and API mapping from the earlier plan

@@ -419,7 +419,8 @@ export async function addViewOptions(templateId: string) {
  * cards (`cards` omitted = its main card, `[]` = none). Same template + same
  * scope → the existing view; the chosen cards are pinned on it.
  */
-export async function instantiateTemplate(templateId: string, input?: Scope, opts: { cards?: string[] } = {}): Promise<{ view: ViewSpec; created: boolean }> {
+/** `by` = who adds it (a user id), kept as the view's author where the store has authors. */
+export async function instantiateTemplate(templateId: string, input?: Scope, opts: { cards?: string[] } = {}, by?: string): Promise<{ view: ViewSpec; created: boolean }> {
   const template = findTemplate(templateId)
   if (!template) throw new Error(`Unknown template "${templateId}"`)
   const views = await listViews()
@@ -434,7 +435,7 @@ export async function instantiateTemplate(templateId: string, input?: Scope, opt
     // Another instance may take the same id meanwhile: create refuses it, try the next one.
     for (let n = 1; !view; n++) {
       const id = n === 1 ? template.id : `${template.id}-${n}`
-      if (!taken.has(id)) view = await store.views.create({ ...result.view, id, templateId, createdBy: "template" })
+      if (!taken.has(id)) view = await store.views.create({ ...result.view, id, templateId, createdBy: "template" }, by)
     }
   }
   const cardIds = opts.cards ?? (existing ? [] : [viewCards(view)[0]!.id])
@@ -446,12 +447,12 @@ export async function instantiateTemplate(templateId: string, input?: Scope, opt
 }
 
 /** Change dimensions of a saved view's default scope ('*' = everything). Widgets that set a dimension themselves keep theirs. */
-export async function setViewScope(viewId: string, patch: Scope) {
+export async function setViewScope(viewId: string, patch: Scope, by?: string) {
   const view = await store.views.get(viewId)
   if (!view) return { errors: [`unknown view "${viewId}"`] }
   const result = await validateView({ ...view, scope: normalizeScope({ ...view.scope, ...patch }) }, view)
   if ("errors" in result) return result
-  return { view: await store.views.save(result.view) }
+  return { view: await store.views.save(result.view, by) }
 }
 
 /** Repositories a view reads from, across all widgets ('*' entries resolve to the repos that use the widget's connector). */

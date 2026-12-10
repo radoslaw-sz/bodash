@@ -13,7 +13,8 @@ import { Logo } from "@bodash/ui/components/logo"
 import { CollapsibleSidebarGroup } from "@/components/collapsible-sidebar-group"
 import { NavItem } from "@/components/nav-item"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { getAuthConfig } from "@/lib/auth"
+import { currentActor } from "@/lib/actor"
+import { getAuthConfig, getUserStore, roleAtLeast } from "@/lib/auth"
 import { SECTIONS } from "@/lib/sections"
 import { getCatalog, getDiscovery, listViews, viewRequirements } from "@/lib/gateway"
 
@@ -22,6 +23,8 @@ export async function AppSidebar() {
   // Found in your repositories, supported, not connected yet.
   const toConnect = discovery.connectors.filter((c) => c.status === "available" && !c.dismissed).length
   const authOn = getAuthConfig().enabled
+  const actor = await currentActor()
+  const admin = !!actor && roleAtLeast(actor.role, "admin")
   const missing = (v: (typeof views)[number]) => viewRequirements(v, catalog).filter((r) => !r.connected).map((r) => r.connector.name)
   return (
     <Sidebar>
@@ -74,9 +77,15 @@ export async function AppSidebar() {
       </SidebarContent>
       <SidebarFooter className="border-t">
         {/* Tools for the AI agent and for admins: the catalog it reads, API tokens. */}
+        {authOn && actor && (
+          <p className="px-2 pt-1 text-xs text-muted-foreground" title={actor.kind === "break-glass" ? "Signed in with the instance password" : undefined}>
+            <span className="font-medium text-foreground">{actor.name}</span> · {actor.role === "break-glass" ? "owner (instance password)" : actor.role}
+          </p>
+        )}
         <nav aria-label="More" className="flex flex-wrap gap-x-4 gap-y-1 px-2 py-1 text-xs text-muted-foreground">
           <Link href="/catalog" className="hover:text-foreground hover:underline">Catalog</Link>
           <Link href="/tokens" className="hover:text-foreground hover:underline">API tokens</Link>
+          {admin && getUserStore() && <Link href="/users" className="hover:text-foreground hover:underline">Users</Link>}
           {authOn && (
             <form action="/api/auth/logout" method="post">
               <button className="hover:text-foreground hover:underline">Sign out</button>

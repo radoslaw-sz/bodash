@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server"
+import { recordAudit, writerOf } from "@/lib/auth"
 import { demoDenied } from "@/lib/demo"
 import { getView, portalUrl, removeView, store, validateView } from "@/lib/gateway"
 
@@ -18,13 +19,18 @@ export async function PUT(req: NextRequest, ctx: RouteContext<"/api/views/[id]">
   const body = await req.json().catch(() => null)
   const result = await validateView({ createdBy: existing?.createdBy ?? "ai", ...body, id }, existing)
   if ("errors" in result) return Response.json({ errors: result.errors }, { status: 422 })
-  const view = await store.views.save(result.view)
+  const by = await writerOf(req)
+  const view = await store.views.save(result.view, by)
+  await recordAudit(by, existing ? "view.update" : "view.create", view.id)
   return Response.json({ view, url: `${portalUrl()}/views/${view.id}` })
 }
 
-export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/views/[id]">) {
+export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/views/[id]">) {
   const denied = demoDenied()
   if (denied) return denied
   const { id } = await ctx.params
-  return (await removeView(id)) ? new Response(null, { status: 204 }) : Response.json({ error: "not found" }, { status: 404 })
+  const by = await writerOf(req)
+  if (!(await removeView(id))) return Response.json({ error: "not found" }, { status: 404 })
+  await recordAudit(by, "view.delete", id)
+  return new Response(null, { status: 204 })
 }

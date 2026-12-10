@@ -12,7 +12,7 @@ export default function Security() {
         <li><strong>Self-hosted.</strong> Nothing leaves your infrastructure, except an optional anonymous usage ping that is off by default.</li>
         <li><strong>Read-only.</strong> Connectors only read.</li>
         <li><strong>Secrets stay on the server.</strong> Credentials come from Portal forms or <C>BODASH_CONNECTIONS</C>, never through MCP. In Postgres they are AES-256-GCM encrypted, bound to the record.</li>
-        <li><strong>Auth always on in production.</strong> One admin password for the UI; hashed API tokens (<C>bdsh_…</C>) with scopes, revocable.</li>
+        <li><strong>Auth always on in production.</strong> Accounts with roles (viewer, editor, admin, owner) and invitation links, plus the instance password as a way back in; hashed API tokens (<C>bdsh_…</C>) with scopes that never exceed their owner&apos;s role, revocable.</li>
       </UL>
       <H2>Tokens and sign-in</H2>
       <P>

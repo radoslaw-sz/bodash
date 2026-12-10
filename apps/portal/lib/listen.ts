@@ -1,4 +1,5 @@
 import { listen } from "@bodash/store-postgres"
+import { clearMemberCache } from "./auth"
 import { clearHttpCache } from "./http"
 import { clearAll } from "./source-cache"
 
@@ -16,10 +17,13 @@ const g = globalThis as { __bodashListening?: boolean }
 const drop = () => {
   clearAll()
   clearHttpCache()
+  clearMemberCache()
 }
+/** A change to one person only invalidates what is known about them; everything else drops the caches. */
+const onMessage = (payload: string) => (payload.startsWith("user:") ? clearMemberCache(payload.slice(5)) : drop())
 
 export function startListening(url: string) {
   if (g.__bodashListening) return
   g.__bodashListening = true
-  listen(url, { onMessage: drop, onReconnect: drop })
+  listen(url, { onMessage, onReconnect: drop })
 }

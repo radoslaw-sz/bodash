@@ -219,6 +219,7 @@ export function createFileStore(dirOf: () => string = dataDir, opts: StoreOption
 
   return {
     views: {
+      authors: async () => ({}),
       list: () => lock.views(readViews),
       get: async (id) => (await lock.views(readViews)).find((v) => v.id === id),
       create: (input) =>

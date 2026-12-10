@@ -2,6 +2,7 @@ import Link from "next/link"
 import { notFound } from "next/navigation"
 import { Check, Eye, LayoutGrid, PanelsTopLeft } from "lucide-react"
 import { ViewSpecSchema } from "@bodash/core"
+import { BREAK_GLASS_ID } from "@bodash/core/server"
 import { Button } from "@bodash/ui/components/button"
 import { AddViewDialog } from "@/components/add-view-dialog"
 import { PageHeader } from "@/components/page-header"
@@ -11,8 +12,9 @@ import { ScopePicker } from "@/components/scope-picker"
 import { ViewCard } from "@/components/view-card"
 import { ViewRequirements } from "@/components/view-requirements"
 import { ViewWidgets } from "@/components/view-widgets"
+import { getUserStore } from "@/lib/auth"
 import { isDemo } from "@/lib/demo"
-import { addViewOptions, findTemplate, getCatalog, getDashboard, getView, listViews, resolveViewCards, resolveWidgets, scopeDimensions, templateIdOf, templateInstances, viewRequirements } from "@/lib/gateway"
+import { addViewOptions, findTemplate, store, getCatalog, getDashboard, getView, listViews, resolveViewCards, resolveWidgets, scopeDimensions, templateIdOf, templateInstances, viewRequirements } from "@/lib/gateway"
 
 /**
  * One page per view, whether it is on the dashboard or only suggested (a template).
@@ -46,12 +48,13 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
   const existing = !saved ? instances[0] : undefined
   const addOptions = template ? await addViewOptions(template.id) : undefined
   const demo = isDemo()
+  const credit = saved ? await authorship(view.id) : undefined
 
   return (
     <>
       <PageHeader
         title={view.title}
-        description={view.description}
+        description={[view.description, credit].filter(Boolean).join(" · ") || undefined}
         actions={
           saved ? (
             <>
@@ -152,4 +155,17 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
       </div>
     </>
   )
+}
+
+/** "Created by Jane · edited by Ola" where the store keeps authors (Postgres) and the people are known; otherwise nothing. */
+async function authorship(viewId: string): Promise<string | undefined> {
+  const [authors, members] = await Promise.all([store.views.authors(), getUserStore()?.list()])
+  const a = authors[viewId]
+  if (!a) return undefined
+  const names = new Map((members ?? []).map((m) => [m.id, m.name]))
+  const name = (id: string | null) => (id ? (id === BREAK_GLASS_ID ? "the instance owner" : (names.get(id) ?? "a removed user")) : undefined)
+  const created = name(a.createdBy)
+  const edited = name(a.updatedBy)
+  if (!created && !edited) return undefined
+  return [created && `created by ${created}`, edited && edited !== created && `edited by ${edited}`].filter(Boolean).join(" · ")
 }

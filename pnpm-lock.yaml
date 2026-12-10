@@ -157,6 +157,9 @@ importers:
       '@bodash/typescript-config':
         specifier: workspace:*
         version: link:../../packages/typescript-config
+      '@electric-sql/pglite':
+        specifier: ^0.6.1
+        version: 0.6.1
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.3.5

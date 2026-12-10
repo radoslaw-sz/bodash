@@ -3,7 +3,8 @@ import { Button } from "@bodash/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { PageHeader } from "@/components/page-header"
 import { TokenForm } from "@/components/token-form"
-import { getTokenStore } from "@/lib/auth"
+import { currentActor } from "@/lib/actor"
+import { getTokenStore, getUserStore, roleAtLeast } from "@/lib/auth"
 import { portalUrl } from "@/lib/gateway"
 import { APP_VERSION } from "@/lib/version"
 import { revokeToken } from "./actions"
@@ -15,10 +16,15 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "ne
 
 export default async function TokensPage() {
   const tokens = getTokenStore()
-  const list = tokens ? await tokens.list() : []
+  const actor = await currentActor()
+  const admin = !!actor && roleAtLeast(actor.role, "admin")
+  // Everyone sees their own tokens; an admin sees all, with whose they are.
+  const own = actor?.kind === "user" ? actor.id : null
+  const list = tokens ? await tokens.list(admin || !own ? {} : { userId: own }) : []
+  const owners = new Map((admin ? await getUserStore()?.list() : [])?.map((m) => [m.id, m.name]))
   return (
     <>
-      <PageHeader title="API tokens" description="For the CLI and MCP clients. Use one per machine with the narrowest scopes." />
+      <PageHeader title="API tokens" description={admin ? "For the CLI and MCP clients. Use one per machine with the narrowest scopes. As an admin you see everyone's." : "For the CLI and MCP clients. A token never does more than your role allows."} />
       <div className="space-y-6 p-6">
         {!tokens ? (
           <p className="text-sm text-muted-foreground">API tokens are stored in Postgres — set <code>BODASH_DATABASE_URL</code>. Without it (development) the API is open.</p>
@@ -43,8 +49,9 @@ export default async function TokensPage() {
                   <form key={t.id} action={revokeToken} className="flex flex-wrap items-center gap-3 border-b py-2 last:border-0">
                     <input type="hidden" name="id" value={t.id} />
                     <span className="font-medium">{t.name}</span>
+                    {admin && <span className="text-xs text-muted-foreground">{t.userId ? (owners.get(t.userId) ?? "removed user") : "instance password"}</span>}
                     {t.scopes.map((s) => <Badge key={s} variant="secondary">{s}</Badge>)}
-                    <span className="ml-auto text-xs text-muted-foreground">created {when(t.createdAt)} · last used {when(t.lastUsedAt)}</span>
+                    <span className="ml-auto text-xs text-muted-foreground">created {when(t.createdAt)} · last used {when(t.lastUsedAt)}{t.idleTtlDays ? ` · expires after ${t.idleTtlDays} days unused` : " · never expires"}</span>
                     {t.revokedAt ? <Badge variant="outline">revoked {when(t.revokedAt)}</Badge> : <Button size="sm" variant="outline">Revoke</Button>}
                   </form>
                 ))}

@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto"
+import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto"
 
 /**
  * Minimal auth for the Portal (docs/DEPLOY.md). In a production build it is
@@ -16,6 +16,56 @@ export const SCOPES = ["read", "views:write", "data:read", "scan:write", "admin"
 export type Scope = (typeof SCOPES)[number]
 /** What `bodash new` hands to the MCP server: everything the AI needs, nothing administrative. */
 export const DEFAULT_TOKEN_SCOPES: Scope[] = ["read", "views:write", "data:read", "scan:write"]
+
+/**
+ * Roles (docs/USERS.md). Cumulative: each one holds everything below it. Data, not a switch.
+ * `owner` = admin, and may give and take away the `owner` role.
+ */
+export const ROLES = ["viewer", "editor", "admin", "owner"] as const
+export type Role = (typeof ROLES)[number]
+export const ROLE_SCOPES: Record<Role, readonly Scope[]> = {
+  viewer: ["read", "data:read"],
+  editor: ["read", "data:read", "views:write", "scan:write"],
+  admin: ["read", "data:read", "views:write", "scan:write", "admin"],
+  owner: ["read", "data:read", "views:write", "scan:write", "admin"],
+}
+export const ROLE_RANK: Record<Role, number> = { viewer: 0, editor: 1, admin: 2, owner: 3 }
+export const isRole = (v: unknown): v is Role => typeof v === "string" && (ROLES as readonly string[]).includes(v)
+/** A seat is what a limit counts: editors and above. */
+export const countsAsSeat = (role: Role) => ROLE_RANK[role] >= ROLE_RANK.editor
+
+/** What a token may do: its own scopes, never more than its owner's role. An `admin` token = everything the role has. */
+export function effectiveScopes(role: Role, tokenScopes: readonly string[]): Scope[] {
+  const allowed = ROLE_SCOPES[role]
+  return tokenScopes.includes("admin") ? [...allowed] : allowed.filter((s) => tokenScopes.includes(s))
+}
+
+/** The instance password's principal ("break-glass"): a fixed id, so audit rows and `created_by` have a uuid for it. */
+export const BREAK_GLASS_ID = "00000000-0000-4000-8000-000000000001"
+/** The one workspace of an instance. The UI never mentions it; every membership row carries it. */
+export const DEFAULT_WORKSPACE_ID = "00000000-0000-4000-8000-000000000002"
+export const ENV_BREAK_GLASS = "BODASH_BREAK_GLASS"
+export type BreakGlassMode = "form" | "cli-only" | "off"
+export function breakGlassMode(env: NodeJS.ProcessEnv = process.env): BreakGlassMode {
+  const v = env[ENV_BREAK_GLASS]
+  if (v === undefined || v === "" || v === "form") return "form"
+  if (v === "cli-only" || v === "off") return v
+  throw new Error(`${ENV_BREAK_GLASS} must be form, cli-only or off (got "${v}").`)
+}
+
+export type RoleDecision = { ok: true } | { ok: false; reason: string }
+
+/**
+ * Who may give which role (docs/USERS.md D2a). Roles up to the actor's own can be given; the role of someone who
+ * has one can only be changed from above (an owner may change another owner). The instance password ranks as owner.
+ * `target` = the member's current role, absent for a new member or an invitation.
+ */
+export function canAssignRole(actor: Role | "break-glass", target: Role | undefined, role: Role): RoleDecision {
+  const rank = actor === "break-glass" ? ROLE_RANK.owner : ROLE_RANK[actor]
+  if (ROLE_RANK[role] > rank) return { ok: false, reason: role === "owner" ? "Only an owner can give the owner role." : `You cannot give a role above your own (${actor}).` }
+  if (target && rank < ROLE_RANK.owner && ROLE_RANK[target] >= rank) return { ok: false, reason: `You cannot change the role of someone who is ${target === actor ? "your equal" : target}.` }
+  return { ok: true }
+}
 
 export const TOKEN_PREFIX = "bdsh_"
 export const SESSION_COOKIE = "bodash_session"
@@ -47,24 +97,79 @@ export function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(ha, hb)
 }
 
-export function signSession(secret: string, now = Date.now()): string {
-  const payload = b64(Buffer.from(JSON.stringify({ exp: now + SESSION_TTL_MS })))
+const SCRYPT = { N: 1 << 16, r: 8, p: 1 } as const
+const scryptAsync = (password: string, salt: Buffer, N: number, r: number, p: number, len: number) =>
+  new Promise<Buffer>((resolve, reject) => scrypt(password.normalize("NFKC"), salt, len, { N, r, p, maxmem: 256 * N * r }, (e, k) => (e ? reject(e) : resolve(k))))
+
+/** `scrypt$N$r$p$salt$hash`: the parameters travel with the hash, so they can be raised later (`passwordNeedsRehash`). */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16)
+  const key = await scryptAsync(password, salt, SCRYPT.N, SCRYPT.r, SCRYPT.p, 32)
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${b64(salt)}$${b64(key)}`
+}
+
+export async function verifyPassword(password: string, stored: string | null | undefined): Promise<boolean> {
+  const [alg, N, r, p, salt, hash] = (stored ?? "").split("$")
+  if (alg !== "scrypt" || !N || !r || !p || !salt || !hash) return false
+  const [n, rr, pp] = [Number(N), Number(r), Number(p)]
+  // The parameters come from our own database, but a bad row must never be able to ask for gigabytes.
+  if (!Number.isInteger(n) || n < 2 || n > 1 << 20 || !Number.isInteger(rr) || rr < 1 || rr > 32 || !Number.isInteger(pp) || pp < 1 || pp > 16) return false
+  const expected = Buffer.from(hash, "base64url")
+  const key = await scryptAsync(password, Buffer.from(salt, "base64url"), n, rr, pp, expected.length)
+  return key.length === expected.length && timingSafeEqual(key, expected)
+}
+
+export function passwordNeedsRehash(stored: string): boolean {
+  const [, N, r, p] = stored.split("$")
+  return Number(N) !== SCRYPT.N || Number(r) !== SCRYPT.r || Number(p) !== SCRYPT.p
+}
+
+export const MIN_PASSWORD_LENGTH = 10
+export const passwordProblem = (pw: string): string | undefined => (pw.length < MIN_PASSWORD_LENGTH ? `Use at least ${MIN_PASSWORD_LENGTH} characters.` : pw.length > 1000 ? "That password is too long." : undefined)
+
+/** One-time links: an invitation to join, or a password reset. Only the hash is stored. */
+export const INVITE_PREFIX = "bdinv_"
+export const INVITE_TTL_MS = 7 * 24 * 3600 * 1000
+export const generateInvite = () => `${INVITE_PREFIX}${randomBytes(24).toString("base64url")}`
+export const looksLikeInvite = (s: string | null | undefined): s is string => !!s && s.startsWith(INVITE_PREFIX) && s.length > INVITE_PREFIX.length + 20
+
+/** Who a session cookie belongs to: a user's id and `session_version` (bumped to end their sessions), or the instance password. */
+export interface SessionWho {
+  /** User id, or `BREAK_GLASS_ID`. Absent in a cookie from before accounts existed (= break-glass). */
+  u?: string
+  v?: string
+}
+
+export function signSession(secret: string, who: SessionWho = {}, now = Date.now()): string {
+  const payload = b64(Buffer.from(JSON.stringify({ ...who, exp: now + SESSION_TTL_MS })))
   return `${payload}.${b64(mac(secret, payload))}`
 }
 
-export function verifySession(secret: string, cookie: string | undefined, now = Date.now()): boolean {
-  if (!cookie) return false
+/** The session behind a cookie, or null when it is missing, forged or expired. */
+export function readSession(secret: string, cookie: string | undefined, now = Date.now()): (SessionWho & { exp: number }) | null {
+  if (!cookie) return null
   const [payload, sig] = cookie.split(".")
-  if (!payload || !sig) return false
+  if (!payload || !sig) return null
   const expected = mac(secret, payload)
   const given = Buffer.from(sig, "base64url")
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return false
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null
   try {
-    return (JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { exp: number }).exp > now
+    const p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as SessionWho & { exp?: number }
+    if (typeof p.exp !== "number" || p.exp <= now) return null
+    return { exp: p.exp, ...(typeof p.u === "string" ? { u: p.u } : {}), ...(typeof p.v === "string" ? { v: p.v } : {}) }
   } catch {
-    return false
+    return null
   }
 }
+
+export const verifySession = (secret: string, cookie: string | undefined, now = Date.now()) => readSession(secret, cookie, now) !== null
+
+/**
+ * The version of the instance password's sessions: it follows the password, so changing `BODASH_ADMIN_PASSWORD`
+ * ends every break-glass session. (A cookie from before accounts existed carries none and stays valid until it
+ * expires, at most 7 days; rotating BODASH_AUTH_SECRET ends those at once.)
+ */
+export const breakGlassVersion = (secret: string, password: string) => b64(mac(secret, `break-glass.${password}`)).slice(0, 22)
 
 /**
  * A one-time sign-in link (`/login?ticket=…`) that `bodash new` / `bodash open` opens, so nobody copies the
@@ -111,7 +216,7 @@ export const scopeAllows = (granted: readonly string[], needed: Scope) => grante
 export function requiredScope(method: string, pathname: string): Scope {
   const write = !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())
   // Which tokens exist and when they were used: for the admin only, even to read.
-  if (/^\/api\/tokens(\/|$)/.test(pathname)) return "admin"
+  if (/^\/api\/(tokens|users)(\/|$)/.test(pathname)) return "admin"
   if (/^\/api\/(data|sandbox\/query|blocks\/query)(\/|$)/.test(pathname)) return "data:read"
   if (!write) return "read"
   if (/^\/api\/(views|dashboard|sandbox-blocks)(\/|$)/.test(pathname)) return "views:write"

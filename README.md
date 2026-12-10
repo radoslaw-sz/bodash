@@ -113,6 +113,7 @@ No browser (SSH): create a token in BoDash › API tokens and pass it to `login 
 | Sandbox blocks | When no block fits, the agent writes one; it runs in an isolated iframe (no network, no cookies, strict CSP). Good ones are promoted to the catalog. | stable |
 | Dashboard | Short cards of each view, pinned to a drag-and-resize grid. | stable |
 | Deployment | Docker image + Postgres, encrypted credentials, API tokens with scopes, several replicas. | stable |
+| Users and roles | Accounts with viewer / editor / admin / owner roles, invitation links, who made each view, an audit log. The instance password stays as a way back in. | beta |
 | Extensions | Your own connectors under your namespace, against `@bodash-app/sdk`. | beta |
 
 <details>
@@ -185,7 +186,8 @@ Not built yet, and not promised here as features:
 
 - **Delivery state**: service × environment matrix, diff between environments, CVE × environment, promotion recommendation.
 - **More integrations**: more of AWS, GCP, Azure, security scanners (Snyk, Dependabot), Jira; Sentry Crons.
-- **Proactive mode** with Slack notifications, state history, multiple users and roles, SSO.
+- **Proactive mode** with Slack notifications, state history.
+- **Sign in with GitHub and OIDC (SSO)**, private views and personal dashboards (users and roles are built; see [docs/USERS.md](docs/USERS.md)).
 - **Live updates** in open tabs, view history and rollback, per-view sharing.
 - **A remote HTTP MCP endpoint** (today MCP runs as a local stdio process).
 - **Chat with your data** inside BoDash (today the conversation happens in your agent).

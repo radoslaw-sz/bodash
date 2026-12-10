@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
-import { authConfig, createFileStore, dataDir, keyringFromEnv } from "@bodash/core/server"
-import { createPostgresConnectionStore, ENV_DATABASE_URL, LOCK, migrate, type Db } from "@bodash/store-postgres"
+import { authConfig, breakGlassMode, createFileStore, dataDir, DEFAULT_WORKSPACE_ID, getEntitlements, keyringFromEnv } from "@bodash/core/server"
+import { createPostgresConnectionStore, createUserStore, ENV_DATABASE_URL, LOCK, migrate, type Db } from "@bodash/store-postgres"
 import { getDb } from "./db"
 import { ENV_DATABASE_URL_DIRECT, startListening } from "./listen"
 import { startTelemetry } from "./telemetry"
@@ -16,8 +16,10 @@ import { startupState } from "./startup-state"
 export async function startup(): Promise<void> {
   const state = startupState()
   // Auth misconfiguration is fatal: better no server than an open one.
+  let breakGlass: string = "form"
   try {
     const auth = authConfig()
+    breakGlass = breakGlassMode()
     if (!auth.enabled && process.env.NODE_ENV === "production") console.warn(`[bodash] AUTH IS OFF (${auth.reason}): anyone who can reach this instance can use it.`)
   } catch (e) {
     console.error(`[bodash] ${(e as Error).message}`)
@@ -26,11 +28,16 @@ export async function startup(): Promise<void> {
 
   const db = getDb()
   if (!db) {
+    if (breakGlass === "off") {
+      console.error("[bodash] BODASH_BREAK_GLASS=off needs accounts, which need Postgres (BODASH_DATABASE_URL): nobody could sign in.")
+      process.exit(1)
+    }
     state.ready = true
     return
   }
   try {
     await migrate(db)
+    await checkAccounts(db, breakGlass as string)
     const ring = keyringFromEnv()
     if (ring) {
       const conns = createPostgresConnectionStore(db, ring)
@@ -61,4 +68,21 @@ async function importConfigFile(db: Db, conns: ReturnType<typeof createPostgresC
     fs.renameSync(file, `${file}.migrated`)
     notes.push(`imported ${found.length} connection(s) from ${file} (renamed to config.json.migrated)`)
   })
+}
+
+/**
+ * With the instance password turned off (`BODASH_BREAK_GLASS=off`) somebody must still be able to sign in as owner,
+ * or nobody can ever manage this instance: refuse to start without one. Also keeps the audit log to its retention.
+ */
+async function checkAccounts(db: Db, breakGlass: string) {
+  const users = createUserStore(db)
+  if (breakGlass === "off" && !(await users.list()).some((m) => m.role === "owner" && !m.disabled)) {
+    console.error(
+      "[bodash] BODASH_BREAK_GLASS=off, but there is no active owner. Create one first, e.g.: docker compose exec app bodash user invite --role owner, open the link it prints, then restart.",
+    )
+    process.exit(1)
+  }
+  const prune = () => users.audit.prune(getEntitlements(DEFAULT_WORKSPACE_ID).auditRetentionDays).catch(() => 0)
+  await prune()
+  setInterval(prune, 24 * 3600 * 1000).unref()
 }

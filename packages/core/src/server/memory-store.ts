@@ -104,6 +104,7 @@ export function createMemoryStore(opts: StoreOptions = {}): PortalStore & { lock
       locked = true
     },
     views: {
+      authors: async () => ({}),
       // migrated on read too, like the other stores: the catalog may have changed since the save
       list: async () => views.map(readView),
       get: async (id) => {

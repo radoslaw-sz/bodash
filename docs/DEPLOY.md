@@ -56,18 +56,43 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
 | `BODASH_EXTENSIONS_DIR` | Build time, from a checkout: a directory with `bodash.ext.json`, `connectors/`, `blocks/` to build into the image (your own catalog blocks need this). |
 | `BODASH_VERSION` | The image tag in compose (`bodash upgrade` edits it); inside the image, its release version. |
 | `BODASH_TELEMETRY` | `1` turns on the anonymous daily usage ping; off otherwise. `bodash new` writes it from the answer (default yes on a terminal, off without one or with `DO_NOT_TRACK=1`; [TELEMETRY.md](TELEMETRY.md)). |
+| `BODASH_BREAK_GLASS` | What the instance password may do once accounts exist: `form` (default), `cli-only` (only `bodash open`) or `off` (nothing; needs an active owner). |
 | `BODASH_NAMESPACE` | The project's namespace (`bodash new` writes it): BoDash offers `build-connector <namespace>.<id>` for each connector a scan proposes. |
+
+## Users and roles
+
+Design and rules: [USERS.md](USERS.md). In short:
+
+- **Roles** are cumulative: `viewer` reads (views, dashboard, data); `editor` also changes views, the dashboard, sandbox
+  blocks and scans; `admin` also manages people, connections (credentials) and every token; `owner` can also give the
+  `owner` role. Nobody can give a role above their own, or change someone who ranks equal or above them.
+- **Accounts need Postgres.** Under **Users** an admin creates an invitation (a role, optionally the person's email, valid
+  7 days, used once) and hands the link over; no mail server is needed. The person sets a name and a password. A
+  password reset is the same kind of link and ends that person's sessions.
+- **The instance password** (`BODASH_ADMIN_PASSWORD`) keeps working as a way back in: it signs in as *owner* ("break-glass";
+  its changes are recorded as the instance owner). `bodash new` and `bodash open` need no change. Create your own
+  account, then tighten it with `BODASH_BREAK_GLASS`: `form` (default: the login form and `bodash open`),
+  `cli-only` (only the one-time link of `bodash open`) or `off` (it signs in nowhere, its old tokens stop; BoDash then
+  refuses to start without an active owner). Changing `BODASH_ADMIN_PASSWORD` ends its sessions (not those of a browser
+  that signed in before accounts existed, which end within 7 days; rotating `BODASH_AUTH_SECRET` ends them at once).
+- **Locked out?** On the instance: `docker compose exec app bodash user invite --role owner` prints a link;
+  `bodash user reset-link <email>` and `bodash user set-role <email> <role>` also work directly on the database.
+- **Audit:** role, account, connection and view changes are written to `audit_events` (who, what, when; never secret values)
+  and kept 90 days. There is no screen for it yet.
+- **Without Postgres** (development, `BODASH_AUTH=disabled`, the demo) there are no accounts and nothing changes.
 
 ## Security model
 
-- **UI:** one admin password, a signed session cookie (7 days). Failed logins
-  are limited (5 per 15 minutes per client, then locked, longer on repeats; shared
-  between replicas through the database). Behind a reverse proxy, set
-  `X-Forwarded-For` so clients are told apart.
+- **UI:** accounts (Postgres) with a role each, or the instance password; a signed session cookie (7 days).
+  Failed logins are limited (5 per 15 minutes per client and, with an email, per client and address, then locked,
+  longer on repeats; shared between replicas through the database). Behind a reverse proxy, set
+  `X-Forwarded-For` so clients are told apart. See *Users and roles* below.
 - **CLI and MCP:** API tokens (`bdsh_…`), created in the UI or with
   `bodash token create`. Only a hash is stored; each token has scopes
-  (`read`, `views:write`, `data:read`, `scan:write`, `admin`), shows when it was
-  last used and can be revoked at once on every instance. Use one per machine.
+  (`read`, `views:write`, `data:read`, `scan:write`, `admin`), belongs to a person and never does more than that
+  person's role allows (change the role and the token follows), shows when it was
+  last used and can be revoked at once on every instance. Unused for 90 days it stops working (a token can be made
+  to never expire, deliberately). Use one per machine.
   `bodash login <url>` gets one through the browser: the CLI listens on
   127.0.0.1, BoDash's `/cli/authorize` page (admin session, never framed, a POST
   only from its own origin) creates the token on a click and POSTs it to that

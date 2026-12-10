@@ -1,4 +1,4 @@
-import { generateToken, hashToken, type Scope } from "@bodash/core/server"
+import { DEFAULT_WORKSPACE_ID, generateToken, hashToken, isRole, type Role, type Scope } from "@bodash/core/server"
 import type { Db } from "./db"
 import { migrate } from "./migrations"
 
@@ -16,7 +16,17 @@ export interface ApiToken {
   createdAt: string
   lastUsedAt: string | null
   revokedAt: string | null
+  /** The person it acts as; null = a token from before accounts (the instance password's). */
+  userId: string | null
+  /** Revoked after this many days without use; null = never. */
+  idleTtlDays: number | null
+  expiresAt: string | null
 }
+
+/** Tokens go unused for this long before they stop working, unless one is created without it (a deliberate choice). */
+export const DEFAULT_TOKEN_IDLE_DAYS = 90
+/** `last_used_at` is rewritten at most this often (the first-run screen watches it, so it is not lazier than a minute). */
+export const TOKEN_USED_EVERY_MS = 60_000
 
 interface TokenRow {
   id: string
@@ -25,47 +35,95 @@ interface TokenRow {
   created_at: Date | string
   last_used_at: Date | string | null
   revoked_at: Date | string | null
+  user_id: string | null
+  idle_ttl_days: number | null
+  expires_at: Date | string | null
 }
 
 const iso = (v: Date | string | null) => (v == null ? null : new Date(v).toISOString())
-const toToken = (r: TokenRow): ApiToken => ({ id: r.id, name: r.name, scopes: r.scopes, createdAt: iso(r.created_at)!, lastUsedAt: iso(r.last_used_at), revokedAt: iso(r.revoked_at) })
+const toToken = (r: TokenRow): ApiToken => ({
+  id: r.id,
+  name: r.name,
+  scopes: r.scopes,
+  createdAt: iso(r.created_at)!,
+  lastUsedAt: iso(r.last_used_at),
+  revokedAt: iso(r.revoked_at),
+  userId: r.user_id,
+  idleTtlDays: r.idle_ttl_days,
+  expiresAt: iso(r.expires_at),
+})
+const COLS = "t.id, t.name, t.scopes, t.created_at, t.last_used_at, t.revoked_at, t.user_id, t.idle_ttl_days, t.expires_at"
+
+/** The answer of `check`: the token with its owner's role, or why it does not work (for the message a client sees). */
+export type TokenCheck =
+  | { ok: true; token: ApiToken; /** The owner's role; null for a token without an owner. */ role: Role | null }
+  | { ok: false; reason: "unknown" | "owner-disabled" | "idle" | "expired" }
 
 export interface TokenStore {
-  /** Creates a token; `secret` is the only time it can be read. */
-  create(name: string, scopes: Scope[]): Promise<{ token: ApiToken; secret: string }>
-  list(): Promise<ApiToken[]>
-  revoke(id: string): Promise<boolean>
-  /** The token behind a presented secret (null when unknown or revoked); records the use (at most once a minute). */
+  /** Creates a token; `secret` is the only time it can be read. For a person: `userId`; `idleTtlDays: null` = never expires. */
+  create(name: string, scopes: Scope[], opts?: { userId?: string; idleTtlDays?: number | null }): Promise<{ token: ApiToken; secret: string }>
+  /** All tokens, or one person's. */
+  list(opts?: { userId?: string }): Promise<ApiToken[]>
+  /** Revokes a token (of `userId` only, when given). */
+  revoke(id: string, userId?: string): Promise<boolean>
+  /** The token behind a presented secret (null when unknown, revoked, expired or its owner is disabled); records the use. */
   verify(secret: string): Promise<ApiToken | null>
+  /** `verify` with the owner's role and the reason a token does not work. */
+  check(secret: string): Promise<TokenCheck>
 }
 
 export function createTokenStore(db: Db): TokenStore {
   const ready = () => migrate(db)
   return {
-    async create(name, scopes) {
+    async create(name, scopes, opts = {}) {
       await ready()
       const secret = generateToken()
-      const [row] = (await db.query<TokenRow>("insert into api_tokens (name, hash, scopes) values ($1, $2, $3) returning id, name, scopes, created_at, last_used_at, revoked_at", [name, hashToken(secret), scopes])).rows
+      const idle = opts.idleTtlDays === undefined ? DEFAULT_TOKEN_IDLE_DAYS : opts.idleTtlDays
+      const [row] = (
+        await db.query<TokenRow>(
+          `insert into api_tokens (name, hash, scopes, user_id, workspace_id, idle_ttl_days) values ($1, $2, $3, $4, $5, $6)
+           returning id, name, scopes, created_at, last_used_at, revoked_at, user_id, idle_ttl_days, expires_at`,
+          [name, hashToken(secret), scopes, opts.userId ?? null, opts.userId ? DEFAULT_WORKSPACE_ID : null, idle],
+        )
+      ).rows
       return { token: toToken(row!), secret }
     },
-    async list() {
+    async list(opts = {}) {
       await ready()
-      return (await db.query<TokenRow>("select id, name, scopes, created_at, last_used_at, revoked_at from api_tokens order by created_at desc")).rows.map(toToken)
+      const where = opts.userId ? "where t.user_id = $1" : ""
+      return (await db.query<TokenRow>(`select ${COLS} from api_tokens t ${where} order by t.created_at desc`, opts.userId ? [opts.userId] : [])).rows.map(toToken)
     },
-    async revoke(id) {
+    async revoke(id, userId) {
       await ready()
-      const r = await db.query<{ id: string }>("update api_tokens set revoked_at = now() where id = $1 and revoked_at is null returning id", [id])
+      const r = await db.query<{ id: string }>("update api_tokens set revoked_at = now() where id = $1 and revoked_at is null and ($2::uuid is null or user_id = $2::uuid) returning id", [id, userId ?? null])
       return r.rows.length > 0
     },
     async verify(secret) {
+      const c = await this.check(secret)
+      return c.ok ? c.token : null
+    },
+    async check(secret): Promise<TokenCheck> {
       await ready()
       const [row] = (
-        await db.query<TokenRow>(
-          "update api_tokens set last_used_at = case when last_used_at is null or last_used_at < now() - interval '1 minute' then now() else last_used_at end where hash = $1 and revoked_at is null returning id, name, scopes, created_at, last_used_at, revoked_at",
-          [hashToken(secret)],
+        await db.query<TokenRow & { disabled_at: Date | string | null; owner_exists: boolean | null; role: string | null }>(
+          `select ${COLS}, u.disabled_at, (u.id is not null) as owner_exists, m.role
+           from api_tokens t left join users u on u.id = t.user_id
+           left join memberships m on m.user_id = t.user_id and m.workspace_id = coalesce(t.workspace_id, $2::uuid)
+           where t.hash = $1 and t.revoked_at is null`,
+          [hashToken(secret), DEFAULT_WORKSPACE_ID],
         )
       ).rows
-      return row ? toToken(row) : null
+      if (!row) return { ok: false, reason: "unknown" }
+      const token = toToken(row)
+      if (token.userId && (!row.owner_exists || row.disabled_at || !isRole(row.role))) return { ok: false, reason: "owner-disabled" }
+      const now = Date.now()
+      if (token.expiresAt && Date.parse(token.expiresAt) <= now) return { ok: false, reason: "expired" }
+      if (token.idleTtlDays != null && now - Date.parse(token.lastUsedAt ?? token.createdAt) > token.idleTtlDays * 86_400_000) return { ok: false, reason: "idle" }
+      if (!token.lastUsedAt || now - Date.parse(token.lastUsedAt) > TOKEN_USED_EVERY_MS) {
+        await db.query("update api_tokens set last_used_at = now() where id = $1 and (last_used_at is null or last_used_at < now() - ($2 || ' milliseconds')::interval)", [token.id, String(TOKEN_USED_EVERY_MS)])
+        token.lastUsedAt = new Date(now).toISOString()
+      }
+      return { ok: true, token, role: isRole(row.role) ? row.role : null }
     },
   }
 }

@@ -28,14 +28,22 @@ export class StoreReadOnlyError extends Error {
   }
 }
 
+/** Who made and last changed a view: user ids (or the instance password's id), kept beside the view, never inside it. */
+export interface ViewAuthors {
+  createdBy: string | null
+  updatedBy: string | null
+}
+
 export interface ViewStore {
   list(): Promise<ViewSpec[]>
   get(id: string): Promise<ViewSpec | undefined>
-  /** Saves a new view; `undefined` when the id is taken (nothing is written). */
-  create(input: ViewSpecInput): Promise<ViewSpec | undefined>
+  /** Saves a new view; `undefined` when the id is taken (nothing is written). `by` = who is saving (a user id), where the store keeps authors. */
+  create(input: ViewSpecInput, by?: string): Promise<ViewSpec | undefined>
   /** Creates or replaces one view (sets `updatedAt`). */
-  save(input: ViewSpecInput): Promise<ViewSpec>
+  save(input: ViewSpecInput, by?: string): Promise<ViewSpec>
   delete(id: string): Promise<boolean>
+  /** Authors per view id. Only the Postgres store keeps them (accounts need it): the others answer `{}`. */
+  authors(): Promise<Record<string, ViewAuthors>>
 }
 
 export interface DashboardStore {

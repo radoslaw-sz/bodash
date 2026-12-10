@@ -1,15 +1,23 @@
 import {
   authConfig,
   authenticateWithProviders,
+  BREAK_GLASS_ID,
+  breakGlassMode,
+  breakGlassVersion,
+  effectiveScopes,
   looksLikeToken,
+  readSession,
   requiredScope,
+  ROLE_RANK,
+  ROLE_SCOPES,
   scopeAllows,
   SESSION_COOKIE,
   verifyLoginTicket,
-  verifySession,
   type AuthConfig,
+  type BreakGlassMode,
+  type Role,
 } from "@bodash/core/server"
-import { createLoginLimiter, createTokenStore, LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS, type LoginLimiter, type TokenStore } from "@bodash/store-postgres"
+import { createLoginLimiter, createTokenStore, createUserStore, LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS, type LoginLimiter, type Member, type TokenStore, type UserStore } from "@bodash/store-postgres"
 import { getDb } from "./db"
 
 /**
@@ -20,17 +28,59 @@ import { getDb } from "./db"
  * live in Postgres, so a revoked token stops working on every instance.
  */
 
-const g = globalThis as { __bodashAuth?: { config: AuthConfig; tokens?: TokenStore; limiter: LoginLimiter; usedTickets: Map<string, number> } }
+interface AuthState {
+  config: AuthConfig
+  breakGlass: BreakGlassMode
+  tokens?: TokenStore
+  users?: UserStore
+  limiter: LoginLimiter
+  usedTickets: Map<string, number>
+  members: Map<string, { member: Member | null; at: number }>
+}
+const g = globalThis as { __bodashAuth?: AuthState }
 
-function state() {
+function state(): AuthState {
   if (g.__bodashAuth) return g.__bodashAuth
   const db = getDb()
-  return (g.__bodashAuth = { config: authConfig(), tokens: db && createTokenStore(db), limiter: db ? createLoginLimiter(db) : memoryLimiter(), usedTickets: new Map() })
+  return (g.__bodashAuth = {
+    config: authConfig(),
+    breakGlass: breakGlassMode(),
+    tokens: db && createTokenStore(db),
+    users: db && createUserStore(db),
+    limiter: db ? createLoginLimiter(db) : memoryLimiter(),
+    usedTickets: new Map(),
+    members: new Map(),
+  })
 }
 
 export const getAuthConfig = () => state().config
 export const getTokenStore = () => state().tokens
+/** Accounts need Postgres; without it only the instance password exists. */
+export const getUserStore = () => state().users
+export const getBreakGlassMode = () => state().breakGlass
 export const getLoginLimiter = () => state().limiter
+
+/** How long a member's role is trusted without asking the database again. A change from another replica arrives sooner, through NOTIFY. */
+const MEMBER_TTL_MS = 15_000
+
+/** A member as the gate sees them: from a short-lived cache (`clearMemberCache` on NOTIFY and after our own writes). */
+export async function cachedMember(id: string): Promise<Member | null> {
+  const s = state()
+  const hit = s.members.get(id)
+  if (hit && Date.now() - hit.at < MEMBER_TTL_MS) return hit.member
+  const member = (await s.users?.get(id)) ?? null
+  if (s.members.size > 1000) s.members.clear()
+  s.members.set(id, { member, at: Date.now() })
+  // At most one write an hour per person (the store checks), and not one per request: this runs only on a cache miss.
+  if (member && !member.disabled) void s.users?.touch(id).catch(() => {})
+  return member
+}
+export function clearMemberCache(id?: string) {
+  const s = g.__bodashAuth
+  if (!s) return
+  if (id) s.members.delete(id)
+  else s.members.clear()
+}
 
 /**
  * A sign-in link from `bodash new` / `bodash open` (`signLoginTicket`): valid for 10 minutes and once. "Once" is
@@ -78,28 +128,97 @@ export interface RequestInfo {
   headers?: Headers
 }
 
-export type Decision = { ok: true; via: "disabled" | "session" | "token" | "provider"; scopes: readonly string[]; who?: string } | { ok: false; status: 401 | 403; message: string }
+/** Who is acting: what the audit log and `created_by` record, and what `requireRole` checks. */
+export interface PortalActor {
+  kind: "user" | "break-glass" | "token" | "provider" | "disabled"
+  /** A user id or `BREAK_GLASS_ID`; null when unknown (a provider without an account). */
+  id: string | null
+  name: string
+  role: Role | "break-glass"
+}
+
+export type Decision =
+  | { ok: true; via: "disabled" | "session" | "token" | "provider"; scopes: readonly string[]; who?: string; actor: PortalActor }
+  | { ok: false; status: 401 | 403; message: string }
+
+/** The instance password ranks as owner. */
+export const roleRank = (r: Role | "break-glass") => (r === "break-glass" ? ROLE_RANK.owner : ROLE_RANK[r])
+export const roleAtLeast = (r: Role | "break-glass", min: Role) => roleRank(r) >= ROLE_RANK[min]
+const roleOfScopes = (scopes: readonly string[]): Role => (scopes.includes("admin") ? "admin" : scopes.includes("views:write") ? "editor" : "viewer")
+
+const breakGlassActor = (name = "Instance password"): PortalActor => ({ kind: "break-glass", id: BREAK_GLASS_ID, name, role: "break-glass" })
+const OFF_MESSAGE = "Signing in with the instance password is turned off here (BODASH_BREAK_GLASS=off). Sign in with your account."
 
 export async function authorize(req: RequestInfo): Promise<Decision> {
-  const { config, tokens } = state()
-  if (!config.enabled) return { ok: true, via: "disabled", scopes: ["admin"] }
-  if (verifySession(config.secret, req.cookie)) return { ok: true, via: "session", scopes: ["admin"] }
+  const s = state()
+  const { config, tokens } = s
+  if (!config.enabled) return { ok: true, via: "disabled", scopes: ["admin"], actor: { kind: "disabled", id: BREAK_GLASS_ID, name: "Local development", role: "break-glass" } }
+  const isApi = req.pathname.startsWith("/api/")
+  const needScope = () => (isApi ? requiredScope(req.method, req.pathname) : null)
+
+  const session = readSession(config.secret, req.cookie)
+  if (session) {
+    if (!session.u || session.u === BREAK_GLASS_ID) {
+      // A cookie from before accounts has no user and no version: it is the instance password's and lives until it expires.
+      const current = !session.u || session.v === breakGlassVersion(config.secret, config.password)
+      if (current && s.breakGlass !== "off") return { ok: true, via: "session", scopes: ["admin"], actor: breakGlassActor() }
+    } else {
+      const member = await cachedMember(session.u)
+      if (member && !member.disabled && String(member.sessionVersion) === session.v) {
+        const scopes = ROLE_SCOPES[member.role]
+        const needed = needScope()
+        if (needed && !scopeAllows(scopes, needed)) return { ok: false, status: 403, message: `Your role (${member.role}) does not allow this.` }
+        return { ok: true, via: "session", scopes, actor: { kind: "user", id: member.id, name: member.name, role: member.role } }
+      }
+    }
+  }
+
   const bearer = req.authorization?.match(/^Bearer\s+(\S+)$/i)?.[1]
-  if (req.pathname.startsWith("/api/") && looksLikeToken(bearer)) {
-    const token = await tokens?.verify(bearer)
-    if (!token) return { ok: false, status: 401, message: "Invalid or revoked token" }
+  if (isApi && looksLikeToken(bearer)) {
+    const checked = await tokens?.check(bearer)
+    if (!checked || !checked.ok) {
+      const why = checked && !checked.ok ? checked.reason : "unknown"
+      return {
+        ok: false,
+        status: 401,
+        message:
+          why === "idle"
+            ? "This token expired after days without use. Run `bodash login` for a new one."
+            : why === "expired"
+              ? "This token has expired. Run `bodash login` for a new one."
+              : why === "owner-disabled"
+                ? "The account this token belongs to is disabled."
+                : "Invalid or revoked token",
+      }
+    }
+    const { token, role } = checked
+    let actor: PortalActor
+    let scopes: readonly string[]
+    if (role && token.userId) {
+      scopes = effectiveScopes(role, token.scopes)
+      actor = { kind: "token", id: token.userId, name: (await cachedMember(token.userId))?.name ?? token.name, role }
+    } else {
+      // A token from before accounts belongs to the instance password: it stops with it.
+      if (s.breakGlass === "off") return { ok: false, status: 401, message: "This token belongs to the instance password, which is turned off here. Run `bodash login` for a token of your own." }
+      scopes = token.scopes
+      actor = breakGlassActor(token.name)
+    }
     const needed = requiredScope(req.method, req.pathname)
-    if (!scopeAllows(token.scopes, needed)) return { ok: false, status: 403, message: `This token lacks the "${needed}" scope` }
-    return { ok: true, via: "token", scopes: token.scopes }
+    if (!scopeAllows(scopes, needed)) return { ok: false, status: 403, message: role && !scopeAllows(token.scopes, needed) ? `This token lacks the "${needed}" scope` : `This needs the "${needed}" scope, which the ${role ?? "token"} role does not have` }
+    return { ok: true, via: "token", scopes, actor }
   }
   // An extra way to sign in (e.g. SSO), if one is registered: it brings its own scopes.
   const who = req.headers ? await authenticateWithProviders({ method: req.method, pathname: req.pathname, headers: req.headers }) : null
   if (who) {
-    const needed = req.pathname.startsWith("/api/") ? requiredScope(req.method, req.pathname) : "admin"
-    return scopeAllows(who.scopes, needed) ? { ok: true, via: "provider", scopes: who.scopes, who: who.name } : { ok: false, status: 403, message: `"${who.name}" lacks the "${needed}" scope` }
+    const needed = needScope() ?? "admin"
+    return scopeAllows(who.scopes, needed)
+      ? { ok: true, via: "provider", scopes: who.scopes, who: who.name, actor: { kind: "provider", id: null, name: who.name, role: roleOfScopes(who.scopes) } }
+      : { ok: false, status: 403, message: `"${who.name}" lacks the "${needed}" scope` }
   }
   return { ok: false, status: 401, message: "Sign in required" }
 }
+
+export { OFF_MESSAGE as BREAK_GLASS_OFF_MESSAGE }
 
 /** For route handlers: the cookie + Authorization header of a Request. */
 export const requestInfo = (req: Request): RequestInfo => ({
@@ -112,3 +231,18 @@ export const requestInfo = (req: Request): RequestInfo => ({
 
 /** Rate-limit key of a client: the first hop of X-Forwarded-For (set it at your reverse proxy) or one shared bucket. */
 export const clientKey = (headers: Headers) => headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "local"
+
+/** For route handlers that write: who is saving, as an id for `created_by` / audit (undefined when nobody is known, e.g. a provider without an account). */
+export async function writerOf(req: Request): Promise<string | undefined> {
+  const d = await authorize(requestInfo(req))
+  return d.ok ? (d.actor.id ?? undefined) : undefined
+}
+
+/** One line in the audit log (who changed what). Never throws and does nothing without accounts: a log must not break the change it records. */
+export async function recordAudit(actorId: string | null | undefined, action: string, target?: string, data?: unknown): Promise<void> {
+  try {
+    await getUserStore()?.audit.record({ actorId: actorId ?? null, action, target: target ?? null, data })
+  } catch (e) {
+    console.warn(`[bodash] audit write failed: ${(e as Error).message}`)
+  }
+}

@@ -31,6 +31,9 @@ export function TokenForm({ url, version }: { url: string; version: string }) {
             </label>
           ))}
         </fieldset>
+        <label className="flex items-center gap-1.5 text-sm" title="Without it a token stops working after 90 days without use">
+          <input type="checkbox" name="never" value="1" /> Never expires
+        </label>
         <Button disabled={pending}>{pending ? "Creating…" : "Create token"}</Button>
         {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
       </form>

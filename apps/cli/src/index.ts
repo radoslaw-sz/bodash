@@ -16,6 +16,7 @@
  *   bodash store import     copy the local data (.bodash) into the Postgres store (BODASH_DATABASE_URL)
  *   bodash migrate          apply database migrations (also done at start-up)
  *   bodash token create|list|revoke   API tokens (run where BODASH_DATABASE_URL is set, e.g. in the container)
+ *   bodash user list|invite|set-role|reset-link   accounts and roles, directly on the database (run where BODASH_DATABASE_URL is set; also the way back in when nobody can sign in)
  *   bodash secrets rotate   re-encrypt stored credentials with the current BODASH_ENCRYPTION_KEY
  *
  * The CLI contains no AI logic: the prompt and schema come from the Portal,
@@ -51,6 +52,7 @@ const USAGE = `Usage:
   bodash store import [--from DIR] [--force]
   bodash migrate
   bodash token create <name> [--scopes read,views:write,data:read,scan:write] | list | revoke <id>
+  bodash user list | invite [--role viewer|editor|admin|owner] [--email E] | set-role <email> <role> | reset-link <email>
   bodash secrets rotate
 
 Project commands use --dir, else the current directory, else the project \`new\` made on this computer.
@@ -69,6 +71,8 @@ const { values, positionals } = parseArgs({
     from: { type: "string" },
     force: { type: "boolean", default: false },
     scopes: { type: "string" },
+    role: { type: "string" },
+    email: { type: "string" },
     dir: { type: "string" },
     namespace: { type: "string" },
     port: { type: "string" },
@@ -188,6 +192,49 @@ async function token() {
   })
 }
 
+/** Accounts straight on the database: the instance operator's way to the first owner, and back in after a lock-out. */
+async function user() {
+  const sub = positionals[1]
+  const { isRole } = await import("@bodash/core/server")
+  const { breakGlassActor, createUserStore, UserError } = await import("@bodash/store-postgres")
+  const base = (values.url ?? process.env.BODASH_URL ?? conn.url ?? "http://localhost:3000").replace(/\/$/, "")
+  await withDb(async (db) => {
+    const users = createUserStore(db)
+    const actor = breakGlassActor()
+    try {
+      if (sub === "list") {
+        for (const m of await users.list()) console.log(`${m.email.padEnd(32)} ${m.role.padEnd(7)} ${m.name}${m.disabled ? "  (disabled)" : ""}  last seen ${m.lastSeenAt ?? "never"}`)
+      } else if (sub === "invite") {
+        const role = values.role ?? "viewer"
+        if (!isRole(role)) throw new Error("--role must be viewer, editor, admin or owner")
+        const { secret, invite } = await users.invites.create(actor, { role, email: values.email })
+        await users.audit.record({ actorId: actor.id, action: "invite.create", target: invite.id, data: { role, email: values.email ?? null, via: "cli" } })
+        log(`✓ invitation as ${role}${values.email ? ` for ${values.email}` : ""}, valid 7 days: shown once`)
+        console.log(`${base}/invite/${secret}`)
+      } else if (sub === "set-role") {
+        const [, , email, role] = positionals
+        if (!email || !isRole(role)) throw new Error("usage: bodash user set-role <email> <viewer|editor|admin|owner>")
+        const m = await users.byEmail(email)
+        if (!m) throw new Error(`no account for ${email}`)
+        const done = await users.setRole(actor, m.id, role)
+        await users.audit.record({ actorId: actor.id, action: "user.role", target: m.id, data: { from: m.role, to: done.role, via: "cli" } })
+        log(`✓ ${email} is ${done.role}`)
+      } else if (sub === "reset-link") {
+        const email = positionals[2]
+        const m = email ? await users.byEmail(email) : null
+        if (!m) throw new Error("usage: bodash user reset-link <email> (an existing account)")
+        const { secret } = await users.invites.create(actor, { kind: "reset", userId: m.id })
+        await users.audit.record({ actorId: actor.id, action: "user.reset-link", target: m.id, data: { via: "cli" } })
+        log("✓ password reset link, valid 7 days: shown once")
+        console.log(`${base}/invite/${secret}`)
+      } else throw new Error("usage: bodash user list | invite [--role R] [--email E] | set-role <email> <role> | reset-link <email>")
+    } catch (e) {
+      if (e instanceof UserError) throw new Error(e.message)
+      throw e
+    }
+  })
+}
+
 async function secrets() {
   if (positionals[1] !== "rotate") throw new Error("usage: bodash secrets rotate")
   const { keyringFromEnv } = await import("@bodash/core/server")
@@ -267,6 +314,7 @@ const commands: Record<string, () => Promise<void>> = {
   store,
   migrate: migrateCommand,
   token,
+  user,
   secrets,
 }
 const command = commands[positionals[0] ?? ""]

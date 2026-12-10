@@ -1,5 +1,5 @@
-import { DEFAULT_TOKEN_SCOPES } from "@bodash/core/server"
-import { getAuthConfig, getTokenStore } from "@/lib/auth"
+import { DEFAULT_TOKEN_SCOPES, effectiveScopes } from "@bodash/core/server"
+import { authorize, getAuthConfig, getTokenStore, requestInfo, type PortalActor } from "@/lib/auth"
 import { cliCallback, cliCallbackAction, parseCliAuthorize, sameOrigin, type CliAuthorizeRequest } from "@/lib/cli-authorize"
 
 /**
@@ -32,6 +32,12 @@ const html = (body: string, status = 200) =>
 const fail = (message: string, status = 400) => html(`<h1>BoDash</h1><p class="err" role="alert">${esc(message)}</p>`, status)
 const redirect = (location: string) => new Response(null, { status: 303, headers: { location, "cache-control": "no-store", "referrer-policy": "no-referrer" } })
 
+/** The token a person's CLI gets: the usual scopes, never more than their role allows. The instance password's get them all. */
+function scopesFor(actor: PortalActor) {
+  return actor.kind === "user" && actor.role !== "break-glass" ? effectiveScopes(actor.role, DEFAULT_TOKEN_SCOPES) : DEFAULT_TOKEN_SCOPES
+}
+const who = (a: PortalActor) => (a.kind === "user" ? `${a.name} (${a.role})` : "the instance password")
+
 const hidden = (r: CliAuthorizeRequest) =>
   `<input type="hidden" name="port" value="${r.port}"><input type="hidden" name="state" value="${esc(r.state)}"><input type="hidden" name="name" value="${esc(r.name)}">`
 
@@ -41,8 +47,10 @@ export async function GET(req: Request) {
   // Without auth the API takes no token: the CLI keeps only the address.
   if (!getAuthConfig().enabled) return redirect(cliCallback(r, { open: true }))
   if (!getTokenStore()) return fail("API tokens are stored in Postgres: set BODASH_DATABASE_URL. Until then create no token for the CLI.", 503)
+  const d = await authorize(requestInfo(req))
+  if (!d.ok) return fail(d.message, d.status)
   return html(`<h1>Authorize the BoDash CLI?</h1>
-<p>The CLI on <strong>${esc(r.name)}</strong> gets an API token for this BoDash, with the scopes <code>${DEFAULT_TOKEN_SCOPES.join("</code>, <code>")}</code>.
+<p>The CLI on <strong>${esc(r.name)}</strong> gets an API token for this BoDash, acting as <strong>${esc(who(d.actor))}</strong>, with the scopes <code>${scopesFor(d.actor).join("</code>, <code>")}</code>.
 It keeps the token in its own configuration file on that computer, never in Claude Code's settings.</p>
 <p class="muted">Only continue if you just ran <code>bodash login</code> yourself. You can revoke the token any time under API tokens.</p>
 <form method="post" action="/cli/authorize" class="row">${hidden(r)}
@@ -61,7 +69,9 @@ export async function POST(req: Request) {
   if (!getAuthConfig().enabled) return redirect(cliCallback(r, { open: true }))
   const tokens = getTokenStore()
   if (!tokens) return fail("API tokens are stored in Postgres: set BODASH_DATABASE_URL.", 503)
-  const { secret } = await tokens.create(`${r.name}-cli`, DEFAULT_TOKEN_SCOPES)
+  const d = await authorize(requestInfo(req))
+  if (!d.ok) return fail(d.message, d.status)
+  const { secret } = await tokens.create(`${r.name}-cli`, scopesFor(d.actor), { userId: d.actor.kind === "user" ? (d.actor.id ?? undefined) : undefined })
   // POSTed to the CLI, so the token never lands in the browser's history or a log of URLs.
   return html(`<h1>Sending the token to the CLI…</h1>
 <form id="f" method="post" action="${cliCallbackAction(r)}"><input type="hidden" name="state" value="${esc(r.state)}"><input type="hidden" name="token" value="${esc(secret)}">

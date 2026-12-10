@@ -124,6 +124,8 @@ export function createPostgresStore(db: Db, opts: { connections?: ConnectionStor
     }
   })()
 
+  const uuidOrNull = (v: string | undefined) => (v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null)
+
   return {
     views: {
       list: async () => (await q<{ spec: unknown }>("select spec from views order by created_at, id")).map((r) => toView(r.spec)),
@@ -131,15 +133,23 @@ export function createPostgresStore(db: Db, opts: { connections?: ConnectionStor
         const [row] = await q<{ spec: unknown }>("select spec from views where id = $1", [id])
         return row && toView(row.spec)
       },
-      async create(input) {
+      async create(input, by) {
         const view = newView(input)
-        const rows = await q("insert into views (id, spec) values ($1, $2::jsonb) on conflict (id) do nothing returning 1", [view.id, json(view)])
+        const rows = await q("insert into views (id, spec, created_by, updated_by) values ($1, $2::jsonb, $3, $3) on conflict (id) do nothing returning 1", [view.id, json(view), uuidOrNull(by)])
         return rows.length ? view : undefined
       },
-      async save(input) {
+      async save(input, by) {
         const view = newView(input)
-        await q("insert into views (id, spec) values ($1, $2::jsonb) on conflict (id) do update set spec = excluded.spec, updated_at = now()", [view.id, json(view)])
+        // The creator stays; the last editor changes. An unknown editor (a save without an actor) leaves both as they were.
+        await q(
+          "insert into views (id, spec, created_by, updated_by) values ($1, $2::jsonb, $3, $3) on conflict (id) do update set spec = excluded.spec, updated_at = now(), updated_by = coalesce($3, views.updated_by)",
+          [view.id, json(view), uuidOrNull(by)],
+        )
         return view
+      },
+      async authors() {
+        const rows = await q<{ id: string; created_by: string | null; updated_by: string | null }>("select id, created_by, updated_by from views")
+        return Object.fromEntries(rows.map((r) => [r.id, { createdBy: r.created_by, updatedBy: r.updated_by }]))
       },
       delete: async (id) => (await q("delete from views where id = $1 returning 1", [id])).length > 0,
     },
