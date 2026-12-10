@@ -7,6 +7,7 @@ import { Toaster } from "@bodash/ui/components/sonner"
 import { TooltipProvider } from "@bodash/ui/components/tooltip"
 import { AppSidebar } from "@/components/app-sidebar"
 import { FirstRun } from "@/components/first-run"
+import { FirstRunGate } from "@/components/first-run-gate"
 import { ThemeProvider } from "@/components/theme-provider"
 import { appearanceClass } from "@/lib/appearance"
 import { currentActor } from "@/lib/actor"
@@ -27,6 +28,22 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [scans, state, actor] = await Promise.all([store.scans.list(), store.state.get(), currentActor()])
   // First run until a repository is scanned — unless the user skipped it.
   const firstRun = scans.length === 0 && !state.onboardingSkipped
+  const shell = (
+    <SidebarProvider className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700">
+      <AppSidebar />
+      <SidebarInset>
+        {!isDemo() && actor?.role === "viewer" && (
+          <p className="border-b bg-muted px-6 py-2 text-sm">You can view. Ask an admin for the editor role to change views.</p>
+        )}
+        {isDemo() && (
+          <p className="border-b bg-signal/10 px-6 py-2 text-sm">
+            Public demo · sample data for acme/storefront · read-only
+          </p>
+        )}
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
+  )
   return (
     <html
       lang="en"
@@ -36,24 +53,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <ThemeProvider>
           <TooltipProvider>
-            {firstRun ? (
-              <FirstRun />
-            ) : (
-              <SidebarProvider className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700">
-                <AppSidebar />
-                <SidebarInset>
-                  {!isDemo() && actor?.role === "viewer" && (
-                    <p className="border-b bg-muted px-6 py-2 text-sm">You can view. Ask an admin for the editor role to change views.</p>
-                  )}
-                  {isDemo() && (
-                    <p className="border-b bg-signal/10 px-6 py-2 text-sm">
-                      Public demo · sample data for acme/storefront · read-only
-                    </p>
-                  )}
-                  {children}
-                </SidebarInset>
-              </SidebarProvider>
-            )}
+            {firstRun ? <FirstRunGate onboarding={<FirstRun />}>{shell}</FirstRunGate> : shell}
           </TooltipProvider>
           <Toaster />
         </ThemeProvider>
