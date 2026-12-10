@@ -23,7 +23,7 @@ type Phase = "waiting" | "complete" | "leaving"
  * Portal the moment a scan lands. Here the finished scan is shown first, then
  * the screen fades out and navigates to the Overview.
  */
-export function FirstRunLive({ initialProgress, howTo }: { initialProgress: ScanProgress[]; howTo: React.ReactNode }) {
+export function FirstRunLive({ initialProgress, howTo, editable }: { initialProgress: ScanProgress[]; howTo: React.ReactNode; /** false: only watch (no removing a run, no demo scan). */ editable: boolean }) {
   const router = useRouter()
   const [progress, setProgress] = useState(initialProgress)
   const [scan, setScan] = useState<ScanResult>()
@@ -82,13 +82,13 @@ export function FirstRunLive({ initialProgress, howTo }: { initialProgress: Scan
 
       {shown.length > 0 ? (
         <div className="space-y-6">
-          {shown.map((p) => <ScanProgressCard key={p.repoId} progress={p} removable={phase === "waiting"} />)}
+          {shown.map((p) => <ScanProgressCard key={p.repoId} progress={p} removable={editable && phase === "waiting"} />)}
         </div>
       ) : phase === "waiting" ? (
         howTo
       ) : null}
 
-      {phase === "waiting" && (
+      {editable && phase === "waiting" && (
         <div className="flex justify-end border-t pt-6">
           <Button
             variant="outline"

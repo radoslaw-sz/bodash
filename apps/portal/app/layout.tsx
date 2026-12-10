@@ -9,6 +9,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import { FirstRun } from "@/components/first-run"
 import { ThemeProvider } from "@/components/theme-provider"
 import { appearanceClass } from "@/lib/appearance"
+import { currentActor } from "@/lib/actor"
 import { isDemo } from "@/lib/demo"
 import { store } from "@/lib/gateway"
 
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [scans, state] = await Promise.all([store.scans.list(), store.state.get()])
+  const [scans, state, actor] = await Promise.all([store.scans.list(), store.state.get(), currentActor()])
   // First run until a repository is scanned — unless the user skipped it.
   const firstRun = scans.length === 0 && !state.onboardingSkipped
   return (
@@ -41,6 +42,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <SidebarProvider className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700">
                 <AppSidebar />
                 <SidebarInset>
+                  {!isDemo() && actor?.role === "viewer" && (
+                    <p className="border-b bg-muted px-6 py-2 text-sm">You can view. Ask an admin for the editor role to change views.</p>
+                  )}
                   {isDemo() && (
                     <p className="border-b bg-signal/10 px-6 py-2 text-sm">
                       Public demo · sample data for acme/storefront · read-only

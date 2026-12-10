@@ -6,7 +6,7 @@ import { AddViewDialog } from "@/components/add-view-dialog"
 import { DismissButton } from "@/components/dismiss-button"
 import { RemoveViewButton } from "@/components/remove-view-button"
 import { ScopeChips } from "@/components/scope"
-import { isDemo } from "@/lib/demo"
+import { canEdit } from "@/lib/permissions"
 import { addViewOptions, getDashboard } from "@/lib/gateway"
 
 export interface TemplateRepo {
@@ -32,7 +32,7 @@ export async function TemplateActions({
   instances: { id: string; scope?: Scope }[]
   dismissible?: boolean
 }) {
-  const demo = isDemo()
+  const editable = await canEdit()
   const single = instances.length === 1 ? instances[0]! : undefined
   const [pinned, options] = await Promise.all([
     single ? getDashboard().then((d) => d.items.some((i) => i.viewId === single.id)) : false,
@@ -40,7 +40,7 @@ export async function TemplateActions({
   ])
   return (
     <div className="flex shrink-0 flex-wrap items-center justify-start gap-2">
-      {!demo && options && (
+      {editable && options && (
         <AddViewDialog templateId={templateId} title={title} dimensions={options.dimensions} cards={options.cards} instances={instances} />
       )}
       {instances.map((i) => (
@@ -52,8 +52,8 @@ export async function TemplateActions({
       <Button asChild size="sm" variant="ghost">
         <Link href={`/views/${templateId}`}>Preview</Link>
       </Button>
-      {!demo && single && <RemoveViewButton viewId={single.id} title={title} reAddable pinned={pinned} />}
-      {!demo && dismissible && !instances.length && <DismissButton kind="views" id={templateId} />}
+      {editable && single && <RemoveViewButton viewId={single.id} title={title} reAddable pinned={pinned} />}
+      {editable && dismissible && !instances.length && <DismissButton kind="views" id={templateId} />}
     </div>
   )
 }

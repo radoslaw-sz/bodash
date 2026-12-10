@@ -7,7 +7,7 @@ import { pinCard, unpinCard } from "@/app/actions"
 import { Freshness, freshnessOf } from "@/components/freshness"
 import type { ResolvedCard } from "@/lib/gateway"
 import { blocks } from "@/lib/plugins"
-import { isDemo } from "@/lib/demo"
+import { canEdit } from "@/lib/permissions"
 import { sandboxEnv } from "@/lib/sandbox"
 
 /**
@@ -17,7 +17,7 @@ import { sandboxEnv } from "@/lib/sandbox"
  * - `preview`: on a template preview — no actions.
  * Content scrolls inside when the card is made small.
  */
-export function ViewCard({
+export async function ViewCard({
   card: { view, card, widgets },
   mode = "dashboard",
   pinned,
@@ -27,7 +27,7 @@ export function ViewCard({
   /** `manage` only: the card is on the dashboard. */
   pinned?: boolean
 }) {
-  const demo = isDemo()
+  const editable = await canEdit()
   const shown = widgets.filter((r) => !r.missing?.length)
   const sample = shown.some((r) => r.mode === "mock")
   const repos = new Set(shown.flatMap((r) => r.repos?.map((x) => x.name) ?? []))
@@ -44,7 +44,7 @@ export function ViewCard({
   return (
     <Card className="@container h-full gap-0 py-0">
       <div className="flex items-center gap-1.5 border-b px-3 py-2">
-        {mode === "dashboard" && !demo && (
+        {mode === "dashboard" && editable && (
           <span className="card-drag flex cursor-grab items-center text-muted-foreground active:cursor-grabbing" aria-label="Drag to move" title="Drag to move">
             <GripVertical className="size-4" />
           </span>
@@ -68,7 +68,7 @@ export function ViewCard({
                 <Maximize2 />
               </Link>
             </Button>
-            {!demo && (
+            {editable && (
               <form action={unpinCard}>
                 <input type="hidden" name="viewId" value={view.id} />
                 <input type="hidden" name="cardId" value={card.id} />
@@ -79,7 +79,7 @@ export function ViewCard({
             )}
           </>
         )}
-        {mode === "manage" && !demo && (
+        {mode === "manage" && editable && (
           <form action={pinned ? unpinCard : pinCard}>
             <input type="hidden" name="viewId" value={view.id} />
             <input type="hidden" name="cardId" value={card.id} />

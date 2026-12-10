@@ -1,11 +1,11 @@
 import { EyeOff, Undo2 } from "lucide-react"
 import { Button } from "@bodash/ui/components/button"
 import { setDismissed } from "@/app/actions"
-import { isDemo } from "@/lib/demo"
+import { canEdit } from "@/lib/permissions"
 
 /** Hide a suggestion (integration or view template) so discovery stops proposing it — or bring it back. */
-export function DismissButton({ kind, id, restore, label }: { kind: "integrations" | "views"; id: string; restore?: boolean; label?: string }) {
-  if (isDemo()) return null
+export async function DismissButton({ kind, id, restore, label }: { kind: "integrations" | "views"; id: string; restore?: boolean; label?: string }) {
+  if (!(await canEdit())) return null
   return (
     <form action={setDismissed}>
       <input type="hidden" name="kind" value={kind} />

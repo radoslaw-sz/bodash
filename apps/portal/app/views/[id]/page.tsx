@@ -13,7 +13,7 @@ import { ViewCard } from "@/components/view-card"
 import { ViewRequirements } from "@/components/view-requirements"
 import { ViewWidgets } from "@/components/view-widgets"
 import { getUserStore } from "@/lib/auth"
-import { isDemo } from "@/lib/demo"
+import { canEdit } from "@/lib/permissions"
 import { addViewOptions, findTemplate, store, getCatalog, getDashboard, getView, listViews, resolveViewCards, resolveWidgets, scopeDimensions, templateIdOf, templateInstances, viewRequirements } from "@/lib/gateway"
 
 /**
@@ -47,7 +47,7 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
   const instances = template ? templateInstances(template.id, views) : []
   const existing = !saved ? instances[0] : undefined
   const addOptions = template ? await addViewOptions(template.id) : undefined
-  const demo = isDemo()
+  const editable = await canEdit()
   const credit = saved ? await authorship(view.id) : undefined
 
   return (
@@ -59,7 +59,7 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
           saved ? (
             <>
               {/* Cards are pinned one by one on the "Dashboard cards" tab (or removed on the dashboard with X); removing the view removes its cards too. */}
-              {template && addOptions && !demo && (
+              {template && addOptions && editable && (
                 <AddViewDialog
                   templateId={template.id}
                   title={view.title}
@@ -71,11 +71,11 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
               )}
               <RefreshViewButton viewId={view.id} />
               {/* A template view stays viewable after removal; an AI/user view is gone, so leave its page. */}
-              {!demo && <RemoveViewButton viewId={view.id} title={view.title} reAddable={!!template} pinned={!!pinned} redirectTo={template ? `/views/${template.id}` : "/"} />}
+              {editable && <RemoveViewButton viewId={view.id} title={view.title} reAddable={!!template} pinned={!!pinned} redirectTo={template ? `/views/${template.id}` : "/"} />}
             </>
           ) : (
             <>
-              {addOptions && !demo && (
+              {addOptions && editable && (
                 <AddViewDialog
                   templateId={view.id}
                   title={view.title}
@@ -119,7 +119,7 @@ export default async function ViewPage(props: PageProps<"/views/[id]">) {
         </div>
       </nav>
       <div className="space-y-4 p-6">
-        {saved && !demo ? (
+        {saved && editable ? (
           <ScopePicker viewId={view.id} dimensions={dimensions} scope={scope} />
         ) : saved ? null : (
           <p className="flex items-center gap-2 bg-muted px-4 py-3 text-sm">

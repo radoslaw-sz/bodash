@@ -9,6 +9,7 @@ import { DashboardGrid } from "@/components/dashboard-grid"
 import { PageHeader } from "@/components/page-header"
 import { ViewCard } from "@/components/view-card"
 import { isDemo } from "@/lib/demo"
+import { canAdmin, canEdit } from "@/lib/permissions"
 import { connectors } from "@/lib/plugins"
 import { getCatalog, getDashboard, listRepositories, listViews, resolveCards } from "@/lib/gateway"
 
@@ -21,6 +22,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
   const [{ items }, views, repos, catalog] = await Promise.all([getDashboard(), listViews(), listRepositories(), getCatalog()])
   const cards = await resolveCards(items, catalog)
   const demo = isDemo()
+  const [editable, admin] = await Promise.all([canEdit(), canAdmin()])
   const pinned = new Set(items.map((i) => i.viewId))
   const unpinned = views.filter((v) => !pinned.has(v.id))
   // Integrations whose cards show sample data: said once above the grid, not on every card.
@@ -37,7 +39,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
       <PageHeader
         title="Dashboard"
         actions={
-          demo ? undefined : (
+          !editable ? undefined : (
             <Button asChild size="sm">
               <Link href="/views"><Plus data-icon="inline-start" /> Add view</Link>
             </Button>
@@ -62,16 +64,18 @@ export default async function DashboardPage(props: PageProps<"/">) {
         {sampleFrom.length > 0 && !demo && (
           <div className="flex flex-wrap items-center justify-between gap-3 bg-muted px-4 py-3 text-sm">
             <p>
-              These cards show <span className="font-semibold">sample data</span>. Connect {listOf(sampleFrom)} to see your own.
+              These cards show <span className="font-semibold">sample data</span>. {admin ? `Connect ${listOf(sampleFrom)} to see your own.` : `An admin has to connect ${listOf(sampleFrom)} to show your own.`}
             </p>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/integrations">Connect</Link>
-            </Button>
+            {admin && (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/integrations">Connect</Link>
+              </Button>
+            )}
           </div>
         )}
 
         {cards.length > 0 ? (
-          <DashboardGrid items={items} readOnly={demo}>
+          <DashboardGrid items={items} readOnly={!editable}>
             {cards.map((card) => (
               <div key={cardKey(card.item)}>
                 <ViewCard card={card} />
@@ -82,7 +86,7 @@ export default async function DashboardPage(props: PageProps<"/">) {
           <DashboardEmpty views={views} />
         )}
 
-        {cards.length > 0 && unpinned.length > 0 && !demo && (
+        {cards.length > 0 && unpinned.length > 0 && editable && (
           <section className="space-y-2">
             <h2 className="text-sm font-medium text-muted-foreground">Views without a card here</h2>
             <div className="flex flex-wrap gap-2">

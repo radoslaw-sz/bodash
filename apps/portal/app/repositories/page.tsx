@@ -11,7 +11,7 @@ import { CopyButton } from "@/components/copy-button"
 import { PageHeader } from "@/components/page-header"
 import { RepoMark, repoStyle } from "@/components/repo-identity"
 import { ConnectorStatusBadge } from "@/components/status-badge"
-import { isDemo } from "@/lib/demo"
+import { canAdmin, canEdit } from "@/lib/permissions"
 import { connectionsOverview, getCatalog, listRepositories, listViews, scanFreshness, viewRepositories, type Freshness } from "@/lib/gateway"
 import { connectors } from "@/lib/plugins"
 
@@ -44,7 +44,7 @@ async function RepoCard({
   catalog: Awaited<ReturnType<typeof getCatalog>>
   overview: Awaited<ReturnType<typeof connectionsOverview>>
 }) {
-  const freshness = await scanFreshness(repo)
+  const [freshness, editable, admin] = await Promise.all([scanFreshness(repo), canEdit(), canAdmin()])
   const bound = views.filter((v) => viewRepositories(v, [repo]).length > 0)
   const connections = repo.integrations
     .map((id) => ({ id, connector: connectors.get(id), status: catalog.connectors.find((c) => c.id === id)?.status }))
@@ -86,7 +86,7 @@ async function RepoCard({
                     <Link href={`/connectors#${id}`} className="font-medium hover:underline">{connector!.manifest.name}</Link>
                     {status && <ConnectorStatusBadge status={status === "connected" ? "connected" : "available"} />}
                     {params.map(([k, v]) => <code key={k} className="text-xs text-muted-foreground">{k}: {v}</code>)}
-                    {binding && accounts.length > 1 ? (
+                    {binding && accounts.length > 1 && admin ? (
                       <RepoConnectionSelect
                         repoId={repo.id}
                         connectorId={id}
@@ -96,7 +96,7 @@ async function RepoCard({
                         options={accounts.map((a) => ({ id: a.id, label: a.label }))}
                       />
                     ) : (
-                      binding && accounts.length === 1 && accounts[0]!.name && <span className="text-xs text-muted-foreground">via {accounts[0]!.label}</span>
+                      binding && (accounts.length > 1 || accounts[0]?.name) && <span className="text-xs text-muted-foreground">via {accounts.find((a) => a.id === binding.connection)?.label ?? accounts[0]?.label}</span>
                     )}
                   </li>
                 )
@@ -120,7 +120,7 @@ async function RepoCard({
               <Link href={`/repositories/add?repo=${encodeURIComponent(repo.id)}`}>Integrations &amp; views for this repository <ArrowRight data-icon="inline-end" /></Link>
             </Button>
           </div>
-          {!isDemo() && (
+          {editable && (
             <form action={deleteScan}>
               <input type="hidden" name="repoId" value={repo.id} />
               <Button size="sm" variant="outline">Remove repository</Button>
@@ -133,21 +133,24 @@ async function RepoCard({
 }
 
 export default async function RepositoriesPage() {
-  const [repos, views, catalog, overview] = await Promise.all([listRepositories(), listViews(), getCatalog(), connectionsOverview()])
+  const [repos, views, catalog, overview, editable] = await Promise.all([listRepositories(), listViews(), getCatalog(), connectionsOverview(), canEdit()])
   return (
     <>
       <PageHeader
         title="Repositories"
         actions={
-          <Button asChild size="sm">
-            <Link href="/repositories/add"><FolderPlus data-icon="inline-start" /> Add repository</Link>
-          </Button>
+          editable && (
+            <Button asChild size="sm">
+              <Link href="/repositories/add"><FolderPlus data-icon="inline-start" /> Add repository</Link>
+            </Button>
+          )
         }
       />
       <div className="max-w-5xl space-y-4 p-6">
         {repos.map((r) => <RepoCard key={r.id} repo={r} views={views} catalog={catalog} overview={overview} />)}
         {/* Always last: the slot for the next repository. */}
-        <Link
+        {!editable && !repos.length && <p className="text-sm text-muted-foreground">No repository scanned yet. An editor adds them.</p>}
+        {editable && <Link
           href="/repositories/add"
           className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-muted-foreground/20 text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
         >
@@ -155,7 +158,7 @@ export default async function RepositoriesPage() {
             <Plus className="size-4" />
           </span>
           {repos.length ? "Add repository" : "No repository scanned yet — add your first one"}
-        </Link>
+        </Link>}
       </div>
     </>
   )

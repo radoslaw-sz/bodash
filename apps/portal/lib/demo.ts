@@ -16,7 +16,7 @@ let ready: Promise<void> | undefined
 let seeded: MemoryStore | undefined
 
 /** Methods that only read; everything else writes. */
-const READS = new Set(["list", "get", "versions", "configuredConnectorIds"])
+const READS = new Set(["list", "get", "versions", "configuredConnectorIds", "authors"])
 
 type AnyFn = (...args: unknown[]) => Promise<unknown>
 

@@ -25,6 +25,7 @@ export async function AppSidebar() {
   const authOn = getAuthConfig().enabled
   const actor = await currentActor()
   const admin = !!actor && roleAtLeast(actor.role, "admin")
+  const editable = !!actor && roleAtLeast(actor.role, "editor")
   const missing = (v: (typeof views)[number]) => viewRequirements(v, catalog).filter((r) => !r.connected).map((r) => r.connector.name)
   return (
     <Sidebar>
@@ -58,7 +59,7 @@ export async function AppSidebar() {
                 />
               )
             })}
-            <NavItem href="/views" icon={<Plus />} label="Add a view" exact also={SECTIONS.views.map((t) => t.href)} muted />
+            <NavItem href="/views" icon={<Plus />} label={editable ? "Add a view" : "Browse views"} exact also={SECTIONS.views.map((t) => t.href)} muted />
           </SidebarMenu>
         </CollapsibleSidebarGroup>
         <CollapsibleSidebarGroup label="Workspace">

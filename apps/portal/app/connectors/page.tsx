@@ -10,6 +10,7 @@ import { ConnectorStatusBadge } from "@/components/status-badge"
 import { connectionsOverview, getCatalog, listRepositories } from "@/lib/gateway"
 import { connectors as registry } from "@/lib/plugins"
 import { connectionsReadOnly } from "@/lib/store"
+import { canAdmin } from "@/lib/permissions"
 
 export const metadata = { title: "Connections" }
 
@@ -19,8 +20,9 @@ export const metadata = { title: "Connections" }
  * reads through one of them — the primary account unless you pick another.
  */
 export default async function ConnectionsPage() {
-  const readOnly = connectionsReadOnly()
-  const [{ connectors }, repos, overview] = await Promise.all([getCatalog(), listRepositories(), connectionsOverview()])
+  const [{ connectors }, repos, overview, admin] = await Promise.all([getCatalog(), listRepositories(), connectionsOverview(), canAdmin()])
+  // Managed by env, or not yours to change: no edit, add or remove controls.
+  const readOnly = !!connectionsReadOnly() || !admin
   return (
     <>
       <PageHeader title="Integrations" section="integrations" />
@@ -73,7 +75,7 @@ export default async function ConnectionsPage() {
                           <Link href={`/repositories#${encodeURIComponent(r.id)}`}><RepoSources repos={[r]} /></Link>
                           {params.map(([k, v]) => <code key={k} className="text-xs text-muted-foreground">{k}: {v}</code>)}
                           {!params.length && <span className="text-xs text-warning">no identifiers — set params in the view</span>}
-                          {accounts.length > 1 && r.bindings[c.id] && (
+                          {admin && accounts.length > 1 && r.bindings[c.id] && (
                             <span className="ml-auto">
                               <RepoConnectionSelect
                                 repoId={r.id}

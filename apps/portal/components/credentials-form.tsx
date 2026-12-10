@@ -3,6 +3,8 @@ import { Button } from "@bodash/ui/components/button"
 import { Input } from "@bodash/ui/components/input"
 import { Label } from "@bodash/ui/components/label"
 import { saveCredentials } from "@/app/actions"
+import { getUserStore } from "@/lib/auth"
+import { canAdmin } from "@/lib/permissions"
 import { connectionsReadOnly } from "@/lib/store"
 
 /**
@@ -11,7 +13,7 @@ import { connectionsReadOnly } from "@/lib/store"
  * - `connection`: edit that account — blank fields keep their value; `values` prefill NON-secret fields only;
  * - `addAccount`: another account with its own name.
  */
-export function CredentialsForm({
+export async function CredentialsForm({
   connector,
   connection,
   values,
@@ -25,6 +27,8 @@ export function CredentialsForm({
 }) {
   const readOnly = connectionsReadOnly()
   if (readOnly) return <p className="text-sm text-muted-foreground">{readOnly}</p>
+  // Credentials are an admin's to enter: say whom to ask instead of offering a form that would be refused.
+  if (!(await canAdmin())) return <p className="text-sm text-muted-foreground">{await askAnAdmin(connector.name)}</p>
   const prefix = `${connection?.id ?? (addAccount ? `${connector.id}-new` : connector.id)}`
   const secretKeys = new Set(connector.credentials.filter((f) => f.secret).map((f) => f.key))
   return (
@@ -75,4 +79,13 @@ export function CredentialsForm({
       </div>
     </form>
   )
+}
+
+/** "An admin connects GitHub: ask Ada or Ola." — the active admins and owners, or the instance owner when there is no account yet. */
+async function askAnAdmin(integration: string) {
+  const members = (await getUserStore()?.list()) ?? []
+  const names = members.filter((m) => !m.disabled && (m.role === "admin" || m.role === "owner")).map((m) => m.name)
+  if (!names.length) return `Ask the instance owner to connect ${integration}.`
+  const list = names.length > 3 ? `${names.slice(0, 3).join(", ")} or another admin` : names.length < 2 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`
+  return `An admin connects ${integration}: ask ${list}.`
 }

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@boda
 import { pinCard } from "@/app/actions"
 import { getBrowseCatalog } from "@/lib/browse"
 import { viewCards } from "@/lib/gateway"
+import { canEdit } from "@/lib/permissions"
 
 /** One saved view with a pin button per card (first = main card). */
 function ViewPick({ view }: { view: ViewSpec }) {
@@ -39,7 +40,7 @@ function ViewPick({ view }: { view: ViewSpec }) {
  * cards), then a pointer to Views for adding another one.
  */
 export async function DashboardEmpty({ views }: { views: ViewSpec[] }) {
-  const { viewGroups } = await getBrowseCatalog()
+  const [{ viewGroups }, editable] = await Promise.all([getBrowseCatalog(), canEdit()])
   const suggestions = viewGroups
     .filter((g) => !!g.integration.confidence || g.integration.status === "connected")
     .flatMap((g) => g.views)
@@ -51,7 +52,9 @@ export async function DashboardEmpty({ views }: { views: ViewSpec[] }) {
         <div className="min-w-0 flex-1 text-sm">
           <p className="font-semibold">{views.length ? "No cards on the dashboard yet" : "No views yet"}</p>
           <p className="text-muted-foreground">
-            {views.length
+            {!editable
+              ? "An editor puts cards here. Meanwhile you can browse the views."
+              : views.length
               ? "Pick cards from your views below, or add another view."
               : suggestions
                 ? `${suggestions} ${suggestions === 1 ? "view is" : "views are"} suggested for your repositories. You can also ask your AI agent to build one.`
@@ -60,7 +63,7 @@ export async function DashboardEmpty({ views }: { views: ViewSpec[] }) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild size="sm" variant={views.length ? "outline" : "default"}>
-            <Link href="/views"><Plus data-icon="inline-start" /> Add view</Link>
+            <Link href="/views">{editable && <Plus data-icon="inline-start" />} {editable ? "Add view" : "Browse views"}</Link>
           </Button>
           <Button asChild size="sm" variant="ghost">
             <Link href="/setup"><Settings2 data-icon="inline-start" /> Setup</Link>
@@ -68,7 +71,7 @@ export async function DashboardEmpty({ views }: { views: ViewSpec[] }) {
         </div>
       </section>
 
-      {views.length > 0 && (
+      {editable && views.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold">Your views</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
