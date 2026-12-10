@@ -2,6 +2,7 @@ import { BREAK_GLASS_ID, breakGlassVersion, hashPassword, hashToken, passwordNee
 import { clientKey, consumeLoginTicket, getAuthConfig, getBreakGlassMode, getLoginLimiter, getUserStore } from "@/lib/auth"
 import { esc, safeNext, shell, signedIn } from "@/lib/auth-pages"
 import { sameOrigin } from "@/lib/cli-authorize"
+import { githubSignInAvailable } from "@/lib/github"
 
 export const dynamic = "force-dynamic"
 
@@ -18,15 +19,17 @@ async function page(next: string, opts: { error?: string; status?: number; insta
   const instanceOk = getBreakGlassMode() === "form"
   const hidden = `<input type="hidden" name="next" value="${esc(next)}">`
   const err = opts.error ? `<p class="err" role="alert">${esc(opts.error)}</p>` : ""
+  // GitHub first when it is set up; the password forms stay below it.
+  const github = !opts.instance && (await githubSignInAvailable()) ? `<a class="btn" href="/auth/github?next=${encodeURIComponent(next)}">Sign in with GitHub</a><p class="or">or</p>` : ""
   const form = accounts
-    ? `<form method="post" action="/login"><h1>BoDash</h1>${err}${hidden}
+    ? `<form method="post" action="/login"><h1>BoDash</h1>${err}${github}${hidden}
 <label>Email<input type="email" name="email" value="${esc(opts.email ?? "")}" autocomplete="username" autofocus required></label>
 <label>Password<input type="password" name="password" autocomplete="current-password" required></label><button>Sign in</button>
 ${instanceOk ? `<p class="muted"><a href="/login?instance=1&next=${encodeURIComponent(next)}">Use the instance password</a></p>` : ""}</form>`
     : instanceOk || opts.instance
-      ? `<form method="post" action="/login"><h1>BoDash</h1>${err}${hidden}<input type="password" name="password" placeholder="${(await hasAccounts()) || opts.instance ? "Instance password" : "Admin password"}" autocomplete="current-password" autofocus required><button>Sign in</button>
+      ? `<form method="post" action="/login"><h1>BoDash</h1>${err}${github}${hidden}<input type="password" name="password" placeholder="${(await hasAccounts()) || opts.instance ? "Instance password" : "Admin password"}" autocomplete="current-password" autofocus required><button>Sign in</button>
 ${(await hasAccounts()) ? `<p class="muted"><a href="/login?next=${encodeURIComponent(next)}">Sign in with an account</a></p>` : ""}</form>`
-      : `<main><h1>BoDash</h1>${err}<p>Sign in is by account only here. Ask an admin for an invitation, or run <code>bodash open</code> on the machine that runs BoDash.</p></main>`
+      : `<main><h1>BoDash</h1>${err}${github.replace('<p class="or">or</p>', "")}<p>Sign in is by account only here. Ask an admin for an invitation, or run <code>bodash open</code> on the machine that runs BoDash.</p></main>`
   return shell("Sign in", form, opts.status ?? 200)
 }
 

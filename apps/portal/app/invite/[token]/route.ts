@@ -3,6 +3,7 @@ import { UserError } from "@bodash/store-postgres"
 import { clearMemberCache, clientKey, getAuthConfig, getLoginLimiter, getUserStore } from "@/lib/auth"
 import { esc, safeNext, shell, signedIn } from "@/lib/auth-pages"
 import { sameOrigin } from "@/lib/cli-authorize"
+import { githubSignInAvailable } from "@/lib/github"
 
 /**
  * An invitation to join, or a password reset (docs/USERS.md): a one-time link an admin copies to the person. Public
@@ -20,16 +21,17 @@ export async function GET(_req: Request, ctx: Ctx) {
   if (!getAuthConfig().enabled || !users) return gone("Accounts need BoDash to run with Postgres and sign-in turned on.")
   const invite = looksLikeInvite(token) ? await users.invites.peek(token) : null
   if (!invite) return gone()
-  return form(token, invite, "")
+  return form(token, invite, "", {}, 200, await githubSignInAvailable())
 }
 
-function form(token: string, invite: { kind: "invite" | "reset"; role: string | null; email: string | null }, error: string, values: { name?: string; email?: string } = {}, status = 200) {
+function form(token: string, invite: { kind: "invite" | "reset"; role: string | null; email: string | null }, error: string, values: { name?: string; email?: string } = {}, status = 200, github = false) {
   const err = error ? `<p class="err" role="alert">${esc(error)}</p>` : ""
   const pw = `<label>Password<input type="password" name="password" autocomplete="new-password" minlength="10" required></label>`
   const body =
     invite.kind === "reset"
       ? `<form method="post" action="/invite/${esc(token)}"><h1>New password</h1>${err}<p class="muted">${esc(invite.email ?? "")}</p>${pw}<button>Set password and sign in</button></form>`
       : `<form method="post" action="/invite/${esc(token)}"><h1>Join BoDash</h1>${err}<p class="muted">You are invited as ${esc(invite.role ?? "viewer")}.</p>
+${github ? `<a class="btn" href="/auth/github?invite=${encodeURIComponent(token)}">Join with GitHub</a><p class="or">or choose a password</p>` : ""}
 <label>Your name<input name="name" value="${esc(values.name ?? "")}" autocomplete="name" maxlength="80" autofocus required></label>
 <label>Email<input type="email" name="email" value="${esc(invite.email ?? values.email ?? "")}" autocomplete="username" ${invite.email ? "readonly" : ""} required></label>${pw}<button>Create account</button></form>`
   return shell("Invitation", body, status)

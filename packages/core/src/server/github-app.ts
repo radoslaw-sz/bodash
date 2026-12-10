@@ -8,6 +8,9 @@ import { createHash, createHmac, createPrivateKey, randomBytes, sign, timingSafe
 
 export const GITHUB_COM = "https://github.com"
 
+/** How long a membership counts without GitHub confirming it again (an outage never takes access away sooner). */
+export const MEMBERSHIP_MAX_AGE_MS = 30 * 24 * 3600 * 1000
+
 /** The origin of a GitHub host as typed: `github.com`, or a GitHub Enterprise Server address. http only on loopback (tests). */
 export function normalizeGitHubHost(input: string): string {
   const raw = input.trim() || GITHUB_COM

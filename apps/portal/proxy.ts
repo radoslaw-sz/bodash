@@ -4,13 +4,13 @@ import { authorize, roleAtLeast } from "@/lib/auth"
 /**
  * The one gate in front of pages and /api (docs/DEPLOY.md, docs/USERS.md). Pages need a signed-in person (any role);
  * /api accepts the session or a bearer token with the scope the request needs, limited to the role of its owner.
- * Public: the login page, invitations, health, version, and the sandbox assets (a frame on another origin has no
+ * Public: the login page, invitations, the GitHub sign-in round trip, health, version, and the sandbox assets (a frame on another origin has no
  * session; it only gets the block's compiled code, data goes through its MessagePort).
  *
  * What a role may do is decided where it happens: every server action starts with `requireRole` (a test keeps it so),
  * and the API by scope. Only whole pages for admins are kept out here.
  */
-const PUBLIC = /^\/(login|invite\/|api\/(health|version)|sandbox\/)/
+const PUBLIC = /^\/(login|invite\/|auth\/github|api\/(health|version)|sandbox\/)/
 const ADMIN_PAGES = /^\/(users|settings)(\/|$)/
 
 export async function proxy(req: NextRequest) {

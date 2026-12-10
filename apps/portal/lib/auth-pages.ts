@@ -9,7 +9,7 @@ export const safeNext = (n: string | null | undefined) => (n && /^\/(?![/\\])/.t
 
 const STYLE = `:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0}form,main{width:min(22rem,90vw);display:grid;gap:.75rem}
 h1{font-size:1.25rem;margin:0}label{display:grid;gap:.25rem;font-size:.9rem}input,button{font:inherit;padding:.6rem .75rem;border-radius:.5rem;border:1px solid #8884}button{cursor:pointer;background:#2563eb;color:#fff;border-color:#2563eb}
-p{margin:0}.err{color:#c2410c}.muted{opacity:.7;font-size:.9rem}a{color:inherit}input[readonly]{opacity:.7}`
+p{margin:0}.btn{display:block;text-align:center;text-decoration:none;padding:.6rem .75rem;border-radius:.5rem;background:#24292f;color:#fff;border:1px solid #8884}.or{text-align:center;opacity:.6;font-size:.85rem}.err{color:#c2410c}.muted{opacity:.7;font-size:.9rem}a{color:inherit}input[readonly]{opacity:.7}`
 
 // `same-origin`, never `no-referrer`: with that a browser sends `Origin: null` on the form POST, which the Origin check
 // refuses. Another site still learns nothing (an invitation link holds a secret in its path).

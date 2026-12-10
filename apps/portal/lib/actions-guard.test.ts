@@ -82,7 +82,7 @@ describe("server actions", () => {
 describe("routes the proxy leaves public", () => {
   // /login and /invite/* are public (no session yet); a route there that asked who is acting would get a different answer
   // from the proxy's, so none may call currentActor / requireRole / writerOf.
-  for (const dir of ["login", "invite"]) {
+  for (const dir of ["login", "invite", "auth"]) {
     for (const file of walk(path.join(APP, dir)).filter((f) => /\.(ts|tsx)$/.test(f))) {
       it(`${path.relative(APP, file)} does not depend on the actor`, () => {
         expect(fs.readFileSync(file, "utf8")).not.toMatch(/\b(currentActor|requireRole|writerOf)\b/)
