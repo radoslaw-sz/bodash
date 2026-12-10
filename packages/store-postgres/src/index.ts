@@ -7,4 +7,5 @@ export { createPostgresConnectionStore, NOTIFY_CHANNEL, type PostgresConnectionS
 export { createLoginLimiter, createTokenStore, DEFAULT_TOKEN_IDLE_DAYS, LOGIN_MAX_FAILURES, LOGIN_WINDOW_MS, TOKEN_USED_EVERY_MS, type ApiToken, type LoginLimiter, type TokenCheck, type TokenStore } from "./auth"
 export { breakGlassActor, createUserStore, SEEN_EVERY_MS, UserError, type Actor, type AuditEvent, type Identity, type Invite, type JoinedVia, type Member, type NewMember, type RoleSource, type Rules, type UserStore } from "./users"
 export { listen } from "./listen"
+export { createSignInStore, emptyGitHubSignIn, type GitHubApp, type GitHubAppSecrets, type GitHubOrg, type GitHubSignIn, type JoinMode, type SignInRules, type SignInStore, type TeamRole } from "./sign-in"
 export { collectUsage, DEFAULT_TELEMETRY_URL, instanceId, sendPing, telemetryEnabled, type UsagePing } from "./usage"

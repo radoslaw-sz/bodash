@@ -34,6 +34,14 @@ const EXPECTED: Record<string, Record<string, string>> = {
     saveDashboardLayout: "editor",
     loadDimensionChoice: "viewer",
   },
+  "settings/sign-in/actions.ts": {
+    startGitHubApp: "admin",
+    saveGitHubRules: "admin",
+    setGitHubDisabled: "admin",
+    removeGitHubOrg: "admin",
+    removeGitHubApp: "admin",
+    checkGitHubAccess: "admin",
+  },
   // A person's own account: any role, and only ever `actor.id`.
   "account/actions.ts": {
     changeName: "viewer",

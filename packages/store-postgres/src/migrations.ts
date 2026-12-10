@@ -173,10 +173,27 @@ export const MIGRATIONS: { version: number; name: string; sql: string }[] = [
       alter table views add column updated_by uuid;
     `,
   },
+  {
+    version: 4,
+    name: "sign-in providers",
+    sql: `
+      create table sign_in_providers (
+        workspace_id uuid not null references workspaces (id),
+        provider     text not null,
+        config       jsonb not null,
+        secret_ct    bytea,
+        secret_iv    bytea,
+        key_id       text,
+        updated_by   uuid,
+        updated_at   timestamptz not null default now(),
+        primary key (workspace_id, provider)
+      );
+    `,
+  },
 ]
 
 /** Advisory lock keys (first int: BoDash; second: what is locked). */
-export const LOCK = { app: 0x0b0da5, migrate: 1, dashboard: 2, progress: 3, sandbox: 4, importConfig: 5, users: 6 } as const
+export const LOCK = { app: 0x0b0da5, migrate: 1, dashboard: 2, progress: 3, sandbox: 4, importConfig: 5, users: 6, signIn: 7, githubSync: 8 } as const
 
 export async function migrate(db: Db): Promise<void> {
   await db.transaction(async (tx) => {

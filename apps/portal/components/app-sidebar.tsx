@@ -87,6 +87,7 @@ export async function AppSidebar() {
           <Link href="/catalog" className="hover:text-foreground hover:underline">Catalog</Link>
           <Link href="/tokens" className="hover:text-foreground hover:underline">API tokens</Link>
           {admin && getUserStore() && <Link href="/users" className="hover:text-foreground hover:underline">Users</Link>}
+          {admin && getUserStore() && <Link href="/settings/sign-in" className="hover:text-foreground hover:underline">Sign-in</Link>}
           {authOn && (
             <form action="/api/auth/logout" method="post">
               <button className="hover:text-foreground hover:underline">Sign out</button>

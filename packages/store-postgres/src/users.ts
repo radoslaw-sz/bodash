@@ -37,6 +37,8 @@ export interface Member {
   roleSourceRef: string | null
   joinedVia: JoinedVia
   lastSeenAt: string | null
+  /** When a linked identity (GitHub) was last confirmed; null without one. */
+  identityVerifiedAt: string | null
 }
 
 export interface Invite {
@@ -103,11 +105,13 @@ interface MemberRow {
   role_source_ref: string | null
   joined_via: string
   last_seen_at: Date | string | null
+  identity_verified_at: Date | string | null
 }
 
 const iso = (v: Date | string | null) => (v == null ? null : new Date(v).toISOString())
 const MEMBER_SELECT = `select u.id, u.email, u.email_verified_at, u.name, u.password_hash, u.session_version, u.created_at, u.disabled_at,
-  m.workspace_id, m.role, m.role_source, m.role_source_ref, m.joined_via, m.last_seen_at
+  m.workspace_id, m.role, m.role_source, m.role_source_ref, m.joined_via, m.last_seen_at,
+  (select max(x.last_verified_at) from user_identities x where x.user_id = u.id) as identity_verified_at
   from users u join memberships m on m.user_id = u.id`
 const toMember = (r: MemberRow): Member => ({
   id: r.id,
@@ -124,6 +128,7 @@ const toMember = (r: MemberRow): Member => ({
   roleSourceRef: r.role_source_ref,
   joinedVia: (["invite", "github", "oidc", "cli"].includes(r.joined_via) ? r.joined_via : "invite") as JoinedVia,
   lastSeenAt: iso(r.last_seen_at),
+  identityVerifiedAt: iso(r.identity_verified_at),
 })
 
 interface InviteRow {
@@ -179,6 +184,13 @@ export interface UserStore {
   create(input: NewMember, rules?: Rules, workspaceId?: string): Promise<{ member: Member; downgraded: boolean }>
   setRole(actor: Actor, userId: string, role: Role, rules?: Rules, source?: { source: RoleSource; ref?: string | null }): Promise<Member>
   setName(userId: string, name: string): Promise<void>
+  /**
+   * The role the sign-in provider says. Only where the provider manages it (`role_source = sso`), never for or to an
+   * owner; with no seat left the person keeps the role they have. Null when nothing changed.
+   */
+  syncRole(userId: string, role: Exclude<Role, "owner">, ref: string, rules?: Rules): Promise<{ from: Role; to: Role } | null>
+  /** Hands a role an admin had set by hand back to the sign-in provider. */
+  followProvider(actor: Actor, userId: string): Promise<Member>
   /** The stored password hash (never part of `Member`); null when the person has none (they sign in elsewhere). */
   passwordHashOf(userId: string): Promise<string | null>
   /** Sets the password and ends every session of that person; returns the new `sessionVersion` (for a fresh cookie). */
@@ -199,6 +211,8 @@ export interface UserStore {
     /** Up to date login, and the time membership of the provider's org was last confirmed. */
     verified(provider: string, subject: string, login?: string | null): Promise<void>
     unlink(provider: string, userId: string): Promise<boolean>
+    /** Everyone linked to a provider (for its background check). */
+    ofProvider(provider: string): Promise<Identity[]>
   }
 
   invites: {
@@ -213,6 +227,8 @@ export interface UserStore {
     peek(secret: string): Promise<Invite | null>
     /** Uses it, once: null when unknown, used or expired. */
     consume(secret: string): Promise<Invite | null>
+    /** Uses the newest open invitation made for this address (a provider vouched that the person holds it). */
+    consumeFor(email: string, workspaceId?: string): Promise<Invite | null>
     revoke(id: string): Promise<boolean>
   }
 
@@ -316,6 +332,32 @@ export function createUserStore(db: Db): UserStore {
       await q("update users set name = $2 where id = $1", [userId, name.trim()])
       await db.query("select pg_notify($1, $2)", [NOTIFY_CHANNEL, `user:${userId}`])
     },
+    async syncRole(userId, role, ref, rules = {}) {
+      const ws = DEFAULT_WORKSPACE_ID
+      return locked(async (t) => {
+        const target = await getIn(t, userId, ws)
+        if (!target || target.disabled || target.roleSource !== "sso" || target.role === "owner") return null
+        if (countsAsSeat(role) && !countsAsSeat(target.role) && (await seatsIn(t, ws)) >= (rules.maxEditors ?? Number.POSITIVE_INFINITY)) return null
+        if (target.role === role && target.roleSourceRef === ref) return null
+        await t.query("update memberships set role = $3, role_source_ref = $4 where workspace_id = $1 and user_id = $2", [ws, userId, role, ref])
+        if (target.role === role) return null
+        await notify(t, userId)
+        return { from: target.role, to: role }
+      })
+    },
+    async followProvider(actor, userId) {
+      const ws = DEFAULT_WORKSPACE_ID
+      return locked(async (t) => {
+        const target = await getIn(t, userId, ws)
+        if (!target) throw new UserError("No such member.", "not-found")
+        if (target.role === "owner") throw new UserError("An owner's role is never managed by a sign-in provider.", "conflict")
+        const decision = canAssignRole(actor.role, target.role, target.role)
+        if (!decision.ok) throw new UserError(decision.reason)
+        await t.query("update memberships set role_source = 'sso', role_source_ref = null where workspace_id = $1 and user_id = $2", [ws, userId])
+        await notify(t, userId)
+        return (await getIn(t, userId, ws))!
+      })
+    },
     async passwordHashOf(userId) {
       return (await q<{ password_hash: string | null }>("select password_hash from users where id = $1", [userId]))[0]?.password_hash ?? null
     },
@@ -386,6 +428,14 @@ export function createUserStore(db: Db): UserStore {
       async unlink(provider, userId) {
         return (await q("delete from user_identities where provider = $1 and user_id = $2 returning 1", [provider, userId])).length > 0
       },
+      ofProvider: async (provider) =>
+        (await q<{ subject: string; user_id: string; login: string | null; last_verified_at: Date | string | null }>("select subject, user_id, login, last_verified_at from user_identities where provider = $1 order by subject", [provider])).map((r) => ({
+          provider,
+          subject: r.subject,
+          userId: r.user_id,
+          login: r.login,
+          lastVerifiedAt: iso(r.last_verified_at),
+        })),
     },
 
     invites: {
@@ -424,6 +474,15 @@ export function createUserStore(db: Db): UserStore {
       },
       async consume(secret) {
         const [row] = await q<InviteRow>("update invites set used_at = now() where hash = $1 and used_at is null and expires_at > now() returning id, kind, role, email, user_id, created_by, created_at, expires_at, used_at", [hashToken(secret)])
+        return row ? toInvite(row) : null
+      },
+      async consumeFor(email, ws = DEFAULT_WORKSPACE_ID) {
+        const [row] = await q<InviteRow>(
+          `update invites set used_at = now() where used_at is null and id = (
+             select id from invites where workspace_id = $1 and kind = 'invite' and used_at is null and expires_at > now() and lower(email) = lower($2) order by created_at desc limit 1
+           ) returning id, kind, role, email, user_id, created_by, created_at, expires_at, used_at`,
+          [ws, email.trim()],
+        )
         return row ? toInvite(row) : null
       },
       async revoke(id) {

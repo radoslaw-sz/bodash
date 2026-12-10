@@ -238,12 +238,14 @@ async function user() {
 async function secrets() {
   if (positionals[1] !== "rotate") throw new Error("usage: bodash secrets rotate")
   const { keyringFromEnv } = await import("@bodash/core/server")
-  const { createPostgresConnectionStore } = await import("@bodash/store-postgres")
+  const { createPostgresConnectionStore, createSignInStore } = await import("@bodash/store-postgres")
   const ring = keyringFromEnv()
   if (!ring) throw new Error("BODASH_ENCRYPTION_KEY is not set")
   await withDb(async (db) => {
     const conns = createPostgresConnectionStore(db, ring)
     const n = await conns.rotate()
+    const signIn = await createSignInStore(db, ring).rotate()
+    if (signIn) log(`✓ re-encrypted the sign-in provider's secrets (${signIn})`)
     log(`✓ re-encrypted ${n} connection(s) with key ${ring.currentId}`)
     log(`records per key: ${JSON.stringify(await conns.keyReport())} — when only ${ring.currentId} remains, remove BODASH_ENCRYPTION_KEYS_OLD and restart`)
   })
