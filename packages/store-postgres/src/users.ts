@@ -181,8 +181,10 @@ export interface UserStore {
   setName(userId: string, name: string): Promise<void>
   /** The stored password hash (never part of `Member`); null when the person has none (they sign in elsewhere). */
   passwordHashOf(userId: string): Promise<string | null>
-  /** Sets the password and ends every session of that person. */
-  setPassword(userId: string, passwordHash: string): Promise<void>
+  /** Sets the password and ends every session of that person; returns the new `sessionVersion` (for a fresh cookie). */
+  setPassword(userId: string, passwordHash: string): Promise<number>
+  /** Ends every session of that person; returns the new `sessionVersion`. API tokens are not touched. */
+  endSessions(userId: string): Promise<number>
   /** Replaces a hash with a stronger one of the same password (`passwordNeedsRehash`): sessions stay. */
   setPasswordKeepingSessions(userId: string, passwordHash: string): Promise<void>
   verifyEmail(userId: string): Promise<void>
@@ -316,8 +318,16 @@ export function createUserStore(db: Db): UserStore {
       await q("update users set password_hash = $2 where id = $1", [userId, passwordHash])
     },
     async setPassword(userId, passwordHash) {
-      await q("update users set password_hash = $2, session_version = session_version + 1 where id = $1", [userId, passwordHash])
+      const [row] = await q<{ session_version: number }>("update users set password_hash = $2, session_version = session_version + 1 where id = $1 returning session_version", [userId, passwordHash])
+      if (!row) throw new UserError("No such member.", "not-found")
       await db.query("select pg_notify($1, $2)", [NOTIFY_CHANNEL, `user:${userId}`])
+      return Number(row.session_version)
+    },
+    async endSessions(userId) {
+      const [row] = await q<{ session_version: number }>("update users set session_version = session_version + 1 where id = $1 returning session_version", [userId])
+      if (!row) throw new UserError("No such member.", "not-found")
+      await db.query("select pg_notify($1, $2)", [NOTIFY_CHANNEL, `user:${userId}`])
+      return Number(row.session_version)
     },
     async verifyEmail(userId) {
       await q("update users set email_verified_at = coalesce(email_verified_at, now()) where id = $1", [userId])

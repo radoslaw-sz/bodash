@@ -8,7 +8,7 @@ export const userRules = (): Rules => ({ maxEditors: getEntitlements(DEFAULT_WOR
 
 /** The actor as the user store knows it. A provider without an account has no id and manages nobody. */
 export function storeActor(a: PortalActor): Actor {
-  if (a.kind === "break-glass" || a.kind === "disabled") return breakGlassActor()
+  if (a.kind === "break-glass" || a.kind === "auth-off") return breakGlassActor()
   if ((a.kind === "user" || a.kind === "token") && a.id && a.role !== "break-glass") return { id: a.id, role: a.role }
   throw new ForbiddenError("This sign-in has no account here, so it cannot manage people.")
 }

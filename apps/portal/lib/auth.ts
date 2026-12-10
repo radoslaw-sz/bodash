@@ -130,7 +130,8 @@ export interface RequestInfo {
 
 /** Who is acting: what the audit log and `created_by` record, and what `requireRole` checks. */
 export interface PortalActor {
-  kind: "user" | "break-glass" | "token" | "provider" | "disabled"
+  /** `auth-off`: no sign-in at all (development, the demo) — not the same thing as a disabled account. */
+  kind: "user" | "break-glass" | "token" | "provider" | "auth-off"
   /** A user id or `BREAK_GLASS_ID`; null when unknown (a provider without an account). */
   id: string | null
   name: string
@@ -138,7 +139,7 @@ export interface PortalActor {
 }
 
 export type Decision =
-  | { ok: true; via: "disabled" | "session" | "token" | "provider"; scopes: readonly string[]; who?: string; actor: PortalActor }
+  | { ok: true; via: "auth-off" | "session" | "token" | "provider"; scopes: readonly string[]; who?: string; actor: PortalActor }
   | { ok: false; status: 401 | 403; message: string }
 
 /** The instance password ranks as owner. */
@@ -152,15 +153,14 @@ const OFF_MESSAGE = "Signing in with the instance password is turned off here (B
 export async function authorize(req: RequestInfo): Promise<Decision> {
   const s = state()
   const { config, tokens } = s
-  if (!config.enabled) return { ok: true, via: "disabled", scopes: ["admin"], actor: { kind: "disabled", id: BREAK_GLASS_ID, name: "Local development", role: "break-glass" } }
+  if (!config.enabled) return { ok: true, via: "auth-off", scopes: ["admin"], actor: { kind: "auth-off", id: BREAK_GLASS_ID, name: "Local development", role: "break-glass" } }
   const isApi = req.pathname.startsWith("/api/")
   const needScope = () => (isApi ? requiredScope(req.method, req.pathname) : null)
 
   const session = readSession(config.secret, req.cookie)
   if (session) {
-    if (!session.u || session.u === BREAK_GLASS_ID) {
-      // A cookie from before accounts has no user and no version: it is the instance password's and lives until it expires.
-      const current = !session.u || session.v === breakGlassVersion(config.secret, config.password)
+    if (session.u === BREAK_GLASS_ID) {
+      const current = session.v === breakGlassVersion(config.secret, config.password)
       if (current && s.breakGlass !== "off") return { ok: true, via: "session", scopes: ["admin"], actor: breakGlassActor() }
     } else {
       const member = await cachedMember(session.u)

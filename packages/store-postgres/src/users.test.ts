@@ -142,12 +142,15 @@ describe("sessions end when the account changes", () => {
     const users = createUserStore(await fresh())
     const m = (await users.create(person("p@x.io", "viewer"))).member
     const v0 = m.sessionVersion
-    await users.setPassword(m.id, "scrypt$x")
-    const v1 = (await users.get(m.id))!.sessionVersion
+    const v1 = await users.setPassword(m.id, "scrypt$x")
+    expect((await users.get(m.id))!.sessionVersion).toBe(v1)
+    const v1b = await users.endSessions(m.id)
+    expect(v1b).toBe(v1 + 1)
+    await expect(users.endSessions("00000000-0000-4000-8000-00000000dead")).rejects.toThrow(/No such/)
     await users.setDisabled(breakGlassActor(), m.id, true)
     const v2 = (await users.get(m.id))!.sessionVersion
     expect(v1).toBeGreaterThan(v0)
-    expect(v2).toBeGreaterThan(v1)
+    expect(v2).toBeGreaterThan(v1b)
     expect((await users.get(m.id))).toMatchObject({ disabled: true, hasPassword: true })
   })
 

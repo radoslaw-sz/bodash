@@ -84,13 +84,13 @@ describe("the gate", () => {
 })
 
 describe("the instance password", () => {
-  it("signs in as break-glass; a cookie from before accounts still works; a changed password ends the new ones", async () => {
+  it("signs in as break-glass; a changed password ends its sessions; a cookie from before accounts is not one", async () => {
     const g = await gate()
     const v = breakGlassVersion(SECRET, PASSWORD)
     const now = `bodash_session=${signSession(SECRET, { u: BREAK_GLASS_ID, v })}`
     expect(await g.asked(now, "POST", "/api/anything")).toMatchObject({ ok: true, actor: { kind: "break-glass", id: BREAK_GLASS_ID } })
-    const legacy = `bodash_session=${signSession(SECRET)}`
-    expect((await g.asked(legacy, "GET", "/api/views")).ok).toBe(true)
+    const legacy = `bodash_session=${signSession(SECRET, {} as never)}`
+    expect(await g.asked(legacy, "GET", "/api/views")).toMatchObject({ ok: false, status: 401 })
     const stale = `bodash_session=${signSession(SECRET, { u: BREAK_GLASS_ID, v: breakGlassVersion(SECRET, "the-old-password") })}`
     expect(await g.asked(stale, "GET", "/api/views")).toMatchObject({ ok: false, status: 401 })
   })
@@ -99,7 +99,6 @@ describe("the instance password", () => {
     const g = await gate("off")
     const v = breakGlassVersion(SECRET, PASSWORD)
     expect((await g.asked(`bodash_session=${signSession(SECRET, { u: BREAK_GLASS_ID, v })}`, "GET", "/api/views")).ok).toBe(false)
-    expect((await g.asked(`bodash_session=${signSession(SECRET)}`, "GET", "/api/views")).ok).toBe(false)
     const { secret } = await g.tokens.create("old", ["read"]) // no owner = the instance password's
     expect(await g.asked(undefined, "GET", "/api/views", { authorization: `Bearer ${secret}` })).toMatchObject({ ok: false, status: 401, message: expect.stringContaining("instance password") })
     const m = await g.member("viewer")

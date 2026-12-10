@@ -18,7 +18,7 @@ describe("authConfig", () => {
 
 describe("sessions", () => {
   it("verify, expire and reject tampering", () => {
-    const s = signSession("k".repeat(32), {}, 1000)
+    const s = signSession("k".repeat(32), { u: "user-1", v: "1" }, 1000)
     expect(verifySession("k".repeat(32), s, 2000)).toBe(true)
     expect(verifySession("k".repeat(32), s, 1000 + 8 * 24 * 3600 * 1000)).toBe(false)
     expect(verifySession("o".repeat(32), s, 2000)).toBe(false)
@@ -41,7 +41,7 @@ describe("login tickets", () => {
   })
   it("are never a session cookie, and a cookie is never a ticket", () => {
     expect(verifySession(secret, signLoginTicket(secret))).toBe(false)
-    expect(verifyLoginTicket(secret, signSession(secret))).toBeUndefined()
+    expect(verifyLoginTicket(secret, signSession(secret, { u: "user-1", v: "1" }))).toBeUndefined()
   })
 })
 
@@ -77,10 +77,10 @@ describe("sessions with accounts", () => {
     expect(readSession(secret, s, 1000 + 8 * 24 * 3600 * 1000)).toBeNull()
     expect(readSession(secret, s.replace(/.$/, "x"), 2000)).toBeNull()
   })
-  it("a cookie from before accounts has no user (it is the instance password)", () => {
-    const legacy = signSession(secret)
-    expect(readSession(secret, legacy)?.u).toBeUndefined()
-    expect(verifySession(secret, legacy)).toBe(true)
+  it("a cookie that names nobody (from before accounts) is not a session", () => {
+    const legacy = signSession(secret, {} as never)
+    expect(readSession(secret, legacy)).toBeNull()
+    expect(verifySession(secret, legacy)).toBe(false)
   })
   it("the instance password's version follows the password", () => {
     expect(breakGlassVersion(secret, "old")).not.toBe(breakGlassVersion(secret, "new"))

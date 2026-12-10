@@ -133,19 +133,19 @@ export const INVITE_TTL_MS = 7 * 24 * 3600 * 1000
 export const generateInvite = () => `${INVITE_PREFIX}${randomBytes(24).toString("base64url")}`
 export const looksLikeInvite = (s: string | null | undefined): s is string => !!s && s.startsWith(INVITE_PREFIX) && s.length > INVITE_PREFIX.length + 20
 
-/** Who a session cookie belongs to: a user's id and `session_version` (bumped to end their sessions), or the instance password. */
+/** Who a session cookie belongs to, and the version that ends it: a user's id and `session_version`, or the instance password's. */
 export interface SessionWho {
-  /** User id, or `BREAK_GLASS_ID`. Absent in a cookie from before accounts existed (= break-glass). */
-  u?: string
-  v?: string
+  /** User id, or `BREAK_GLASS_ID`. */
+  u: string
+  v: string
 }
 
-export function signSession(secret: string, who: SessionWho = {}, now = Date.now()): string {
+export function signSession(secret: string, who: SessionWho, now = Date.now()): string {
   const payload = b64(Buffer.from(JSON.stringify({ ...who, exp: now + SESSION_TTL_MS })))
   return `${payload}.${b64(mac(secret, payload))}`
 }
 
-/** The session behind a cookie, or null when it is missing, forged or expired. */
+/** The session behind a cookie, or null when it is missing, forged, expired or names nobody (a cookie of a version before accounts). */
 export function readSession(secret: string, cookie: string | undefined, now = Date.now()): (SessionWho & { exp: number }) | null {
   if (!cookie) return null
   const [payload, sig] = cookie.split(".")
@@ -155,8 +155,8 @@ export function readSession(secret: string, cookie: string | undefined, now = Da
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null
   try {
     const p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as SessionWho & { exp?: number }
-    if (typeof p.exp !== "number" || p.exp <= now) return null
-    return { exp: p.exp, ...(typeof p.u === "string" ? { u: p.u } : {}), ...(typeof p.v === "string" ? { v: p.v } : {}) }
+    if (typeof p.exp !== "number" || p.exp <= now || typeof p.u !== "string" || typeof p.v !== "string") return null
+    return { exp: p.exp, u: p.u, v: p.v }
   } catch {
     return null
   }
@@ -164,11 +164,7 @@ export function readSession(secret: string, cookie: string | undefined, now = Da
 
 export const verifySession = (secret: string, cookie: string | undefined, now = Date.now()) => readSession(secret, cookie, now) !== null
 
-/**
- * The version of the instance password's sessions: it follows the password, so changing `BODASH_ADMIN_PASSWORD`
- * ends every break-glass session. (A cookie from before accounts existed carries none and stays valid until it
- * expires, at most 7 days; rotating BODASH_AUTH_SECRET ends those at once.)
- */
+/** The version of the instance password's sessions: it follows the password, so changing `BODASH_ADMIN_PASSWORD` ends every one of them. */
 export const breakGlassVersion = (secret: string, password: string) => b64(mac(secret, `break-glass.${password}`)).slice(0, 22)
 
 /**

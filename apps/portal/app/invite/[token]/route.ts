@@ -63,10 +63,9 @@ export async function POST(req: Request, ctx: Ctx) {
     const used = await users.invites.consume(token)
     const target = used?.userId ? await users.get(used.userId) : null
     if (!used || !target || target.disabled) return gone()
-    await users.setPassword(target.id, await hashPassword(password))
+    const version = await users.setPassword(target.id, await hashPassword(password))
     await users.audit.record({ actorId: target.id, action: "user.password-reset", target: target.id })
-    const fresh = (await users.get(target.id))!
-    return signedIn(req, config.secret, "/", { u: fresh.id, v: String(fresh.sessionVersion) })
+    return signedIn(req, config.secret, "/", { u: target.id, v: String(version) })
   }
 
   if (!name) return form(token, invite, "Tell us your name.", { name, email }, 400)
