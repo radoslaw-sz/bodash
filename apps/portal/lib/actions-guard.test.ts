@@ -41,6 +41,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     removeGitHubOrg: "admin",
     removeGitHubApp: "admin",
     checkGitHubAccess: "admin",
+    checkMembershipsNow: "admin",
   },
   // A person's own account: any role, and only ever `actor.id`.
   "account/actions.ts": {

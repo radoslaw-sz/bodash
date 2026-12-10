@@ -6,6 +6,7 @@ import {
   breakGlassVersion,
   effectiveScopes,
   looksLikeToken,
+  MEMBERSHIP_MAX_AGE_MS,
   readSession,
   requiredScope,
   ROLE_RANK,
@@ -195,8 +196,12 @@ export async function authorize(req: RequestInfo): Promise<Decision> {
     let actor: PortalActor
     let scopes: readonly string[]
     if (role && token.userId) {
+      const owner = await cachedMember(token.userId)
+      // An account that exists through GitHub: its tokens do not outlive 30 days without GitHub confirming the membership.
+      if (owner?.identityVerifiedAt && (owner.joinedVia === "github" || !owner.hasPassword) && Date.now() - Date.parse(owner.identityVerifiedAt) > MEMBERSHIP_MAX_AGE_MS)
+        return { ok: false, status: 401, message: "Your GitHub membership could not be confirmed for 30 days. Sign in to BoDash with GitHub, then try again." }
       scopes = effectiveScopes(role, token.scopes)
-      actor = { kind: "token", id: token.userId, name: (await cachedMember(token.userId))?.name ?? token.name, role }
+      actor = { kind: "token", id: token.userId, name: owner?.name ?? token.name, role }
     } else {
       // A token from before accounts belongs to the instance password: it stops with it.
       if (s.breakGlass === "off") return { ok: false, status: 401, message: "This token belongs to the instance password, which is turned off here. Run `bodash login` for a token of your own." }

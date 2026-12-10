@@ -61,6 +61,13 @@ describe("the GitHub App settings", () => {
     await expect(store.saveRules(admin, { mode: "invited", defaultRole: "admin" as never, teams: [] })).rejects.toThrow(/viewers or editors/)
   })
 
+  it("let one replica at a time check memberships", async () => {
+    const store = createSignInStore(await fresh())
+    expect(await store.claimSync(60_000)).toBe(true)
+    expect(await store.claimSync(60_000)).toBe(false)
+    expect(await store.claimSync(0)).toBe(true)
+  })
+
   it("can be switched off from the command line", async () => {
     const store = createSignInStore(await fresh(), createKeyring(key()))
     await store.setDisabled(null, true)

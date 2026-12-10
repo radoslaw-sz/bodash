@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react"
 import { Button } from "@bodash/ui/components/button"
 import { Input } from "@bodash/ui/components/input"
-import { checkGitHubAccess, removeGitHubApp, saveGitHubRules, startGitHubApp, type SignInState } from "@/app/settings/sign-in/actions"
+import { checkGitHubAccess, checkMembershipsNow, removeGitHubApp, saveGitHubRules, startGitHubApp, type SignInState } from "@/app/settings/sign-in/actions"
 
 function Result({ state }: { state: SignInState }) {
   if (state.error) return <p role="alert" className="text-sm text-destructive">{state.error}</p>
@@ -111,6 +111,16 @@ export function CheckGitHubAccess() {
         <Input name="login" aria-label="GitHub login" placeholder="GitHub login" className="max-w-xs" required />
         <Button variant="outline" disabled={pending}>Check</Button>
       </div>
+      <Result state={state} />
+    </form>
+  )
+}
+
+export function CheckMembershipsNow() {
+  const [state, action, pending] = useActionState<SignInState, FormData>(checkMembershipsNow, {})
+  return (
+    <form action={action} className="space-y-2">
+      <Button size="sm" variant="outline" disabled={pending}>{pending ? "Checking…" : "Check memberships now"}</Button>
       <Result state={state} />
     </form>
   )

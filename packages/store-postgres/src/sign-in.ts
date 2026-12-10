@@ -67,6 +67,8 @@ export interface SignInStore {
   /** `actor` null: from the command line, the way back in. */
   setDisabled(actor: Actor | null, disabled: boolean, workspaceId?: string): Promise<void>
   recordSync(result: { ok: boolean; error?: string }, workspaceId?: string): Promise<void>
+  /** True for the one replica that should check memberships now: nobody has started a check in the last `everyMs`. */
+  claimSync(everyMs: number, workspaceId?: string): Promise<boolean>
   remove(actor: Actor, workspaceId?: string): Promise<boolean>
   /** Re-encrypts secrets sealed with an old key; returns how many records. */
   rotate(): Promise<number>
@@ -180,6 +182,17 @@ export function createSignInStore(db: Db, ring?: Keyring): SignInStore {
       await change(ws, async (t, config) => {
         await write(t, ws, { ...config, lastSync: { at: new Date().toISOString(), ...result } }, null)
       })
+    },
+
+    async claimSync(everyMs, ws = DEFAULT_WORKSPACE_ID) {
+      await ready()
+      const rows = await db.query(
+        `insert into settings (key, value) values ($1, to_jsonb(now()))
+         on conflict (key) do update set value = excluded.value where (settings.value #>> '{}')::timestamptz <= now() - ($2 || ' milliseconds')::interval
+         returning 1`,
+        [`github-sync:${ws}`, String(everyMs)],
+      )
+      return rows.rows.length > 0
     },
 
     async remove(actor, ws = DEFAULT_WORKSPACE_ID) {

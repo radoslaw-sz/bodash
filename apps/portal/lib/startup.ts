@@ -3,6 +3,7 @@ import path from "node:path"
 import { authConfig, breakGlassMode, createFileStore, dataDir, DEFAULT_WORKSPACE_ID, getEntitlements, keyringFromEnv } from "@bodash/core/server"
 import { createPostgresConnectionStore, createUserStore, ENV_DATABASE_URL, LOCK, migrate, type Db } from "@bodash/store-postgres"
 import { getDb } from "./db"
+import { startMembershipChecks } from "./github-sync"
 import { ENV_DATABASE_URL_DIRECT, startListening } from "./listen"
 import { startTelemetry } from "./telemetry"
 import { startupState } from "./startup-state"
@@ -47,6 +48,7 @@ export async function startup(): Promise<void> {
     }
     startListening(process.env[ENV_DATABASE_URL_DIRECT] ?? process.env[ENV_DATABASE_URL]!)
     startTelemetry(db)
+    startMembershipChecks()
   } catch (e) {
     state.errors.push(`start-up failed: ${(e as Error).message}`)
   }

@@ -140,6 +140,24 @@ describe("tokens of people", () => {
     expect(await g.asked(undefined, "POST", "/api/views", { authorization: `Bearer ${e.secret}` })).toMatchObject({ ok: true, actor: { kind: "token", id: editor.id, role: "editor" } })
   })
 
+  it("of an account that exists through GitHub stop 30 days after the last confirmed membership", async () => {
+    const g = await gate()
+    const m = (await g.users.create({ email: "gh@x.io", name: "gh", role: "editor", joinedVia: "github" })).member
+    await g.users.identities.link("github", "1", m.id, "gh")
+    const { secret } = await g.tokens.create("laptop", ["read"], { userId: m.id })
+    const bearer = { authorization: `Bearer ${secret}` }
+    expect((await g.asked(undefined, "GET", "/api/views", bearer)).ok).toBe(true)
+    await g.db.query("update user_identities set last_verified_at = now() - interval '31 days'")
+    clearMemberCache(m.id)
+    expect(await g.asked(undefined, "GET", "/api/views", bearer)).toMatchObject({ ok: false, status: 401, message: expect.stringContaining("30 days") })
+    // With a password the account does not depend on GitHub.
+    const own = (await g.users.create({ email: "own@x.io", name: "own", role: "editor", passwordHash: "scrypt$x" })).member
+    await g.users.identities.link("github", "2", own.id, "own")
+    await g.db.query("update user_identities set last_verified_at = now() - interval '31 days'")
+    const t = await g.tokens.create("laptop", ["read"], { userId: own.id })
+    expect((await g.asked(undefined, "GET", "/api/views", { authorization: `Bearer ${t.secret}` })).ok).toBe(true)
+  })
+
   it("stop when the owner is disabled, with a message that says why", async () => {
     const g = await gate()
     const m = await g.member("editor")

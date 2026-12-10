@@ -2,7 +2,7 @@ import { Badge } from "@bodash/ui/components/badge"
 import { Button } from "@bodash/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { installUrl } from "@bodash/core/server"
-import { CheckGitHubAccess, CreateGitHubApp, GitHubRules, RemoveGitHubApp, type OrgTeams } from "@/components/github-sign-in"
+import { CheckGitHubAccess, CheckMembershipsNow, CreateGitHubApp, GitHubRules, RemoveGitHubApp, type OrgTeams } from "@/components/github-sign-in"
 import { PageHeader } from "@/components/page-header"
 import { currentActor } from "@/lib/actor"
 import { roleAtLeast } from "@/lib/auth"
@@ -101,6 +101,12 @@ export default async function SignInPage() {
               {settings.lastSync.ok ? "Memberships last checked" : "The last membership check failed"} {new Date(settings.lastSync.at).toLocaleString()}
               {settings.lastSync.error && `: ${settings.lastSync.error}`}
             </p>
+          )}
+          {!!settings.orgs.length && (
+            <>
+              <p className="text-muted-foreground">Checked every 6 hours. Someone in none of these organisations loses access: removing one here does that to its members.</p>
+              {!settings.disabled && <CheckMembershipsNow />}
+            </>
           )}
           <form action={setGitHubDisabled}>
             <input type="hidden" name="disabled" value={settings.disabled ? "0" : "1"} />

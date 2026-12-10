@@ -193,7 +193,7 @@ export const MIGRATIONS: { version: number; name: string; sql: string }[] = [
 ]
 
 /** Advisory lock keys (first int: BoDash; second: what is locked). */
-export const LOCK = { app: 0x0b0da5, migrate: 1, dashboard: 2, progress: 3, sandbox: 4, importConfig: 5, users: 6, signIn: 7, githubSync: 8 } as const
+export const LOCK = { app: 0x0b0da5, migrate: 1, dashboard: 2, progress: 3, sandbox: 4, importConfig: 5, users: 6, signIn: 7 } as const
 
 export async function migrate(db: Db): Promise<void> {
   await db.transaction(async (tx) => {

@@ -8,6 +8,7 @@ import { requireRole } from "@/lib/actor"
 import { getAuthConfig, recordAudit, type PortalActor } from "@/lib/auth"
 import { getSignInStore, githubClient, githubSettings, installationToken } from "@/lib/github"
 import { accessOf, joinRole } from "@/lib/github-access"
+import { syncGitHub } from "@/lib/github-sync"
 import { MANIFEST_COOKIE, MANIFEST_TTL_MS } from "@/lib/github-manifest"
 import { portalUrl } from "@/lib/gateway"
 import { storeActor } from "@/lib/users"
@@ -101,6 +102,20 @@ export async function removeGitHubApp(_prev: SignInState, _formData: FormData): 
     await store().remove(storeActor(actor))
     await done(actor, "signin.github.remove")
     return { ok: "Removed. Delete the app on GitHub too: BoDash cannot." }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
+/** The background check, now: after changing teams, or to see that GitHub answers. */
+export async function checkMembershipsNow(_prev: SignInState, _formData: FormData): Promise<SignInState> {
+  await requireRole("admin")
+  try {
+    const r = await syncGitHub()
+    revalidatePath("/settings/sign-in")
+    if (!r) return { error: "GitHub sign-in is off or not installed anywhere." }
+    const summary = `${r.checked} checked, ${r.roles} role(s) changed, ${r.disabled} disabled, ${r.unlinked} unlinked.`
+    return r.errors.length ? { error: `${summary} GitHub did not answer for everything, so nothing was taken away: ${r.errors.join("; ")}` } : { ok: summary }
   } catch (e) {
     return fail(e)
   }
