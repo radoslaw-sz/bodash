@@ -32,7 +32,7 @@ export default function Cli() {
           [<C key="m">mcp</C>, "The MCP server for Claude Code (stdio, a thin client over the Portal API)."],
           [<C key="s">scan &lt;dir&gt;</C>, "Headless discovery via claude -p, read-only; submits the result."],
           [<C key="si">store import</C>, ".bodash/ (a checkout) → Postgres."],
-          [<C key="t">token …, user …, secrets rotate, migrate</C>, "Run on the database directly; in the container: docker compose exec app bodash … (user list | invite [--role R] [--email E] | set-role | reset-link: accounts and roles, also the way back in when nobody can sign in)."],
+          [<C key="t">token …, user …, sign-in …, secrets rotate, migrate</C>, "Run on the database directly; in the container: docker compose exec app bodash … (user list | invite [--role R] [--email E] | set-role | reset-link: accounts and roles, also the way back in when nobody can sign in; sign-in disable github switches GitHub sign-in off)."],
         ]}
       />
       <H2>Configuration</H2>

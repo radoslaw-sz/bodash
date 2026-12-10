@@ -2,7 +2,7 @@
 
 Design and rules of accounts in BoDash. Operating them: [DEPLOY.md](DEPLOY.md#users-and-roles).
 
-**Built:** accounts, roles, invitation links, the instance password as "break-glass", people's API tokens, view authors,
+**Built:** accounts, roles, sign in with GitHub, invitation links, the instance password as "break-glass", people's API tokens, view authors,
 an audit log (written; no screen). **Planned:** sign in with GitHub (1b), OIDC (1c), private views and personal
 dashboards (stage 2), an audit screen.
 
@@ -65,6 +65,34 @@ refused.
 `/account`: name (at most 80 characters), password (the current one is asked, attempts are limited) and "sign out
 everywhere else". Both of the last two raise `session_version`; this browser gets a new cookie. Tokens are not touched.
 
+## Sign in with GitHub
+
+A **GitHub App** (not an OAuth App), created from Settings › Sign-in with the manifest flow: *Members: read* and *Email
+addresses: read*, no webhook, private to the organisation. Its installation reads who belongs to the organisation, so a
+person's token is used once, to learn who they are, and never stored. The app's secrets are encrypted like connection
+credentials (`sign_in_providers`); it can come from `BODASH_GITHUB_*` instead. One per workspace.
+
+**Who a sign-in is** (`lib/github-signin.ts`), after checking membership of an allowed organisation:
+1. the account the identity is linked to (`user_identities`, by GitHub's numeric id, never the login);
+2. an invitation link being accepted;
+3. an account with the same address, when GitHub verified it, an admin vouched for it, and the account is at most an
+   **editor** (admins and owners link it themselves under Account);
+4. an open invitation made for that address;
+5. with "members may join", a new account (viewer or editor by default, or the role of their teams).
+
+An identity of one host (`github`, `github:<host>`) never reaches an account linked on another.
+
+**Roles from teams:** the highest mapped team wins, never owner. Such a role is marked as managed (`role_source = sso`);
+an admin setting a role by hand pins it, until "Let GitHub manage the role".
+
+**Leaving the organisation:** checked at every sign-in and every six hours (`lib/github-sync.ts`, one replica claims
+each run). An account that joined through GitHub or has no password is **disabled**; an invited one with a password only
+loses the link. Before anything is taken away the person is asked about by name. **A GitHub that does not answer takes
+nothing away**; after 30 days without a confirmation, GitHub-only accounts stop signing in with it and their tokens are
+refused.
+
+**A password for a GitHub account:** there is no mail server, so "Set a password" goes through GitHub once more first.
+
 ## Rules that live in the store (`store-postgres/src/users.ts`)
 
 - Seats: editors and above count (`Entitlements.maxEditors`, unlimited); disabled accounts and break-glass do not,
@@ -88,11 +116,6 @@ changes, with the actor (a user id, or the break-glass id). Kept 90 days (`audit
 
 ## Not built yet
 
-- **Sign in with GitHub** (1b): a GitHub App created from the UI with the manifest flow (webhook off; *Members: read*,
-  *Email addresses: read*; installed in the org), allowed orgs, default role viewer, team → role (highest wins, never
-  owner, `role_source = sso` shown as "managed by …"), membership checked in the background (a GitHub outage never disables
-  anyone; a clear 404 disables an auto-joined account and only unlinks the identity of an invited one), tokens of
-  SSO accounts stop after 30 days without a verification.
 - **OIDC** (1c): discovery, PKCE, allowed domains, group → role, a per-provider "trust IdP emails" (Entra sends no
   `email_verified`).
 - **Stage 2:** private vs team views, a personal dashboard next to the shared one, sharing a view with a person.

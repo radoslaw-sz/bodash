@@ -56,6 +56,8 @@ proxy in front before you change that, and set `BODASH_URL` to the public URL.
 | `BODASH_EXTENSIONS_DIR` | Build time, from a checkout: a directory with `bodash.ext.json`, `connectors/`, `blocks/` to build into the image (your own catalog blocks need this). |
 | `BODASH_VERSION` | The image tag in compose (`bodash upgrade` edits it); inside the image, its release version. |
 | `BODASH_TELEMETRY` | `1` turns on the anonymous daily usage ping; off otherwise. `bodash new` writes it from the answer (default yes on a terminal, off without one or with `DO_NOT_TRACK=1`; [TELEMETRY.md](TELEMETRY.md)). |
+| `BODASH_GITHUB_APP_ID`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_PRIVATE_KEY` (or `_PRIVATE_KEY_FILE`) | A GitHub App for sign-in, instead of creating one in Settings (optional; see *Sign in with GitHub*). |
+| `BODASH_GITHUB_URL`, `BODASH_GITHUB_ORGS` | With the above: a GitHub Enterprise Server address, and the organisations (comma separated) it is installed in. |
 | `BODASH_BREAK_GLASS` | What the instance password may do once accounts exist: `form` (default), `cli-only` (only `bodash open`) or `off` (nothing; needs an active owner). |
 | `BODASH_NAMESPACE` | The project's namespace (`bodash new` writes it): BoDash offers `build-connector <namespace>.<id>` for each connector a scan proposes. |
 
@@ -85,6 +87,30 @@ Design and rules: [USERS.md](USERS.md). In short:
 - **Going back to 0.4.0 is not supported.** An older version ignores roles, disabled accounts and token expiry. If you
   must, first revoke the tokens of everyone who should not have full access.
 
+### Sign in with GitHub
+
+Needs accounts (Postgres), `BODASH_ENCRYPTION_KEY`, and `BODASH_URL` set to the address people use: GitHub sends them
+back there.
+
+1. **Settings › Sign-in** (admins): type your organisation (and the address of your Enterprise Server, if any), then
+   **Create GitHub App**. GitHub shows the app it is about to create; confirm, then **install** it in the organisation.
+   You need to be an owner of the organisation.
+2. Choose **who gets in**: invited people only (GitHub replaces their password), or every member of the organisation.
+   Optionally map teams to roles. **Check someone** shows what a login would get, without signing them in.
+3. People use **Sign in with GitHub** on the login page, or **Join with GitHub** on an invitation. An existing admin or
+   owner links it under their account.
+
+- **As code** (Kubernetes): create the app on GitHub yourself — callback `<BODASH_URL>/auth/github/callback`, setup URL
+  `<BODASH_URL>/settings/sign-in/github/installed`, permissions *Members: read* and *Email addresses: read*, webhook
+  off — and set the `BODASH_GITHUB_*` variables. Settings then only changes the rules.
+- **Enterprise Server on a private network:** list its range in `BODASH_HTTP_ALLOW_PRIVATE`. If it refuses PKCE, turn
+  it off in the rules.
+- **The address changed:** change the callback URL in the app's settings on GitHub (Settings › Sign-in warns).
+- **Someone left the organisation:** they lose access at their next sign-in or within six hours (**Check memberships
+  now** does it at once). If GitHub cannot be asked, nothing changes.
+- **GitHub or the app broke sign-in:** use the instance password, or
+  `docker compose exec app bodash sign-in disable github`.
+
 ### If the instance password leaked
 
 Someone who had it was an owner: they may have invited themselves, made reset links or created tokens. In this order:
@@ -93,7 +119,7 @@ Someone who had it was an owner: they may have invited themselves, made reset li
    accounts and of the instance password) and every unused `bodash open` link. It does **not** end waiting invitations,
    reset links or API tokens: the database holds only their hashes.
 2. Under **Users**, disable the accounts you do not know (accounts are disabled, not deleted) and revoke waiting
-   invitations and reset links.
+   invitations and reset links. Check **Settings › Sign-in** too: the app, the organisations and the team roles.
 3. Under **API tokens**, revoke the ones you do not know, including those listed as *instance password*. A project's own
    token is one of these: make a new one and put it in the project's `.env` as `BODASH_TOKEN`.
 4. See what was done, and undo it (roles, reset passwords, connections, views). With the bundled database:

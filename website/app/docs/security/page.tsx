@@ -13,6 +13,7 @@ export default function Security() {
         <li><strong>Read-only.</strong> Connectors only read.</li>
         <li><strong>Secrets stay on the server.</strong> Credentials come from Portal forms or <C>BODASH_CONNECTIONS</C>, never through MCP. In Postgres they are AES-256-GCM encrypted, bound to the record.</li>
         <li><strong>Auth always on in production.</strong> Accounts with roles (viewer, editor, admin, owner) and invitation links, plus the instance password as a way back in; hashed API tokens (<C>bdsh_…</C>) with scopes that never exceed their owner&apos;s role, revocable.</li>
+        <li><strong>Sign in with GitHub.</strong> A GitHub App with read access to members and email addresses; nobody&apos;s GitHub token is stored. Access ends when someone leaves the organisation.</li>
       </UL>
       <H2>Tokens and sign-in</H2>
       <P>

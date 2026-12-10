@@ -114,6 +114,7 @@ No browser (SSH): create a token in BoDash › API tokens and pass it to `login 
 | Dashboard | Short cards of each view, pinned to a drag-and-resize grid. | stable |
 | Deployment | Docker image + Postgres, encrypted credentials, API tokens with scopes, several replicas. | stable |
 | Users and roles | Accounts with viewer / editor / admin / owner roles, invitation links, who made each view, an audit log. The instance password stays as a way back in. | beta |
+| Sign in with GitHub | The GitHub App is created from Settings; members of your organisation sign in, roles can come from teams. | beta (not yet run against a live organisation) |
 | Extensions | Your own connectors under your namespace, against `@bodash-app/sdk`. | beta |
 
 <details>
@@ -187,7 +188,7 @@ Not built yet, and not promised here as features:
 - **Delivery state**: service × environment matrix, diff between environments, CVE × environment, promotion recommendation.
 - **More integrations**: more of AWS, GCP, Azure, security scanners (Snyk, Dependabot), Jira; Sentry Crons.
 - **Proactive mode** with Slack notifications, state history.
-- **Sign in with GitHub and OIDC (SSO)**, private views and personal dashboards (users and roles are built; see [docs/USERS.md](docs/USERS.md)).
+- **OIDC (SSO)**, private views and personal dashboards (users, roles and sign in with GitHub are built; see [docs/USERS.md](docs/USERS.md)).
 - **Live updates** in open tabs, view history and rollback, per-view sharing.
 - **A remote HTTP MCP endpoint** (today MCP runs as a local stdio process).
 - **Chat with your data** inside BoDash (today the conversation happens in your agent).
