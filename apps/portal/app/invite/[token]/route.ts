@@ -1,6 +1,6 @@
-import { DEFAULT_WORKSPACE_ID, getEntitlements, hashPassword, looksLikeInvite, passwordProblem } from "@bodash/core/server"
+import { DEFAULT_WORKSPACE_ID, getEntitlements, hashPassword, looksLikeInvite, nameProblem, passwordProblem } from "@bodash/core/server"
 import { UserError } from "@bodash/store-postgres"
-import { clientKey, getAuthConfig, getLoginLimiter, getUserStore } from "@/lib/auth"
+import { clearMemberCache, clientKey, getAuthConfig, getLoginLimiter, getUserStore } from "@/lib/auth"
 import { esc, safeNext, shell, signedIn } from "@/lib/auth-pages"
 import { sameOrigin } from "@/lib/cli-authorize"
 
@@ -30,7 +30,7 @@ function form(token: string, invite: { kind: "invite" | "reset"; role: string | 
     invite.kind === "reset"
       ? `<form method="post" action="/invite/${esc(token)}"><h1>New password</h1>${err}<p class="muted">${esc(invite.email ?? "")}</p>${pw}<button>Set password and sign in</button></form>`
       : `<form method="post" action="/invite/${esc(token)}"><h1>Join BoDash</h1>${err}<p class="muted">You are invited as ${esc(invite.role ?? "viewer")}.</p>
-<label>Your name<input name="name" value="${esc(values.name ?? "")}" autocomplete="name" autofocus required></label>
+<label>Your name<input name="name" value="${esc(values.name ?? "")}" autocomplete="name" maxlength="80" autofocus required></label>
 <label>Email<input type="email" name="email" value="${esc(invite.email ?? values.email ?? "")}" autocomplete="username" ${invite.email ? "readonly" : ""} required></label>${pw}<button>Create account</button></form>`
   return shell("Invitation", body, status)
 }
@@ -64,11 +64,13 @@ export async function POST(req: Request, ctx: Ctx) {
     const target = used?.userId ? await users.get(used.userId) : null
     if (!used || !target || target.disabled) return gone()
     const version = await users.setPassword(target.id, await hashPassword(password))
+    clearMemberCache(target.id)
     await users.audit.record({ actorId: target.id, action: "user.password-reset", target: target.id })
     return signedIn(req, config.secret, "/", { u: target.id, v: String(version) })
   }
 
-  if (!name) return form(token, invite, "Tell us your name.", { name, email }, 400)
+  const nameError = nameProblem(name)
+  if (nameError) return form(token, invite, nameError, { name, email }, 400)
   if (await users.byEmail(email)) return form(token, invite, "Someone with this email already has an account. Sign in, or ask an admin to reset your password.", { name, email }, 409)
   const used = await users.invites.consume(token)
   if (!used) return gone()

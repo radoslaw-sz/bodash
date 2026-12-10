@@ -34,6 +34,12 @@ const EXPECTED: Record<string, Record<string, string>> = {
     saveDashboardLayout: "editor",
     loadDimensionChoice: "viewer",
   },
+  // A person's own account: any role, and only ever `actor.id`.
+  "account/actions.ts": {
+    changeName: "viewer",
+    changePassword: "viewer",
+    signOutEverywhere: "viewer",
+  },
 }
 
 /** The exported functions of a file with the text of their body (up to the next export or the end). */

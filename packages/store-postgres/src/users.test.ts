@@ -154,6 +154,19 @@ describe("sessions end when the account changes", () => {
     expect((await users.get(m.id))).toMatchObject({ disabled: true, hasPassword: true })
   })
 
+  it("refuse an empty or overlong name", async () => {
+    const db = await fresh()
+    const users = createUserStore(db)
+    const long = "x".repeat(81)
+    await expect(users.create({ email: "n@x.test", name: long, role: "viewer" })).rejects.toThrow(/at most 80/)
+    const { member } = await users.create({ email: "n@x.test", name: "  Nia ", role: "viewer" })
+    expect(member.name).toBe("Nia")
+    await expect(users.setName(member.id, "   ")).rejects.toThrow(/your name/)
+    await expect(users.setName(member.id, long)).rejects.toThrow(/at most 80/)
+    await users.setName(member.id, "Nia N")
+    expect((await users.get(member.id))!.name).toBe("Nia N")
+  })
+
   it("only touch last_seen_at when it is stale", async () => {
     const db = await fresh()
     const users = createUserStore(db)

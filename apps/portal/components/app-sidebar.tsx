@@ -80,7 +80,7 @@ export async function AppSidebar() {
         {/* Tools for the AI agent and for admins: the catalog it reads, API tokens. */}
         {authOn && actor && (
           <p className="px-2 pt-1 text-xs text-muted-foreground" title={actor.kind === "break-glass" ? "Signed in with the instance password" : undefined}>
-            <span className="font-medium text-foreground">{actor.name}</span> · {actor.role === "break-glass" ? "owner (instance password)" : actor.role}
+            <Link href="/account" className="font-medium text-foreground hover:underline">{actor.name}</Link> · {actor.role === "break-glass" ? "owner (instance password)" : actor.role}
           </p>
         )}
         <nav aria-label="More" className="flex flex-wrap gap-x-4 gap-y-1 px-2 py-1 text-xs text-muted-foreground">

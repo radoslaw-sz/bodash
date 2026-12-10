@@ -20,9 +20,18 @@ export const shell = (title: string, body: string, status = 200) =>
     { status, headers: HEADERS },
   )
 
-/** The session cookie a successful sign-in sets (`Secure` on https), then a redirect. */
+/** The session cookie: what a sign-in sets, and what replaces it when a person ends their other sessions. `Secure` on https. */
+export function sessionCookie(headers: Headers, secret: string, who: SessionWho, protocol = "http") {
+  return {
+    name: SESSION_COOKIE,
+    value: signSession(secret, who),
+    options: { path: "/", httpOnly: true, sameSite: "lax" as const, maxAge: SESSION_TTL_MS / 1000, secure: (headers.get("x-forwarded-proto") ?? protocol) === "https" },
+  }
+}
+
+/** Signed in: the session cookie, then a redirect. */
 export function signedIn(req: Request, secret: string, next: string, who: SessionWho) {
-  const secure = (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https"
-  const cookie = `${SESSION_COOKIE}=${signSession(secret, who)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_TTL_MS / 1000}${secure ? "; Secure" : ""}`
+  const { name, value, options } = sessionCookie(req.headers, secret, who, new URL(req.url).protocol.replace(":", ""))
+  const cookie = `${name}=${value}; Path=${options.path}; HttpOnly; SameSite=Lax; Max-Age=${options.maxAge}${options.secure ? "; Secure" : ""}`
   return new Response(null, { status: 303, headers: { location: next, "set-cookie": cookie, "cache-control": "no-store", "referrer-policy": "no-referrer" } })
 }

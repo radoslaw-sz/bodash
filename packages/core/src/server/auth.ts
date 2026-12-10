@@ -124,6 +124,10 @@ export function passwordNeedsRehash(stored: string): boolean {
   return Number(N) !== SCRYPT.N || Number(r) !== SCRYPT.r || Number(p) !== SCRYPT.p
 }
 
+export const MAX_NAME_LENGTH = 80
+/** A person's name as it is shown (view authors, the user list): not empty, not a paragraph. */
+export const nameProblem = (name: string): string | undefined => (!name.trim() ? "Tell us your name." : name.trim().length > MAX_NAME_LENGTH ? `Use at most ${MAX_NAME_LENGTH} characters for the name.` : undefined)
+
 export const MIN_PASSWORD_LENGTH = 10
 export const passwordProblem = (pw: string): string | undefined => (pw.length < MIN_PASSWORD_LENGTH ? `Use at least ${MIN_PASSWORD_LENGTH} characters.` : pw.length > 1000 ? "That password is too long." : undefined)
 

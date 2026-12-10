@@ -1,4 +1,4 @@
-import { BREAK_GLASS_ID, canAssignRole, countsAsSeat, DEFAULT_WORKSPACE_ID, generateInvite, hashToken, INVITE_TTL_MS, isRole, ROLE_RANK, type Role } from "@bodash/core/server"
+import { BREAK_GLASS_ID, canAssignRole, countsAsSeat, DEFAULT_WORKSPACE_ID, generateInvite, hashToken, INVITE_TTL_MS, isRole, nameProblem, ROLE_RANK, type Role } from "@bodash/core/server"
 import type { Db, Queryable } from "./db"
 import { NOTIFY_CHANNEL } from "./connections"
 import { LOCK, migrate } from "./migrations"
@@ -267,8 +267,11 @@ export function createUserStore(db: Db): UserStore {
 
     async create(input, rules = {}, ws = DEFAULT_WORKSPACE_ID) {
       const email = input.email.trim()
-      const name = input.name.trim() || email
       if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new UserError("That does not look like an email address.", "conflict")
+      // Without a name the address stands in for it, however long.
+      const problem = input.name.trim() ? nameProblem(input.name) : undefined
+      if (problem) throw new UserError(problem, "conflict")
+      const name = input.name.trim() || email
       return locked(async (t) => {
         if ((await t.query("select 1 from users where lower(email) = lower($1)", [email])).rows.length) throw new UserError("Someone with this email already has an account.", "conflict")
         const downgraded = countsAsSeat(input.role) && (await seatsIn(t, ws)) >= (rules.maxEditors ?? Number.POSITIVE_INFINITY)
@@ -308,6 +311,8 @@ export function createUserStore(db: Db): UserStore {
     },
 
     async setName(userId, name) {
+      const problem = nameProblem(name)
+      if (problem) throw new UserError(problem, "conflict")
       await q("update users set name = $2 where id = $1", [userId, name.trim()])
       await db.query("select pg_notify($1, $2)", [NOTIFY_CHANNEL, `user:${userId}`])
     },
