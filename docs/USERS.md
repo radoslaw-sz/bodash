@@ -43,7 +43,7 @@ disabling the account stops them. Tokens from before accounts have no owner: the
 ## Sign-in and sessions
 
 - A session cookie is `{ u, v, exp }`: the user id and their `session_version` (bumped by a new password, disabling,
-  enabling), signed like before. The role is read from the database for every request (cached 15 s per process; a
+  enabling and "sign out everywhere"), signed like before. The role is read from the database for every request (cached 15 s per process; a
   change on another replica arrives through `NOTIFY 'bodash', 'user:<id>'`).
 - Nothing is passed from the proxy to the app: `currentActor()` works the actor out again from the cookie, so there is no
   header to forge or replay and a path the proxy skips gets the same answer.
@@ -55,9 +55,15 @@ disabling the account stops them. Tokens from before accounts have no owner: the
 ### The instance password ("break-glass")
 
 A principal of the auth layer, not a role: it signs in as `owner` with a fixed id (`BREAK_GLASS_ID`). Its sessions carry a
-version derived from the password, so changing `BODASH_ADMIN_PASSWORD` ends them. `BODASH_BREAK_GLASS=form|cli-only|off`.
+version derived from the password, so changing `BODASH_ADMIN_PASSWORD` ends them, those from `bodash open` links included
+(after a leak: [DEPLOY.md](DEPLOY.md#if-the-instance-password-leaked)). `BODASH_BREAK_GLASS=form|cli-only|off`.
 With `off` the instance refuses to start without an active owner (and without Postgres), and tokens without an owner are
 refused.
+
+## Your own account
+
+`/account`: name (at most 80 characters), password (the current one is asked, attempts are limited) and "sign out
+everywhere else". Both of the last two raise `session_version`; this browser gets a new cookie. Tokens are not touched.
 
 ## Rules that live in the store (`store-postgres/src/users.ts`)
 
@@ -77,7 +83,8 @@ sign in, how long the audit log is kept); `registerEntitlements` lets an extensi
 ## Audit
 
 `audit_events` records role and account changes, invitations, connection saves and deletes (which keys, never values),
-and view create / update / delete, with the actor (a user id, or the break-glass id). Kept 90 days (`auditRetentionDays`).
+view create / update / delete, sandbox block saves and deletes, scan submits and deletes, and a person's own account
+changes, with the actor (a user id, or the break-glass id). Kept 90 days (`auditRetentionDays`).
 
 ## Not built yet
 
@@ -89,4 +96,4 @@ and view create / update / delete, with the actor (a user id, or the break-glass
 - **OIDC** (1c): discovery, PKCE, allowed domains, group → role, a per-provider "trust IdP emails" (Entra sends no
   `email_verified`).
 - **Stage 2:** private vs team views, a personal dashboard next to the shared one, sharing a view with a person.
-- Self-service for a person's own password and name (today an admin sends a reset link); an audit screen.
+- An audit screen.

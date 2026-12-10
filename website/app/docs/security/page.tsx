@@ -23,6 +23,12 @@ export default function Security() {
         settings; the authorize page sends it to the CLI on 127.0.0.1 only, never framed, and only for a
         request from BoDash&apos;s own origin. Failed logins are limited (5 per 15 minutes per client).
       </P>
+      <H2>If the instance password leaked</H2>
+      <P>
+        Change <C>BODASH_ADMIN_PASSWORD</C> and <C>BODASH_AUTH_SECRET</C> and restart: every session ends. Waiting
+        invitations, reset links and API tokens do not, so disable unknown accounts, revoke unknown links and tokens
+        (those of the instance password too), and check the audit log. <C>docs/DEPLOY.md</C> has the steps and the queries.
+      </P>
       <H2>What encryption protects</H2>
       <P>
         A leaked dump or backup, and anyone with read-only database access. It does not protect

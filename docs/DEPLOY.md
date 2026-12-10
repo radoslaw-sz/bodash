@@ -73,13 +73,43 @@ Design and rules: [USERS.md](USERS.md). In short:
   its changes are recorded as the instance owner). `bodash new` and `bodash open` need no change. Create your own
   account, then tighten it with `BODASH_BREAK_GLASS`: `form` (default: the login form and `bodash open`),
   `cli-only` (only the one-time link of `bodash open`) or `off` (it signs in nowhere, its old tokens stop; BoDash then
-  refuses to start without an active owner). Changing `BODASH_ADMIN_PASSWORD` ends its sessions (not those of a browser
-  that signed in before accounts existed, which end within 7 days; rotating `BODASH_AUTH_SECRET` ends them at once).
+  refuses to start without an active owner). Changing `BODASH_ADMIN_PASSWORD` signs out everyone who signed in with it or
+  with a `bodash open` link. If it leaked, follow *If the instance password leaked* below.
+- **Your account** (your name in the sidebar): change your name and password, or sign out every other browser. API
+  tokens keep working through both; revoke them under *API tokens*.
 - **Locked out?** On the instance: `docker compose exec app bodash user invite --role owner` prints a link;
   `bodash user reset-link <email>` and `bodash user set-role <email> <role>` also work directly on the database.
-- **Audit:** role, account, connection and view changes are written to `audit_events` (who, what, when; never secret values)
-  and kept 90 days. There is no screen for it yet.
+- **Audit:** role, account, connection, view, sandbox block and scan changes are written to `audit_events` (who, what,
+  when; never secret values) and kept 90 days. There is no screen for it yet.
 - **Without Postgres** (development, `BODASH_AUTH=disabled`, the demo) there are no accounts and nothing changes.
+- **Going back to 0.4.0 is not supported.** An older version ignores roles, disabled accounts and token expiry. If you
+  must, first revoke the tokens of everyone who should not have full access.
+
+### If the instance password leaked
+
+Someone who had it was an owner: they may have invited themselves, made reset links or created tokens. In this order:
+
+1. Change `BODASH_ADMIN_PASSWORD` **and** `BODASH_AUTH_SECRET`, then restart. The new secret ends every session (of
+   accounts and of the instance password) and every unused `bodash open` link. It does **not** end waiting invitations,
+   reset links or API tokens: the database holds only their hashes.
+2. Under **Users**, disable the accounts you do not know (accounts are disabled, not deleted) and revoke waiting
+   invitations and reset links.
+3. Under **API tokens**, revoke the ones you do not know, including those listed as *instance password*. A project's own
+   token is one of these: make a new one and put it in the project's `.env` as `BODASH_TOKEN`.
+4. See what was done, and undo it (roles, reset passwords, connections, views). With the bundled database:
+   `docker compose exec db psql -U bodash -d bodash`
+
+   ```sql
+   -- by the instance password: its sessions and the tokens without an owner
+   select at, action, target, data from audit_events
+   where actor_id = '00000000-0000-4000-8000-000000000001' and at > '<time of the leak>' order by at;
+
+   -- by accounts created since then (the usual move: invite yourself as owner, act from that account)
+   select e.at, u.email, e.action, e.target from audit_events e
+   join users u on u.id = e.actor_id
+   where u.created_at > '<time of the leak>' order by e.at;
+   ```
+5. Once you have an owner account of your own, set `BODASH_BREAK_GLASS=cli-only` (or `off`).
 
 ## Security model
 
