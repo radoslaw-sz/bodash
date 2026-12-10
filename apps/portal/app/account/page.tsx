@@ -77,7 +77,7 @@ export default async function AccountPage() {
             </CardHeader>
             <CardContent className="space-y-2">
               {identities.map((i) => (
-                <UnlinkForm key={i.provider} provider={i.provider} label={`${i.provider === "github" ? "GitHub" : i.provider} @${i.login ?? i.subject}`} />
+                <UnlinkForm key={i.provider} provider={i.provider} label={`${i.provider.replace(/^github:(.+)$/, "GitHub ($1)").replace(/^github$/, "GitHub")} @${i.login ?? i.subject}`} />
               ))}
               {github && !linked && <LinkGitHubForm />}
             </CardContent>
