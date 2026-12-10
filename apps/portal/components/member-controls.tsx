@@ -6,7 +6,7 @@ import { memberAction, type UserActionState } from "@/app/users/actions"
 import { CopyButton } from "./copy-button"
 
 /** The controls of one row on the Users page: change the role (only to ones you may give), reset the password, disable. */
-export function MemberControls({ userId, role, roles, disabled, canManage }: { userId: string; role: string; roles: string[]; disabled: boolean; canManage: boolean }) {
+export function MemberControls({ userId, role, roles, disabled, canManage, canFollow = false }: { userId: string; role: string; roles: string[]; disabled: boolean; canManage: boolean; canFollow?: boolean }) {
   const [state, action, pending] = useActionState<UserActionState, FormData>(memberAction, {})
   if (!canManage) return <span className="text-xs text-muted-foreground">{role}</span>
   return (
@@ -19,6 +19,7 @@ export function MemberControls({ userId, role, roles, disabled, canManage }: { u
         <Button size="sm" variant="outline" name="intent" value="role" disabled={pending}>Set role</Button>
         <Button size="sm" variant="outline" name="intent" value="reset" disabled={pending}>Reset password</Button>
         <Button size="sm" variant="outline" name="intent" value={disabled ? "enable" : "disable"} disabled={pending}>{disabled ? "Enable" : "Disable"}</Button>
+        {canFollow && <Button size="sm" variant="ghost" name="intent" value="follow" disabled={pending}>Let GitHub manage the role</Button>}
       </form>
       {state.error && <p role="alert" className="text-xs text-destructive">{state.error}</p>}
       {state.ok && !state.link && <p className="text-xs text-muted-foreground">{state.ok}</p>}

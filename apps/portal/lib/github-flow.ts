@@ -5,6 +5,8 @@ import { callbackUrl, type GitHubSettings } from "./github"
 export const FLOW_COOKIE = "bodash_github"
 export const FLOW_TTL_MS = 10 * 60_000
 export const FLOW_PATH = "/auth/github"
+/** Proof of a fresh GitHub sign-in, which lets an account without a password set one (no mail server to confirm by). */
+export const SET_PASSWORD_COOKIE = "bodash_set_password"
 
 export interface Flow {
   state: string

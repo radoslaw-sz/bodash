@@ -17,6 +17,7 @@
  *   bodash migrate          apply database migrations (also done at start-up)
  *   bodash token create|list|revoke   API tokens (run where BODASH_DATABASE_URL is set, e.g. in the container)
  *   bodash user list|invite|set-role|reset-link   accounts and roles, directly on the database (run where BODASH_DATABASE_URL is set; also the way back in when nobody can sign in)
+ *   bodash sign-in disable|enable github   turn GitHub sign-in off (or on) straight on the database
  *   bodash secrets rotate   re-encrypt stored credentials with the current BODASH_ENCRYPTION_KEY
  *
  * The CLI contains no AI logic: the prompt and schema come from the Portal,
@@ -53,6 +54,7 @@ const USAGE = `Usage:
   bodash migrate
   bodash token create <name> [--scopes read,views:write,data:read,scan:write] | list | revoke <id>
   bodash user list | invite [--role viewer|editor|admin|owner] [--email E] | set-role <email> <role> | reset-link <email>
+  bodash sign-in disable|enable github
   bodash secrets rotate
 
 Project commands use --dir, else the current directory, else the project \`new\` made on this computer.
@@ -203,7 +205,10 @@ async function user() {
     const actor = breakGlassActor()
     try {
       if (sub === "list") {
-        for (const m of await users.list()) console.log(`${m.email.padEnd(32)} ${m.role.padEnd(7)} ${m.name}${m.disabled ? "  (disabled)" : ""}  last seen ${m.lastSeenAt ?? "never"}`)
+        for (const m of await users.list()) {
+          const identities = (await users.identities.list(m.id)).map((i) => `  ${i.provider} @${i.login ?? i.subject}`).join("")
+          console.log(`${m.email.padEnd(32)} ${m.role.padEnd(7)} ${m.name}${m.disabled ? "  (disabled)" : ""}  last seen ${m.lastSeenAt ?? "never"}${identities}`)
+        }
       } else if (sub === "invite") {
         const role = values.role ?? "viewer"
         if (!isRole(role)) throw new Error("--role must be viewer, editor, admin or owner")
@@ -232,6 +237,18 @@ async function user() {
       if (e instanceof UserError) throw new Error(e.message)
       throw e
     }
+  })
+}
+
+/** The way back in when the GitHub App (or GitHub) breaks sign-in: straight on the database. */
+async function signIn() {
+  const [, action, provider] = positionals
+  if ((action !== "disable" && action !== "enable") || provider !== "github") throw new Error("usage: bodash sign-in disable|enable github")
+  const { createSignInStore, createUserStore } = await import("@bodash/store-postgres")
+  await withDb(async (db) => {
+    await createSignInStore(db).setDisabled(null, action === "disable")
+    await createUserStore(db).audit.record({ action: `signin.github.${action}`, target: "github", data: { via: "cli" } })
+    log(`✓ GitHub sign-in ${action}d`)
   })
 }
 
@@ -317,6 +334,7 @@ const commands: Record<string, () => Promise<void>> = {
   migrate: migrateCommand,
   token,
   user,
+  "sign-in": signIn,
   secrets,
 }
 const command = commands[positionals[0] ?? ""]

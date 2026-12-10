@@ -1,9 +1,13 @@
 import Link from "next/link"
+import { cookies } from "next/headers"
+import { readBlob } from "@bodash/core/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
-import { NameForm, PasswordForm, SignOutEverywhereForm } from "@/components/account-forms"
+import { FirstPasswordForm, LinkGitHubForm, NameForm, PasswordForm, ProveWithGitHubForm, SignOutEverywhereForm, UnlinkForm } from "@/components/account-forms"
 import { PageHeader } from "@/components/page-header"
 import { currentActor } from "@/lib/actor"
-import { getUserStore } from "@/lib/auth"
+import { getAuthConfig, getUserStore } from "@/lib/auth"
+import { githubSettings, githubSignInAvailable } from "@/lib/github"
+import { SET_PASSWORD_COOKIE } from "@/lib/github-flow"
 
 export const metadata = { title: "Account" }
 export const dynamic = "force-dynamic"
@@ -29,6 +33,12 @@ export default async function AccountPage() {
       </>
     )
   }
+  const github = await githubSignInAvailable()
+  const identities = await getUserStore()!.identities.list(member.id)
+  const provider = github ? (await githubSettings())!.provider : undefined
+  const linked = identities.find((i) => i.provider === provider)
+  const config = getAuthConfig()
+  const proven = config.enabled && readBlob<{ userId: string }>(config.secret, "set-password", (await cookies()).get(SET_PASSWORD_COOKIE)?.value)?.userId === member.id
   return (
     <>
       <PageHeader title="Account" description={`${member.email} · ${member.role}`} />
@@ -47,8 +57,32 @@ export default async function AccountPage() {
             <CardTitle>Password</CardTitle>
             <CardDescription>Changing it signs out your other sessions. {tokensNote}</CardDescription>
           </CardHeader>
-          <CardContent>{member.hasPassword ? <PasswordForm email={member.email} /> : <p className="text-sm text-muted-foreground">This account signs in with {member.joinedVia === "github" ? "GitHub" : "your sign-in provider"}.</p>}</CardContent>
+          <CardContent>
+            {member.hasPassword ? (
+              <PasswordForm email={member.email} />
+            ) : proven ? (
+              <FirstPasswordForm email={member.email} />
+            ) : linked ? (
+              <ProveWithGitHubForm />
+            ) : (
+              <p className="text-sm text-muted-foreground">This account has no password. Ask an admin for a reset link.</p>
+            )}
+          </CardContent>
         </Card>
+        {(github || !!identities.length) && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Sign-in methods</CardTitle>
+              <CardDescription>Accounts elsewhere that sign you in here.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {identities.map((i) => (
+                <UnlinkForm key={i.provider} provider={i.provider} label={`${i.provider === "github" ? "GitHub" : i.provider} @${i.login ?? i.subject}`} />
+              ))}
+              {github && !linked && <LinkGitHubForm />}
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle>Sessions</CardTitle>

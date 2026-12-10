@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { breakGlassActor, createUserStore, pgliteDb, type Db, type UserStore } from "@bodash/store-postgres"
 import type { GitHubSettings } from "./github"
-import { signInWithGitHub, type Deps, type Person } from "./github-signin"
+import { linkToAccount, signInWithGitHub, type Deps, type Person } from "./github-signin"
 import { fakeGitHub } from "./testing/fake-github"
 
 const opened: Db[] = []
@@ -135,5 +135,17 @@ describe("someone who left the organisation", () => {
     await d.db.query("update user_identities set last_verified_at = now() - interval '31 days'")
     expect(await signInWithGitHub(d, who("jan"))).toMatchObject({ ok: false, message: expect.stringContaining("could not confirm") })
     expect(await signInWithGitHub(d, who("eve"))).toMatchObject({ ok: false, message: expect.stringContaining("could not confirm") })
+  })
+})
+
+describe("linking from the account page", () => {
+  it("works for any role, once per GitHub account and only for members", async () => {
+    const d = await deps()
+    const [owner, other] = [await account(d, "boss@x.io", "owner"), await account(d, "two@x.io", "viewer")]
+    expect(await linkToAccount(d, who("out"), owner)).toMatchObject({ ok: false, message: expect.stringContaining("not a member") })
+    expect(await linkToAccount(d, who("jan"), owner)).toEqual({ ok: true })
+    expect(await linkToAccount(d, who("jan"), other)).toMatchObject({ ok: false, message: expect.stringContaining("another account") })
+    expect(await linkToAccount(d, who("ada"), owner)).toMatchObject({ ok: false, message: expect.stringContaining("Unlink") })
+    expect(await signInWithGitHub(d, who("jan"))).toMatchObject({ ok: true, member: { id: owner.id } })
   })
 })

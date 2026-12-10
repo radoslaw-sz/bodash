@@ -7,6 +7,7 @@ import { MemberControls } from "@/components/member-controls"
 import { PageHeader } from "@/components/page-header"
 import { currentActor } from "@/lib/actor"
 import { getBreakGlassMode, getUserStore } from "@/lib/auth"
+import { githubSettings } from "@/lib/github"
 import { revokeInvite } from "./actions"
 
 export const metadata = { title: "Users" }
@@ -27,6 +28,8 @@ export default async function UsersPage() {
   }
   const [members, invites, seats] = await Promise.all([users.list(), users.invites.list(), users.seatsUsed()])
   const max = getEntitlements(DEFAULT_WORKSPACE_ID).maxEditors
+  const github = await githubSettings().catch(() => null)
+  const logins = new Map((github ? await users.identities.ofProvider(github.provider) : []).map((i) => [i.userId, i.login ?? i.subject]))
   const actorRole = actor.role === "break-glass" ? ("break-glass" as const) : actor.role
   const giveable = (target?: (typeof members)[number]) => ROLES.filter((r) => canAssignRole(actorRole, target?.role, r).ok)
   const mode = getBreakGlassMode()
@@ -78,12 +81,13 @@ export default async function UsersPage() {
                     <span className="font-medium">{m.name}</span>
                     <span className="text-muted-foreground">{m.email}</span>
                     {m.disabled && <Badge variant="outline">disabled</Badge>}
+                    {logins.has(m.id) && <Badge variant="outline">GitHub @{logins.get(m.id)}</Badge>}
                     {!m.emailVerified && <Badge variant="outline" title="The address was typed by the person, not confirmed">email not confirmed</Badge>}
                     {m.roleSource === "sso" && <Badge variant="outline" title={m.roleSourceRef ?? undefined}>role from {m.roleSourceRef ?? "sign-in provider"}</Badge>}
                     {countsAsSeat(m.role) && <Badge variant="secondary">seat</Badge>}
                     <span className="ml-auto text-xs text-muted-foreground">joined via {m.joinedVia} · last seen {when(m.lastSeenAt)}</span>
                   </div>
-                  <MemberControls userId={m.id} role={m.role} roles={options.length ? options : [m.role]} disabled={m.disabled} canManage={canManage} />
+                  <MemberControls userId={m.id} role={m.role} roles={options.length ? options : [m.role]} disabled={m.disabled} canManage={canManage} canFollow={logins.has(m.id) && m.roleSource === "manual" && m.role !== "owner"} />
                 </div>
               )
             })}

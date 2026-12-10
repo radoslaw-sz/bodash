@@ -44,7 +44,7 @@ export async function inviteMember(_prev: UserActionState, formData: FormData): 
   }
 }
 
-/** One action for the buttons of a member's row: `intent` = role | disable | enable | reset. */
+/** One action for the buttons of a member's row: `intent` = role | disable | enable | reset | follow. */
 export async function memberAction(_prev: UserActionState, formData: FormData): Promise<UserActionState> {
   const actor = await requireRole("admin")
   try {
@@ -68,6 +68,13 @@ export async function memberAction(_prev: UserActionState, formData: FormData): 
       clearMemberCache(userId)
       revalidatePath("/users")
       return { ok: `${m.name} is ${m.disabled ? "disabled" : "enabled"}.` }
+    }
+    if (intent === "follow") {
+      const m = await store.followProvider(a, userId)
+      await store.audit.record({ actorId: a.id, action: "user.role-source", target: userId, data: { source: "sso" } })
+      clearMemberCache(userId)
+      revalidatePath("/users")
+      return { ok: `GitHub manages ${m.name}'s role again; it applies at their next sign-in or the next check.` }
     }
     if (intent === "reset") {
       const { secret, invite } = await store.invites.create(a, { kind: "reset", userId })

@@ -60,6 +60,19 @@ export async function followTeams({ users, settings, rules }: Deps, member: Memb
   return !!changed
 }
 
+/** "Link GitHub" by a signed-in person: any role, since they hold the account already; the organisation rule applies. */
+export async function linkToAccount({ users, settings }: Deps, person: Person, member: Member): Promise<{ ok: true } | { ok: false; message: string }> {
+  const access = await accessOf(settings, person)
+  if (!access.orgs.length) return { ok: false, message: access.errors.length ? "GitHub could not confirm your membership. Try again in a moment." : `@${person.login} is not a member of ${orgNames(settings)}.` }
+  const mine = (await users.identities.list(member.id)).find((i) => i.provider === settings.provider)
+  if (mine && mine.subject !== String(person.id)) return { ok: false, message: `Your account is linked to @${mine.login}. Unlink it first.` }
+  const other = await users.byIdentity(settings.provider, String(person.id))
+  if (other && other.id !== member.id) return { ok: false, message: `@${person.login} is already linked to another account.` }
+  await users.identities.link(settings.provider, String(person.id), member.id, person.login)
+  await users.audit.record({ actorId: member.id, action: "identity.link", target: member.id, data: { provider: settings.provider, login: person.login } })
+  return { ok: true }
+}
+
 export async function signInWithGitHub(deps: Deps, person: Person, invite?: string): Promise<SignInResult> {
   const { users, settings, rules } = deps
   const subject = String(person.id)

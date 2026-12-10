@@ -47,6 +47,10 @@ const EXPECTED: Record<string, Record<string, string>> = {
     changeName: "viewer",
     changePassword: "viewer",
     signOutEverywhere: "viewer",
+    linkGitHub: "viewer",
+    proveWithGitHub: "viewer",
+    unlinkIdentity: "viewer",
+    setFirstPassword: "viewer",
   },
 }
 
