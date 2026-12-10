@@ -71,18 +71,20 @@ export async function skipOnboarding() {
 }
 
 export async function loadDemoScan() {
-  await requireRole("editor")
+  const actor = await requireRole("editor")
   denyDemo()
   const result = await submitScan({ ...DEMO_SCAN_RESULT, scannedAt: new Date().toISOString() })
   if (!result.ok) throw new Error(result.errors.join("\n"))
+  await recordAudit(actor.id, "scan.submit", DEMO_SCAN_RESULT.repo.id, { demo: true })
   // No revalidate: the first-run screen picks the scan up itself and transitions to the Overview.
 }
 
 export async function deleteScan(formData: FormData) {
-  await requireRole("editor")
+  const actor = await requireRole("editor")
   denyDemo()
   const repoId = String(formData.get("repoId"))
-  await Promise.all([store.scans.delete(repoId), store.progress.delete(repoId)])
+  const [deleted] = await Promise.all([store.scans.delete(repoId), store.progress.delete(repoId)])
+  if (deleted) await recordAudit(actor.id, "scan.delete", repoId)
   revalidatePath("/", "layout")
 }
 
@@ -103,6 +105,7 @@ export async function addTemplateView(templateId: string, opts: { scope?: Scope;
   const actor = await requireRole("editor")
   denyDemo()
   const { view, created } = await instantiateTemplate(templateId, opts.scope, { cards: opts.cards }, actor.id ?? undefined)
+  if (created) await recordAudit(actor.id, "view.create", view.id, { template: templateId })
   const { items } = await getDashboard()
   revalidatePath("/", "layout")
   return { viewId: view.id, title: view.title, created, pinnedCards: items.filter((i) => i.viewId === view.id).length }
@@ -110,9 +113,10 @@ export async function addTemplateView(templateId: string, opts: { scope?: Scope;
 
 /** Undo of "Add to dashboard": removes the view and its card. */
 export async function undoAddView(viewId: string) {
-  await requireRole("editor")
+  const actor = await requireRole("editor")
   denyDemo()
   await removeView(viewId)
+  await recordAudit(actor.id, "view.delete", viewId)
   revalidatePath("/", "layout")
 }
 

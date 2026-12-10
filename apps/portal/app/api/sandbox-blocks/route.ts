@@ -1,4 +1,5 @@
 import { summarizeSandboxBlock } from "@bodash/core"
+import { recordAudit, writerOf } from "@/lib/auth"
 import { demoDenied } from "@/lib/demo"
 import { portalUrl } from "@/lib/gateway"
 import { getSandboxBlockStore, promotionNote, promotionsOf, saveSandboxBlock, sandboxUsage, versionKey } from "@/lib/sandbox"
@@ -32,6 +33,7 @@ export async function POST(req: Request) {
   const result = await saveSandboxBlock(input, { kind: "ai", name: typeof author?.name === "string" ? author.name.slice(0, 100) : undefined })
   if (!("block" in result)) return Response.json({ errors: result.errors }, { status: result.status })
   const b = result.block
+  await recordAudit(await writerOf(req), "sandbox.save", versionKey(b.id, b.version))
   const promoted = promotionsOf(b.id)
   return Response.json(
     {

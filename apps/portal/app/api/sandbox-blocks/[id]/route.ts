@@ -1,5 +1,6 @@
 import { summarizeSandboxBlock } from "@bodash/core"
 import type { NextRequest } from "next/server"
+import { recordAudit, writerOf } from "@/lib/auth"
 import { demoDenied } from "@/lib/demo"
 import { getSandboxBlockStore, promotionNote, promotionsOf, removeSandboxBlock, sandboxUsage, versionKey } from "@/lib/sandbox"
 
@@ -24,5 +25,7 @@ export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/sandbox-b
   if (denied) return denied
   const { id } = await ctx.params
   const r = await removeSandboxBlock(id, { force: req.nextUrl.searchParams.get("force") === "1" })
-  return "ok" in r ? new Response(null, { status: 204 }) : Response.json({ errors: r.errors }, { status: r.status })
+  if (!("ok" in r)) return Response.json({ errors: r.errors }, { status: r.status })
+  await recordAudit(await writerOf(req), "sandbox.delete", id)
+  return new Response(null, { status: 204 })
 }

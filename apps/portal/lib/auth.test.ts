@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { BREAK_GLASS_ID, breakGlassVersion, signSession, type BreakGlassMode, type Role } from "@bodash/core/server"
 import { breakGlassActor, createTokenStore, createUserStore, pgliteDb, type Db } from "@bodash/store-postgres"
-import { authorize, clearMemberCache } from "./auth"
+import { authorize, clearMemberCache, recordAudit, writerOf } from "./auth"
 
 const SECRET = "s".repeat(32)
 const PASSWORD = "instance-pass"
@@ -103,6 +103,18 @@ describe("the instance password", () => {
     expect(await g.asked(undefined, "GET", "/api/views", { authorization: `Bearer ${secret}` })).toMatchObject({ ok: false, status: 401, message: expect.stringContaining("instance password") })
     const m = await g.member("viewer")
     expect((await g.asked(g.cookieOf(m), "GET", "/api/views")).ok).toBe(true) // accounts are unaffected
+  })
+
+  it("is who the audit log names for its sessions and for tokens without an owner", async () => {
+    const g = await gate()
+    const { secret } = await g.tokens.create("project", ["read", "scan:write"])
+    const session = signSession(SECRET, { u: BREAK_GLASS_ID, v: breakGlassVersion(SECRET, PASSWORD) })
+    for (const headers of [{ authorization: `Bearer ${secret}` }, { cookie: `bodash_session=${session}` }]) {
+      const by = await writerOf(new Request("http://x/api/scan", { method: "POST", headers: new Headers(Object.entries(headers) as [string, string][]) }))
+      await recordAudit(by, "scan.submit", "repo")
+    }
+    const { rows } = await g.db.query<{ actor_id: string }>("select actor_id from audit_events where action = 'scan.submit'")
+    expect(rows.map((r) => r.actor_id)).toEqual([BREAK_GLASS_ID, BREAK_GLASS_ID])
   })
 
   it("keeps working in form and cli-only modes for old tokens", async () => {
