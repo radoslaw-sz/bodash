@@ -11,7 +11,9 @@ const STYLE = `:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-s
 h1{font-size:1.25rem;margin:0}label{display:grid;gap:.25rem;font-size:.9rem}input,button{font:inherit;padding:.6rem .75rem;border-radius:.5rem;border:1px solid #8884}button{cursor:pointer;background:#2563eb;color:#fff;border-color:#2563eb}
 p{margin:0}.err{color:#c2410c}.muted{opacity:.7;font-size:.9rem}a{color:inherit}input[readonly]{opacity:.7}`
 
-export const HEADERS = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "no-referrer" }
+// `same-origin`, never `no-referrer`: with that a browser sends `Origin: null` on the form POST, which the Origin check
+// refuses. Another site still learns nothing (an invitation link holds a secret in its path).
+export const HEADERS = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY", "referrer-policy": "same-origin" }
 
 /** A page of the sign-in flow. `body` is trusted HTML (build it with `esc`). */
 export const shell = (title: string, body: string, status = 200) =>
