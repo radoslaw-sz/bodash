@@ -114,7 +114,7 @@ No browser (SSH): create a token in BoDash › API tokens and pass it to `login 
 | Dashboard | Short cards of each view, pinned to a drag-and-resize grid. | stable |
 | Deployment | Docker image + Postgres, encrypted credentials, API tokens with scopes, several replicas. | stable |
 | Users and roles | Accounts with viewer / editor / admin / owner roles, invitation links, who made each view, an audit log. The instance password stays as a way back in. | beta |
-| Sign in with GitHub | The GitHub App is created from Settings; members of your organisation sign in, roles can come from teams. | beta (not yet run against a live organisation) |
+| Sign in with GitHub | The GitHub App is created from Settings; members of your organisation sign in, roles can come from teams. | beta (tried with github.com, not with an Enterprise Server) |
 | Extensions | Your own connectors under your namespace, against `@bodash-app/sdk`. | beta |
 
 <details>

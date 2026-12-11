@@ -1,5 +1,22 @@
 # @bodash/portal
 
+## 0.5.0
+
+### Minor Changes
+
+- Users, roles and sign in with GitHub. BoDash is no longer one shared admin password.
+
+  - Accounts with roles (viewer, editor, admin, owner), invitation and password reset links (no mail server needed), an account page, authors on views and an audit log. Needs Postgres. API tokens belong to a person, never exceed their role and expire after 90 days without use.
+  - Sign in with GitHub: BoDash creates the GitHub App from **Single sign-on**; only invited people or every member of your organisation; team roles; access ends when someone leaves (at sign-in, or within six hours). Works with github.com and, untested against a live server, GitHub Enterprise Server. See docs/USERS.md and docs/DEPLOY.md.
+  - CLI: `bodash user list|invite|set-role|reset-link` and `bodash sign-in disable|enable github`, run on the database. A rejected token now says why.
+  - New sign-in pages and an account menu in the sidebar.
+
+  Upgrading: the instance password keeps working, as owner, and tokens you already have keep working. Everyone signs in again once.
+
+### Patch Changes
+
+- `build-connector` with the id of an existing connector (and what is missing) extends it, instead of building a second connector for the same service.
+
 ## 0.4.0
 
 ### Minor Changes
