@@ -1,0 +1,14 @@
+{
+  "credentials": { "url": "https://status.example.com" },
+  "responses": [
+    {
+      "url": "https://status.example.com/api/v2/components.json",
+      "body": {
+        "components": [
+          { "id": "api", "name": "API", "status": "operational", "updated_at": "2026-01-01T00:00:00Z", "group_id": null },
+          { "id": "payments", "name": "Payments", "status": "degraded_performance", "updated_at": "2026-01-02T00:00:00Z", "group_id": null }
+        ]
+      }
+    }
+  ]
+}

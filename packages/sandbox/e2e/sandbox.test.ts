@@ -341,13 +341,13 @@ describe("runaway code", () => {
     await mount(`
       import { useEffect } from "react"
       export default function Redos() {
-        useEffect(() => { setTimeout(() => { /^(a+)+$/.test("a".repeat(28) + "b") }, 100) }, [])
+        useEffect(() => { setTimeout(() => { /^(a+)+$/.test("a".repeat(34) + "b") }, 100) }, [])
         return <p>regex</p>
       }`)
     const started = Date.now()
     const message = await failure(30_000)
     const l = await log()
-    measurements["ReDoS (~8 s task)"] = { message, removedAfterMs: Date.now() - started, parentMaxGapMs: Math.round(l.maxGap), parentFrames: l.frames }
+    measurements["ReDoS (a task far longer than the watchdog)"] = { message, removedAfterMs: Date.now() - started, parentMaxGapMs: Math.round(l.maxGap), parentFrames: l.frames }
     expect(message).toMatch(/stopped responding/)
     expect(await hasFrame()).toBe(false)
   })
