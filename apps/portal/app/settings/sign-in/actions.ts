@@ -66,7 +66,7 @@ export async function saveGitHubRules(_prev: SignInState, formData: FormData): P
     const teams: TeamRole[] = []
     for (const [key, value] of formData.entries()) {
       const m = key.match(/^team:([^:]+):(.+)$/)
-      if (m && value) teams.push({ org: m[1]!, team: m[2]!, role: String(value) as TeamRole["role"] })
+      if (m && value && value !== "none") teams.push({ org: m[1]!, team: m[2]!, role: String(value) as TeamRole["role"] })
     }
     const rules: SignInRules = {
       mode: formData.get("mode") === "members" ? "members" : "invited",

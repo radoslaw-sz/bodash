@@ -83,7 +83,7 @@ credentials (`sign_in_providers`); it can come from `BODASH_GITHUB_*` instead. O
 An identity of one host (`github`, `github:<host>`) never reaches an account linked on another.
 
 **Roles from teams:** the highest mapped team wins, never owner. Such a role is marked as managed (`role_source = sso`);
-an admin setting a role by hand pins it, until "Let GitHub manage the role".
+an admin setting a role by hand pins it, until "Take role from GitHub".
 
 **Leaving the organisation:** checked at every sign-in and every six hours (`lib/github-sync.ts`, one replica claims
 each run). An account that joined through GitHub or has no password is **disabled**; an invited one with a password only
