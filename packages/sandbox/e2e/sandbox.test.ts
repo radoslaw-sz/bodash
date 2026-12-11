@@ -337,17 +337,19 @@ describe("runaway code", () => {
     expect(l.frames).toBeGreaterThan(10)
   })
 
-  it("a long synchronous task without a loop (ReDoS): the watchdog removes the frame", async () => {
+  // Like a catastrophic regex: busy inside a built-in, out of the loop guard's reach. Eight seconds on any machine —
+  // a real regex takes less than the watchdog on a fast one, and much longer would hold up the next test's frame.
+  it("a long synchronous task without a loop (as in a ReDoS): the watchdog removes the frame", async () => {
     await mount(`
       import { useEffect } from "react"
       export default function Redos() {
-        useEffect(() => { setTimeout(() => { /^(a+)+$/.test("a".repeat(34) + "b") }, 100) }, [])
+        useEffect(() => { setTimeout(() => { const end = Date.now() + 8000; Array.prototype.find.call({ length: 2 ** 40 }, () => Date.now() > end) }, 100) }, [])
         return <p>regex</p>
       }`)
     const started = Date.now()
     const message = await failure(30_000)
     const l = await log()
-    measurements["ReDoS (a task far longer than the watchdog)"] = { message, removedAfterMs: Date.now() - started, parentMaxGapMs: Math.round(l.maxGap), parentFrames: l.frames }
+    measurements["no-loop busy task (8 s)"] = { message, removedAfterMs: Date.now() - started, parentMaxGapMs: Math.round(l.maxGap), parentFrames: l.frames }
     expect(message).toMatch(/stopped responding/)
     expect(await hasFrame()).toBe(false)
   })
