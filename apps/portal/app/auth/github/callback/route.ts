@@ -9,7 +9,7 @@ import { portalUrl } from "@/lib/gateway"
 export const dynamic = "force-dynamic"
 
 const page = (message: string, status: number, back = { href: "/login", label: "Back to sign in" }) => {
-  const res = shell("Sign in with GitHub", `<main><h1>BoDash</h1><p class="err" role="alert">${esc(message)}</p><p><a href="${back.href}">${back.label}</a></p></main>`, status)
+  const res = shell("Sign in with GitHub", `<main><h1>Sign in with GitHub</h1><p class="err" role="alert">${esc(message)}</p><p><a href="${back.href}">${back.label}</a></p></main>`, status)
   res.headers.append("set-cookie", flowCookie("", false, 0))
   return res
 }

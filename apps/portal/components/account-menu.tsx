@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRef } from "react"
-import { BookOpen, ChevronsUpDown, KeyRound, LogOut, ShieldCheck, UserRound, Users } from "lucide-react"
+import { ChevronsUpDown, KeyRound, LogOut, ShieldCheck, UserRound, Users } from "lucide-react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@bodash/ui/components/dropdown-menu"
 import { Initial } from "./initial"
 
@@ -37,7 +37,6 @@ export function AccountMenu({ name, role, account, admin, signOut }: {
           {admin && item("/users", <Users />, "Users")}
           {admin && item("/settings/sign-in", <ShieldCheck />, "Single sign-on")}
           {item("/tokens", <KeyRound />, "API tokens")}
-          {item("/catalog", <BookOpen />, "Catalog")}
           {signOut && (
             <>
               <DropdownMenuSeparator />

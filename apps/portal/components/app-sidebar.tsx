@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { FolderGit2, LayoutDashboard, Plus, Puzzle, Settings2 } from "lucide-react"
+import { BookOpen, FolderGit2, LayoutDashboard, Plus, Puzzle, Settings2 } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -74,6 +74,7 @@ export async function AppSidebar() {
               badge={toConnect ? `${toConnect} to connect` : undefined}
             />
             <NavItem href="/setup" icon={<Settings2 />} label="Setup" />
+            <NavItem href="/catalog" icon={<BookOpen />} label="Catalog" />
           </SidebarMenu>
         </CollapsibleSidebarGroup>
       </SidebarContent>

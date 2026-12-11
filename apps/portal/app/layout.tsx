@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google"
+import { headers } from "next/headers"
 
 import "@bodash/ui/globals.css"
 import { SidebarInset, SidebarProvider } from "@bodash/ui/components/sidebar"
@@ -24,7 +25,26 @@ export const metadata: Metadata = {
   description: "AI-configurable developer dashboard",
 }
 
+function Document({ children }: { children: React.ReactNode }) {
+  return (
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${fontSans.variable} ${fontMono.variable} ${appearanceClass()} font-sans antialiased`}
+    >
+      <body>
+        <ThemeProvider>
+          <TooltipProvider>{children}</TooltipProvider>
+          <Toaster />
+        </ThemeProvider>
+      </body>
+    </html>
+  )
+}
+
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  // Sign-in and invitation pages (proxy.ts): nothing of the app is rendered, so nothing of it is shown to a stranger.
+  if ((await headers()).get("x-bodash-bare")) return <Document>{children}</Document>
   const [scans, state, actor] = await Promise.all([store.scans.list(), store.state.get(), currentActor()])
   // First run until a repository is scanned — unless the user skipped it.
   const firstRun = scans.length === 0 && !state.onboardingSkipped
@@ -44,20 +64,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       </SidebarInset>
     </SidebarProvider>
   )
-  return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${fontSans.variable} ${fontMono.variable} ${appearanceClass()} font-sans antialiased`}
-    >
-      <body>
-        <ThemeProvider>
-          <TooltipProvider>
-            {firstRun ? <FirstRunGate onboarding={<FirstRun />}>{shell}</FirstRunGate> : shell}
-          </TooltipProvider>
-          <Toaster />
-        </ThemeProvider>
-      </body>
-    </html>
-  )
+  return <Document>{firstRun ? <FirstRunGate onboarding={<FirstRun />}>{shell}</FirstRunGate> : shell}</Document>
 }

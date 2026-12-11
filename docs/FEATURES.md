@@ -28,7 +28,7 @@ Source for README, site and docs. `stable` = in the code and tested, `beta` = wo
 | Claude Code plugin + marketplace | stable | `plugins/bodash` |
 | Optional anonymous usage ping (off by default) | stable | docs/TELEMETRY.md |
 | Users and roles: accounts (Postgres), viewer / editor / admin / owner, invitation links, tokens of people limited by role, view authors, audit log (recorded, no screen) | beta | docs/USERS.md, `store-postgres/src/users.ts`, `apps/portal/lib/auth.ts` |
-| Sign in with GitHub: a GitHub App created from Settings, members of your organisation, roles from teams, access ends when they leave | beta (tested against a stand-in for GitHub, not yet against a live organisation) | docs/DEPLOY.md, `apps/portal/lib/github*.ts`, `core/server/github-app.ts` |
+| Sign in with GitHub: a GitHub App created from Settings, members of your organisation, roles from teams, access ends when they leave | beta (tried with a live github.com organisation; not with an Enterprise Server) | docs/DEPLOY.md, `apps/portal/lib/github*.ts`, `core/server/github-app.ts` |
 | OIDC (SSO), audit screen | planned | docs/USERS.md |
 | Proactive mode / Slack, state history | planned | none |
 | Delivery state (matrix, env diff, CVE × env, recommendation, `get_state`) | planned | none |

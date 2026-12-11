@@ -96,7 +96,7 @@ back there.
    **Create GitHub App**. GitHub shows the app it is about to create; confirm, then **install** it in the organisation.
    You need to be an owner of the organisation.
 2. Choose **who gets in**: invited people only (GitHub replaces their password), or every member of the organisation.
-   Optionally map teams to roles. **Check someone** shows what a login would get, without signing them in.
+   Optionally map teams to roles. **Preview access** shows what a login would get, without signing them in.
 3. People use **Sign in with GitHub** on the login page, or **Join with GitHub** on an invitation. An existing admin or
    owner links it under their account.
 
@@ -105,9 +105,11 @@ back there.
   off — and set the `BODASH_GITHUB_*` variables. Settings then only changes the rules.
 - **Enterprise Server on a private network:** list its range in `BODASH_HTTP_ALLOW_PRIVATE`. If it refuses PKCE, turn
   it off in the rules.
+- **GitHub shows 404 instead of coming back:** the app is private to its organisation, so someone outside it is
+  stopped by GitHub and never reaches BoDash. Add them to the organisation first; they must accept the invitation.
 - **The address changed:** change the callback URL in the app's settings on GitHub (Single sign-on warns).
-- **Someone left the organisation:** they lose access at their next sign-in or within six hours (**Check memberships
-  now** does it at once). If GitHub cannot be asked, nothing changes.
+- **Someone left the organisation:** they lose access at their next sign-in or within six hours (**Check now**
+  does it at once). If GitHub cannot be asked, nothing changes.
 - **GitHub or the app broke sign-in:** use the instance password, or
   `docker compose exec app bodash sign-in disable github`.
 

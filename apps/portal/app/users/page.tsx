@@ -63,7 +63,7 @@ export default async function UsersPage() {
                     <p className="truncate font-medium">{i.email ?? "Anyone with the link"}</p>
                     <p className="text-xs text-muted-foreground">{i.kind === "reset" ? "password reset" : i.role} · {expires(i.expiresAt)}</p>
                   </div>
-                  <Button size="sm" variant="ghost">Revoke</Button>
+                  <Button size="sm" variant="outline">Revoke</Button>
                 </form>
               ))}
             </CardContent>

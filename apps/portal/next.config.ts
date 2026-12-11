@@ -36,6 +36,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: [{ key: "Content-Security-Policy", value: frameSrc }] },
+      // The sign-in forms are never framed. `same-origin`, never `no-referrer`: with that a browser sends `Origin: null`
+      // on the form POST, which the Origin check refuses (an invitation link holds a secret in its path).
+      ...["/login", "/invite/:token"].map((source) => ({
+        source,
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "same-origin" },
+        ],
+      })),
       // `bodash login`'s page creates a token on a click: it is never framed (the later rule wins for this path).
       { source: "/cli/:path*", headers: [{ key: "Content-Security-Policy", value: `${frameSrc}; frame-ancestors 'none'` }] },
     ]

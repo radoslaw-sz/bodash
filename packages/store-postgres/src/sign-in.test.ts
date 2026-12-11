@@ -29,7 +29,8 @@ describe("the GitHub App settings", () => {
     expect(await store.github()).toBeNull()
     await store.saveApp(admin, app, secrets)
     expect(await store.github()).toMatchObject({ config: { app, mode: "invited", orgs: [] }, secrets })
-    const [row] = (await db.query<{ t: string }>("select convert_from(secret_ct, 'LATIN1') || config::text as t from sign_in_providers")).rows
+    // `escape`, not a text conversion: random ciphertext holds zero bytes now and then.
+    const [row] = (await db.query<{ t: string }>("select encode(secret_ct, 'escape') || config::text as t from sign_in_providers")).rows
     expect(row!.t).not.toContain("shh")
 
     const next = createKeyring(key(), [old])

@@ -35,14 +35,18 @@ export type TokenSource = "entry" | "project" | "login"
  * What to do when BoDash answers 401. A token written into a Claude Code MCP entry (BODASH_TOKEN) is usually
  * left from an older install: the fix is removing that entry, never pasting a new token into it.
  */
-export function unauthorizedMessage(base: string, token: string | undefined, source?: TokenSource): string {
+export function unauthorizedMessage(base: string, token: string | undefined, source?: TokenSource, reason?: string): string {
   const login = `\`npx @bodash-app/cli login ${base}\``
   if (!token) return `BoDash needs an API token. Sign in once on this computer: ${login} (or set BODASH_TOKEN to a token from BoDash › API tokens).`
+  // BoDash knows more than "invalid" when the token expired or its account is disabled: say that.
+  const why = reason && reason !== "Invalid or revoked token" && reason !== "Sign in required" ? reason : undefined
+  const rejected = why ? `BoDash rejected the token. ${why}` : "BoDash rejected the token (invalid or revoked)."
   if (source === "entry")
-    return `BoDash rejected the token (invalid or revoked). It comes from BODASH_TOKEN in this MCP server's entry in Claude Code's configuration, usually left from an older install. Do not paste a new token there: remove that entry (\`claude mcp list\` shows it; \`claude mcp remove -s local bodash\` in this repository, or -s project / -s user), so the server installed by \`npx @bodash-app/cli new\` — which reads the token saved by ${login} — takes over; then reconnect it (/mcp).`
+    return `${rejected} It comes from BODASH_TOKEN in this MCP server's entry in Claude Code's configuration, usually left from an older install. Do not paste a new token there: remove that entry (\`claude mcp list\` shows it; \`claude mcp remove -s local bodash\` in this repository, or -s project / -s user), so the server installed by \`npx @bodash-app/cli new\` — which reads the token saved by ${login} — takes over; then reconnect it (/mcp).`
   if (source === "project")
-    return `BoDash rejected the token (invalid or revoked). It comes from BODASH_TOKEN in the BoDash project's .env: replace it with a token from BoDash › API tokens, or remove it and sign in with ${login}; then reconnect (/mcp).`
-  return `BoDash rejected the token (invalid or revoked). Sign in again: ${login}${source === "login" ? ", then reconnect the MCP server (/mcp)" : ""}.`
+    return `${rejected} It comes from BODASH_TOKEN in the BoDash project's .env: replace it with a token from BoDash › API tokens, or remove it and sign in with ${login}; then reconnect (/mcp).`
+  if (why) return rejected
+  return `${rejected} Sign in again: ${login}${source === "login" ? ", then reconnect the MCP server (/mcp)" : ""}.`
 }
 
 export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: { token?: string; tokenSource?: TokenSource } = {}) {
@@ -57,7 +61,8 @@ export function createPortalClient(baseUrl: string = DEFAULT_PORTAL_URL, opts: {
       throw new PortalError(`BoDash is not reachable at ${base}. Is it running? (\`docker compose up -d\` in your BoDash project, or \`pnpm dev\` in the bodash repo)`, 0, null)
     }
     if (res.status === 401 && !res.redirected) {
-      throw new PortalError(unauthorizedMessage(base, opts.token, opts.tokenSource), 401, null)
+      const { error } = (await res.json().catch(() => ({}))) as { error?: string }
+      throw new PortalError(unauthorizedMessage(base, opts.token, opts.tokenSource, error), 401, null)
     }
     const body = res.status === 204 ? ("ok" as T) : ((await res.json().catch(() => ({}))) as T)
     return { ok: res.ok, status: res.status, body }

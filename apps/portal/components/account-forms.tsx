@@ -61,10 +61,10 @@ export function UnlinkForm({ provider, label }: { provider: string; label: strin
   const [state, action, pending] = useActionState<AccountState, FormData>(unlinkIdentity, {})
   return (
     <form action={action} className="space-y-1">
-      <div className="flex items-center gap-3 text-sm">
+      <div className="flex max-w-sm items-center justify-between gap-3 rounded-lg border py-2 pr-2 pl-3 text-sm">
         <input type="hidden" name="provider" value={provider} />
-        <span>{label}</span>
-        <Button size="sm" variant="ghost" disabled={pending}>Unlink</Button>
+        <span className="truncate font-medium">{label}</span>
+        <Button size="sm" variant="outline" disabled={pending}>Unlink</Button>
       </div>
       <Result state={state} />
     </form>

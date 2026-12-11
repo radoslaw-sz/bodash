@@ -12,9 +12,22 @@ import { authorize, roleAtLeast } from "@/lib/auth"
  */
 const PUBLIC = /^\/(login|invite\/|auth\/github|api\/(health|version|auth\/logout$)|sandbox\/)/
 const ADMIN_PAGES = /^\/(users|settings)(\/|$)/
+/** Pages without the app around them (app/layout.tsx): whoever opens them may not be signed in. */
+const BARE = /^\/(login|invite\/[^/]+)$/
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
+  // The one-time link of `bodash open` signs in: that takes a route handler, not the page.
+  if (pathname === "/login" && req.nextUrl.searchParams.has("ticket")) {
+    const to = req.nextUrl.clone()
+    to.pathname = "/login/submit"
+    return NextResponse.rewrite(to)
+  }
+  if (BARE.test(pathname)) {
+    const headers = new Headers(req.headers)
+    headers.set("x-bodash-bare", "1")
+    return NextResponse.next({ request: { headers } })
+  }
   if (PUBLIC.test(pathname)) return NextResponse.next()
   const decision = await authorize({ method: req.method, pathname, cookie: req.cookies.get("bodash_session")?.value, authorization: req.headers.get("authorization"), headers: req.headers })
   if (decision.ok) {
