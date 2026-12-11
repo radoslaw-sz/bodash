@@ -10,6 +10,7 @@ import {
   SidebarMenu,
 } from "@bodash/ui/components/sidebar"
 import { Logo } from "@bodash/ui/components/logo"
+import { AccountMenu } from "@/components/account-menu"
 import { CollapsibleSidebarGroup } from "@/components/collapsible-sidebar-group"
 import { NavItem } from "@/components/nav-item"
 import { ThemeToggle } from "@/components/theme-toggle"
@@ -77,23 +78,13 @@ export async function AppSidebar() {
         </CollapsibleSidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t">
-        {/* Tools for the AI agent and for admins: the catalog it reads, API tokens. */}
-        {authOn && actor && (
-          <p className="px-2 pt-1 text-xs text-muted-foreground" title={actor.kind === "break-glass" ? "Signed in with the instance password" : undefined}>
-            <Link href="/account" className="font-medium text-foreground hover:underline">{actor.name}</Link> · {actor.role === "break-glass" ? "owner (instance password)" : actor.role}
-          </p>
-        )}
-        <nav aria-label="More" className="flex flex-wrap gap-x-4 gap-y-1 px-2 py-1 text-xs text-muted-foreground">
-          <Link href="/catalog" className="hover:text-foreground hover:underline">Catalog</Link>
-          <Link href="/tokens" className="hover:text-foreground hover:underline">API tokens</Link>
-          {admin && getUserStore() && <Link href="/users" className="hover:text-foreground hover:underline">Users</Link>}
-          {admin && getUserStore() && <Link href="/settings/sign-in" className="hover:text-foreground hover:underline">Sign-in</Link>}
-          {authOn && (
-            <form action="/api/auth/logout" method="post">
-              <button className="cursor-pointer hover:text-foreground hover:underline">Sign out</button>
-            </form>
-          )}
-        </nav>
+        <AccountMenu
+          name={authOn && actor ? actor.name : "Settings"}
+          role={authOn && actor ? (actor.role === "break-glass" ? "owner" : actor.role) : undefined}
+          account={authOn && actor?.kind === "user"}
+          admin={admin && !!getUserStore()}
+          signOut={authOn}
+        />
       </SidebarFooter>
     </Sidebar>
   )

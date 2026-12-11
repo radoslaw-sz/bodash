@@ -6,7 +6,7 @@ import { roleAtLeast } from "@/lib/auth"
 import { callbackUrl, getSignInStore, githubClient, githubSettings, installationToken, type GitHubSettings } from "@/lib/github"
 import { portalUrl } from "@/lib/gateway"
 
-export const metadata = { title: "Sign-in" }
+export const metadata = { title: "Single sign-on" }
 export const dynamic = "force-dynamic"
 
 const teamsOf = (s: GitHubSettings): Promise<OrgTeams[]> =>
@@ -23,7 +23,7 @@ const teamsOf = (s: GitHubSettings): Promise<OrgTeams[]> =>
 
 const shell = (body: React.ReactNode) => (
   <>
-    <PageHeader title="Sign-in" description="How your team gets in." />
+    <PageHeader title="Single sign-on" description="How your team gets in." />
     <div className="max-w-2xl space-y-4 p-6 text-sm">{body}</div>
   </>
 )

@@ -38,7 +38,7 @@ export async function inviteMember(_prev: UserActionState, formData: FormData): 
     const { invite, secret } = await store.invites.create(a, { role, email })
     await store.audit.record({ actorId: a.id, action: "invite.create", target: invite.id, data: { role, email: email ?? null } })
     revalidatePath("/users")
-    return { link: `${portalUrl()}/invite/${secret}`, ok: `Invitation for ${email ?? "anyone with the link"} as ${role}, valid 7 days.` }
+    return { link: `${portalUrl()}/invite/${secret}`, ok: `Link for ${email ?? "anyone"} as ${role}, valid 7 days.` }
   } catch (e) {
     return fail(e)
   }

@@ -18,9 +18,12 @@ export function InviteForm({ roles }: { roles: string[] }) {
       </form>
       {state.error && <p role="alert" className="text-destructive">{state.error}</p>}
       {state.link && (
-        <div className="space-y-1 rounded-lg border bg-muted/40 p-3">
-          <p>{state.ok} Copy the link now, it is not shown again.</p>
-          <p className="flex items-center gap-1 font-mono text-xs break-all">{state.link}<CopyButton value={state.link} /></p>
+        <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
+          <p>{state.ok} Copy it now, it is not shown again.</p>
+          <div className="flex items-center gap-2">
+            <Input readOnly value={state.link} aria-label="Invitation link" className="font-mono text-xs" onFocus={(e) => e.currentTarget.select()} />
+            <CopyButton value={state.link} />
+          </div>
         </div>
       )}
     </div>

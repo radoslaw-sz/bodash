@@ -67,7 +67,7 @@ everywhere else". Both of the last two raise `session_version`; this browser get
 
 ## Sign in with GitHub
 
-A **GitHub App** (not an OAuth App), created from Settings › Sign-in with the manifest flow: *Members: read* and *Email
+A **GitHub App** (not an OAuth App), created from Single sign-on with the manifest flow: *Members: read* and *Email
 addresses: read*, no webhook, private to the organisation. Its installation reads who belongs to the organisation, so a
 person's token is used once, to learn who they are, and never stored. The app's secrets are encrypted like connection
 credentials (`sign_in_providers`); it can come from `BODASH_GITHUB_*` instead. One per workspace.

@@ -92,7 +92,7 @@ Design and rules: [USERS.md](USERS.md). In short:
 Needs accounts (Postgres), `BODASH_ENCRYPTION_KEY`, and `BODASH_URL` set to the address people use: GitHub sends them
 back there.
 
-1. **Settings › Sign-in** (admins): type your organisation (and the address of your Enterprise Server, if any), then
+1. **Single sign-on** (the menu at the bottom of the sidebar; admins): type your organisation (and the address of your Enterprise Server, if any), then
    **Create GitHub App**. GitHub shows the app it is about to create; confirm, then **install** it in the organisation.
    You need to be an owner of the organisation.
 2. Choose **who gets in**: invited people only (GitHub replaces their password), or every member of the organisation.
@@ -105,7 +105,7 @@ back there.
   off — and set the `BODASH_GITHUB_*` variables. Settings then only changes the rules.
 - **Enterprise Server on a private network:** list its range in `BODASH_HTTP_ALLOW_PRIVATE`. If it refuses PKCE, turn
   it off in the rules.
-- **The address changed:** change the callback URL in the app's settings on GitHub (Settings › Sign-in warns).
+- **The address changed:** change the callback URL in the app's settings on GitHub (Single sign-on warns).
 - **Someone left the organisation:** they lose access at their next sign-in or within six hours (**Check memberships
   now** does it at once). If GitHub cannot be asked, nothing changes.
 - **GitHub or the app broke sign-in:** use the instance password, or
@@ -119,7 +119,7 @@ Someone who had it was an owner: they may have invited themselves, made reset li
    accounts and of the instance password) and every unused `bodash open` link. It does **not** end waiting invitations,
    reset links or API tokens: the database holds only their hashes.
 2. Under **Users**, disable the accounts you do not know (accounts are disabled, not deleted) and revoke waiting
-   invitations and reset links. Check **Settings › Sign-in** too: the app, the organisations and the team roles.
+   invitations and reset links. Check **Single sign-on** too: the app, the organisations and the team roles.
 3. Under **API tokens**, revoke the ones you do not know, including those listed as *instance password*. A project's own
    token is one of these: make a new one and put it in the project's `.env` as `BODASH_TOKEN`.
 4. See what was done, and undo it (roles, reset passwords, connections, views). With the bundled database:

@@ -3,6 +3,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@bodash/ui/components/select"
 
 const NONE = "none"
+const ABOUT: Record<string, string> = { viewer: "Reads", editor: "Changes views", admin: "Manages people", owner: "Can make owners" }
 
 /** A role dropdown that works inside a form (`name`) or on its own (`onChange`). With `none`, "no role" submits "none". */
 export function RoleSelect({ roles, name, value, defaultValue, onChange, none, disabled, label, className = "w-32" }: {
@@ -23,7 +24,7 @@ export function RoleSelect({ roles, name, value, defaultValue, onChange, none, d
       </SelectTrigger>
       <SelectContent position="popper" align="end">
         {none && <SelectItem value={NONE}>No role</SelectItem>}
-        {roles.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+        {roles.map((r) => <SelectItem key={r} value={r} description={ABOUT[r]}>{r}</SelectItem>)}
       </SelectContent>
     </Select>
   )

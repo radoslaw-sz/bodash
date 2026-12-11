@@ -73,6 +73,11 @@ export interface AuditEvent {
 
 /** A change was refused; `message` says why in words for the person who asked. */
 export class UserError extends Error {
+  /** By name: a bundler may hold two copies of this class (the store is made in one chunk, the refusal read in another). */
+  static [Symbol.hasInstance](value: unknown) {
+    return value instanceof Error && value.name === "UserError"
+  }
+
   constructor(
     message: string,
     readonly code: "forbidden" | "not-found" | "conflict" | "no-seat" | "last-owner" = "forbidden",
@@ -448,6 +453,8 @@ export function createUserStore(db: Db): UserStore {
           const decision = canAssignRole(actor.role, undefined, role)
           if (!decision.ok) throw new UserError(decision.reason)
           if (email && !/^[^\s@]+@[^\s@]+$/.test(email)) throw new UserError("That does not look like an email address.", "conflict")
+          // Such a link could never be used: the account is already there.
+          if (email && (await q("select 1 from users where lower(email) = lower($1)", [email])).length) throw new UserError("Someone with this email already has an account. Change their role instead of inviting them.", "conflict")
         } else {
           if (!input.userId) throw new UserError("A reset needs the person.", "conflict")
           const target = await (async () => {

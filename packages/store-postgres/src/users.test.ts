@@ -197,6 +197,11 @@ describe("identities", () => {
 })
 
 describe("invitations", () => {
+  it("a refusal is recognised across two copies of the class", () => {
+    expect(Object.assign(new Error("no"), { name: "UserError" }) instanceof UserError).toBe(true)
+    expect(new Error("no") instanceof UserError).toBe(false)
+  })
+
   it("are used once, expire, and can be revoked; only the hash is stored", async () => {
     const db = await fresh()
     const users = createUserStore(db)
@@ -212,6 +217,12 @@ describe("invitations", () => {
     await db.query("update invites set expires_at = now() - interval '1 minute' where id = $1", [c.invite.id])
     expect(await users.invites.peek(c.secret)).toBeNull()
     expect(await users.invites.list()).toHaveLength(0)
+  })
+
+  it("are refused for an email that already has an account", async () => {
+    const users = createUserStore(await fresh())
+    await users.create({ email: "jan@x.io", name: "Jan", role: "viewer" })
+    await expect(users.invites.create(breakGlassActor(), { role: "owner", email: "JAN@x.io" })).rejects.toThrow(/already has an account/)
   })
 
   it("never carry a role above the one who creates them", async () => {

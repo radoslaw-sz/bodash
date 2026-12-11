@@ -2,18 +2,23 @@ import { Badge } from "@bodash/ui/components/badge"
 import { Button } from "@bodash/ui/components/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@bodash/ui/components/card"
 import { canAssignRole, DEFAULT_WORKSPACE_ID, getEntitlements, ROLES } from "@bodash/core/server"
+import { timeAgo } from "@bodash/ui-blocks"
+import { Initial } from "@/components/initial"
 import { InviteForm } from "@/components/invite-form"
 import { MemberRow } from "@/components/member-controls"
 import { PageHeader } from "@/components/page-header"
 import { currentActor } from "@/lib/actor"
-import { getBreakGlassMode, getUserStore } from "@/lib/auth"
+import { getUserStore } from "@/lib/auth"
 import { githubSettings } from "@/lib/github"
 import { revokeInvite } from "./actions"
 
 export const metadata = { title: "Users" }
 export const dynamic = "force-dynamic"
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "never")
+const expires = (iso: string) => {
+  const days = Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000)
+  return days > 1 ? `expires in ${days} days` : "expires today"
+}
 
 export default async function UsersPage() {
   const users = getUserStore()
@@ -32,7 +37,6 @@ export default async function UsersPage() {
   const logins = new Map((github ? await users.identities.ofProvider(github.provider) : []).map((i) => [i.userId, i.login ?? i.subject]))
   const actorRole = actor.role === "break-glass" ? ("break-glass" as const) : actor.role
   const giveable = (target?: (typeof members)[number]) => ROLES.filter((r) => canAssignRole(actorRole, target?.role, r).ok)
-  const mode = getBreakGlassMode()
   return (
     <>
       <PageHeader title="Users" description="Who can sign in, and what they may do." />
@@ -40,33 +44,34 @@ export default async function UsersPage() {
         <Card>
           <CardHeader>
             <CardTitle>Invite</CardTitle>
-            <CardDescription>
-              viewer reads · editor changes views · admin manages people and connections · owner can make owners
-              {Number.isFinite(max) && ` · ${seats} of ${max} seats used`}
-            </CardDescription>
+            {Number.isFinite(max) && <CardDescription>{seats} of {max} seats used</CardDescription>}
           </CardHeader>
           <CardContent>
             <InviteForm roles={giveable()} />
-            {!!invites.length && (
-              <div className="mt-4 divide-y border-t">
-                {invites.map((i) => (
-                  <form key={i.id} action={revokeInvite} className="flex items-center gap-3 py-2">
-                    <input type="hidden" name="id" value={i.id} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate">{i.kind === "reset" ? `Password reset for ${i.email}` : (i.email ?? "Anyone with the link")}</p>
-                      <p className="text-xs text-muted-foreground">{i.role ? `${i.role} · ` : ""}expires {when(i.expiresAt)}</p>
-                    </div>
-                    <Button size="sm" variant="ghost">Revoke</Button>
-                  </form>
-                ))}
-              </div>
-            )}
           </CardContent>
         </Card>
+        {!!invites.length && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Pending</CardTitle>
+            </CardHeader>
+            <CardContent className="divide-y">
+              {invites.map((i) => (
+                <form key={i.id} action={revokeInvite} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+                  <input type="hidden" name="id" value={i.id} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{i.email ?? "Anyone with the link"}</p>
+                    <p className="text-xs text-muted-foreground">{i.kind === "reset" ? "password reset" : i.role} · {expires(i.expiresAt)}</p>
+                  </div>
+                  <Button size="sm" variant="ghost">Revoke</Button>
+                </form>
+              ))}
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader>
             <CardTitle>People</CardTitle>
-            {mode === "form" && <CardDescription>The instance password still signs in as owner (BODASH_BREAK_GLASS).</CardDescription>}
           </CardHeader>
           <CardContent>
             {!members.length && <p className="text-muted-foreground">No accounts yet. Invite yourself first, as <b>owner</b>.</p>}
@@ -77,17 +82,22 @@ export default async function UsersPage() {
                 const about = [
                   logins.has(m.id) && `GitHub @${logins.get(m.id)}`,
                   m.roleSource === "sso" && `role from ${m.roleSourceRef ?? "sign-in provider"}`,
-                  `seen ${when(m.lastSeenAt)}`,
+                  m.lastSeenAt ? `seen ${timeAgo(m.lastSeenAt)}` : "never signed in",
                 ].filter(Boolean)
                 return (
                   <MemberRow key={m.id} userId={m.id} role={m.role} roles={options.length ? options : [m.role]} disabled={m.disabled} canManage={canManage} canFollow={logins.has(m.id) && m.roleSource === "manual" && m.role !== "owner"}>
-                    <p className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{m.name}</span>
-                      <span className="text-muted-foreground">{m.email}</span>
-                      {m.disabled && <Badge variant="outline">disabled</Badge>}
-                      {!m.emailVerified && <Badge variant="outline" title="The address was typed by the person, not confirmed">email not confirmed</Badge>}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{about.join(" · ")}</p>
+                    <div className="flex items-center gap-3">
+                      <Initial name={m.name} />
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">{m.name}</span>
+                          <span className="truncate text-muted-foreground">{m.email}</span>
+                          {m.disabled && <Badge variant="outline">disabled</Badge>}
+                          {!m.emailVerified && <Badge variant="outline" title="The address was typed by the person, not confirmed">email not confirmed</Badge>}
+                        </p>
+                        <p className="text-xs text-muted-foreground" suppressHydrationWarning>{about.join(" · ")}</p>
+                      </div>
+                    </div>
                   </MemberRow>
                 )
               })}
