@@ -3,7 +3,7 @@
 Design and rules of accounts in BoDash. Operating them: [DEPLOY.md](DEPLOY.md#users-and-roles).
 
 **Built:** accounts, roles, sign in with GitHub, invitation links, the instance password as "break-glass", people's API tokens, view authors,
-an audit log (written; no screen). **Planned:** sign in with GitHub (1b), OIDC (1c), private views and personal
+an audit log (written; no screen). **Planned:** OIDC (1c), private views and personal
 dashboards (stage 2), an audit screen.
 
 ## Model

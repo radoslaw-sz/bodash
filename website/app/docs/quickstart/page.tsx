@@ -66,6 +66,11 @@ npx @bodash-app/cli new`}</Code>
         <li>Commits per day on main for the last 30 days, as a bar chart.</li>
       </UL>
       <P>Pin the cards you want to the dashboard from the view page, or ask the agent to.</P>
+      <H2>Invite your team</H2>
+      <P>
+        In BoDash, open the menu at the bottom of the sidebar, then <strong>Users</strong>, and send the invitation link.
+        Or let them sign in with GitHub. See <Link href="/docs/team" className="underline">Users and sign-in</Link>.
+      </P>
       <H2>Several instances</H2>
       <P>
         <code>bodash login</code> to each instance (local and production; <code>--no-default</code> keeps the

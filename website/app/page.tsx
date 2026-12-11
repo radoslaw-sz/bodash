@@ -26,6 +26,12 @@ const points = [
 ]
 
 
+const team = [
+  { title: "Roles", text: "Viewer, editor, admin and owner. People's API tokens never do more than their role, and views say who made them." },
+  { title: "Invitation links", text: "Send a one-time link; no mail server needed. The instance password stays as a way back in." },
+  { title: "Sign in with GitHub", text: "BoDash creates the GitHub App for you. Members of your organisation sign in, teams can set roles, and leaving ends access." },
+]
+
 const features = [
   { title: "Agent-led discovery", text: "The agent scans your repo, reports live progress and proposes integrations. The Portal validates the result; it never infers.", icon: "M4 4h16v12H4zM8 20h8M12 16v4" },
   { title: "Views are recipes", text: "Source, date range and a server-side transform. Nothing is stored but the recipe, so every view is current when opened.", icon: "M4 6h16M4 12h10M4 18h6" },
@@ -122,6 +128,27 @@ export default function HomePage() {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+      <section className="border-ink/15 border-t">
+        <div className="mx-auto max-w-5xl px-6 py-16">
+          <Reveal>
+            <p className="font-mono text-xs tracking-widest text-signal uppercase">For the team</p>
+            <h2 className="mt-3 max-w-xl text-3xl leading-tight font-medium tracking-tight">Everyone signs in as themselves.</h2>
+          </Reveal>
+          <ul className="mt-10 grid gap-x-8 gap-y-10 md:grid-cols-3">
+            {team.map((t, i) => (
+              <li key={t.title}>
+                <Reveal delay={i * 90}>
+                  <h3 className="font-medium">{t.title}</h3>
+                  <p className="text-ink/75 mt-2 text-sm leading-relaxed">{t.text}</p>
+                </Reveal>
+              </li>
+            ))}
+          </ul>
+          <Link href="/docs/team" className="mt-8 inline-block text-sm underline">
+            Users and sign-in
+          </Link>
         </div>
       </section>
       <section className="border-ink/15 border-t">

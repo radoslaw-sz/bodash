@@ -1,6 +1,7 @@
 export const docsNav = [
   { href: "/docs", title: "Overview" },
   { href: "/docs/quickstart", title: "Quickstart" },
+  { href: "/docs/team", title: "Users & sign-in" },
   { href: "/docs/own-project", title: "Your own connectors" },
   { href: "/docs/views", title: "Views & specs" },
   { href: "/docs/cli", title: "CLI reference" },
