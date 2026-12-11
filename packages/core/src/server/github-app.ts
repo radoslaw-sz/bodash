@@ -47,7 +47,8 @@ export function githubAppManifest(o: { bodashUrl: string; org: string }) {
     callback_urls: [`${url}/auth/github/callback`],
     setup_url: `${url}/settings/sign-in/github/installed`,
     public: false,
-    default_permissions: { members: "read", email_addresses: "read" },
+    // The manifest calls "Email addresses" `emails`; GitHub refuses the whole manifest for `email_addresses`, the REST API's name.
+    default_permissions: { members: "read", emails: "read" },
     default_events: [],
   }
 }

@@ -20,7 +20,7 @@ describe("the GitHub host", () => {
 describe("the manifest and the sign-in URL", () => {
   it("ask for members and email addresses only, with no webhook", () => {
     const m = githubAppManifest({ bodashUrl: "https://dash.acme.io/", org: "an-organisation-with-a-very-long-name" })
-    expect(m.default_permissions).toEqual({ members: "read", email_addresses: "read" })
+    expect(m.default_permissions).toEqual({ members: "read", emails: "read" })
     expect(m).not.toHaveProperty("hook_attributes")
     expect(m.callback_urls).toEqual(["https://dash.acme.io/auth/github/callback"])
     expect(m.name.length).toBeLessThanOrEqual(34)
